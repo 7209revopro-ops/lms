@@ -1835,6 +1835,19 @@ async function requireClassroomAccess(req: Request, res: Response, next: NextFun
   next()
 }
 
+/* Recordings for instructors too (the user, 2026-12-04: "recording page access give to the instructor also" — every
+   recording of their own academy, watch only). An instructor with no academy is refused rather than shown all. */
+async function requireRecordingsAccess(req: Request, res: Response, next: NextFunction): Promise<void> {
+  if (req.user!.role === 'instructor') {
+    if (!req.user!.organizationId) {
+      res.status(403).json({ success: false, error: { code: 'FORBIDDEN', message: 'Your account has no academy, so there are no recordings to show.' } })
+      return
+    }
+    next(); return
+  }
+  return requireClassroomAccess(req, res, next)
+}
+
 /* ─── Class recordings ────────────────────────────────────────────────────
    Every recorded live class in one place. super_admin sees all academies;
    everyone else is scoped to their own, matching every other admin listing.
@@ -1895,7 +1908,7 @@ async function recordingsScopeFilter(req: Request): Promise<Record<string, unkno
   return filter
 }
 
-router.get('/recordings', requireAnyAdmin, requireClassroomAccess, async (req: Request, res: Response, next: NextFunction) => {
+router.get('/recordings', requireInstructor, requireRecordingsAccess, async (req: Request, res: Response, next: NextFunction) => {
   try {
     const { LiveClassModel } = await import('@/models/schema.ts')
     const { Types } = await import('mongoose')
@@ -1964,7 +1977,7 @@ router.get('/recordings', requireAnyAdmin, requireClassroomAccess, async (req: R
 
 /* The choices for the Recordings page's filters: only courses, modules, mentors and languages that have a recording
    this admin may see. Modules only for the course asked about (?courseId=). */
-router.get('/recordings/filters', requireAnyAdmin, requireClassroomAccess, async (req: Request, res: Response, next: NextFunction) => {
+router.get('/recordings/filters', requireInstructor, requireRecordingsAccess, async (req: Request, res: Response, next: NextFunction) => {
   try {
     const { LiveClassModel, CourseModel, UserModel, SectionModel } = await import('@/models/schema.ts')
     const { Types } = await import('mongoose')
@@ -2010,7 +2023,7 @@ router.post('/recordings/refresh', requireAnyAdmin, requireClassroomAccess, asyn
 
 /* Mint a short-lived playback URL. Authorisation happens HERE — reaching CLT
    at all means this LMS admin was allowed to watch. */
-router.post('/recordings/:id/playback', requireAnyAdmin, requireClassroomAccess,
+router.post('/recordings/:id/playback', requireInstructor, requireRecordingsAccess,
   /* Audited: who watched which class recording is worth being able to answer. */
   audit('recording.view', 'LiveClass', r => String(r.params['id'] ?? '')),
   async (req: Request, res: Response, next: NextFunction) => {

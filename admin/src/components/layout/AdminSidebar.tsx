@@ -114,6 +114,8 @@ const instructorNavItems = [
   { label: 'Meetings Done',   href: '/meetings-done',     icon: CalendarCheck },
   /* The CS Portal's Commission report (2026-11-10: "the commission also they can see from the lms") — by the same email. */
   { label: 'Commission',      href: '/commission',        icon: Coins },
+  /* Recordings (2026-12-04): every recorded class of their academy, watch only. */
+  { label: 'Recordings',    href: '/recordings',         icon: Film },
   /* Instructor Reviews (2026-11-10): their own reviews and the other mentors' of their academy, with filters. */
   { label: 'Instructor Reviews', href: '/instructor-reviews', icon: Award },
   /* The HRMS meeting pods online classes are given, and who has each (2026-10-18). */
@@ -183,7 +185,7 @@ function SidebarContent({ collapsed, onClose }: SidebarContentProps) {
     /* The CS Portal's meeting pages are for mentors and admins (the server refuses support). */
     ? baseNavItems.filter(i => !['/meeting-requests', '/meetings-done', '/commission'].includes(i.href))
     : baseNavItems
-  const withClassroom = mayReachClassroom(user?.role)
+  const withClassroom = mayReachClassroom(user?.role) || isInstructor
     ? forRole
     : forRole.filter(i => i.href !== '/recordings')
   // Role/permission management and the email send log are both

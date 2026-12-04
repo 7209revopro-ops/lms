@@ -174,13 +174,13 @@ export default function RecordingsPage() {
               : 'Recorded classes in your academy'}
           </p>
         </div>
-        <button type="button" onClick={checkNew} disabled={refresh.isPending || resting}
+        {me?.role !== 'instructor' && <button type="button" onClick={checkNew} disabled={refresh.isPending || resting}
           title="Ask Google now for recordings of Meet classes that ended in the last 48 hours"
           className="ml-auto flex items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-semibold text-white disabled:opacity-50"
           style={{ background: 'rgba(0,87,184,0.25)', border: '1px solid rgba(0,87,184,0.5)' }}>
           <RefreshCw size={13} className={refresh.isPending || resting ? 'animate-spin' : ''} />
           {resting ? 'Checking…' : 'Check for new recordings'}
-        </button>
+        </button>}
       </div>
 
       <div className="mb-4 flex items-center gap-2 rounded-2xl px-3 py-2"

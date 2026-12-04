@@ -9,6 +9,7 @@
         course asked about
      F. a junk id or date is ignored, never a 500
      G. an academy admin sees only their academy's, in list and choices
+     H. an instructor sees every recording of their academy, watch only (2026-12-04)
    Run: bun --no-env-file src/tests/recordingfilters.suite.ts
 ───────────────────────────────────────────────────────── */
 process.env.DATABASE_URL = 'mongodb://localhost:27017/lms_recordingfilters'
@@ -145,6 +146,32 @@ try {
   check('and only their academy\'s choices', (bCh.body?.data?.courses ?? []).map((c: any) => c.title).join(',') === 'BLR course', JSON.stringify(bCh.body?.data?.courses))
   const peek = await list(`&courseId=${dfd._id}`, btok)
   check('a Dubai course id gets them nothing', peek.titles === '', peek.titles)
+
+  section('H. an instructor (2026-12-04): every recording of their academy, watch only')
+  await M.LiveClassModel.updateOne({ title: /^B1/ }, { $set: { cltRecordingId: 991 } })
+  const ij: Jar = new Map()
+  const il = await call('POST', '/admin/auth/login', ij, { body: { email: 'kiran@rf.local', password: PW }, mode: true })
+  const itok: string = il.body?.data?.access_token ?? ''
+  check('the instructor signs in', il.status === 200 && itok.length > 20, why(il))
+  const iList = await list('', itok)
+  check('sees every recording of their academy — their own and other mentors\' — never another academy\'s', iList.titles === 'R1,R2,R3,R4', `${why(iList.r)} ${iList.titles}`)
+  check('filters work for them', (await list(`&instructorId=${libin._id}`, itok)).titles === 'R2,R3')
+  const iCh = await call('GET', '/admin/recordings/filters', null, { bearer: itok })
+  check('their choices: their academy\'s courses only', iCh.status === 200 && (iCh.body?.data?.courses ?? []).map((c: any) => c.title).join(',') === 'DFD,DWT', `${why(iCh)} ${JSON.stringify(iCh.body?.data?.courses)}`)
+  const iPlay = await call('POST', `/admin/recordings/${(await M.LiveClassModel.findOne({ title: /^B1/ }).lean() as any)._id}/playback`, null, { bearer: itok, body: {} })
+  check('another academy\'s recording, asked for by id: refused', iPlay.status === 403, why(iPlay))
+  const iRefresh = await call('POST', '/admin/recordings/refresh', null, { bearer: itok, body: {} })
+  check('"Check for new recordings" stays with admins', iRefresh.status === 403, why(iRefresh))
+  await M.UserModel.updateOne({ _id: noRec._id }, { $unset: { organizationId: 1 } })
+  const nj: Jar = new Map()
+  const nl = await call('POST', '/admin/auth/login', nj, { body: { email: 'norec@rf.local', password: PW }, mode: true })
+  const nList = await call('GET', '/admin/recordings', null, { bearer: nl.body?.data?.access_token ?? '' })
+  check('an instructor with no academy: refused, never shown every academy', nList.status === 403, why(nList))
+  await mkUser('support@rf.local', 'support')
+  const sj: Jar = new Map()
+  const sl = await call('POST', '/admin/auth/login', sj, { body: { email: 'support@rf.local', password: PW }, mode: true })
+  const sList = await call('GET', '/admin/recordings', null, { bearer: sl.body?.data?.access_token ?? '' })
+  check('support staff: still refused', sList.status === 403, why(sList))
 } catch (err) {
   fail++; lines.push(`  FAIL  the suite threw: ${(err as Error).stack ?? err}`)
 } finally {
