@@ -382,16 +382,23 @@ export type BookedMeetingStatus = 'upcoming' | 'done' | 'waiting' | 'cancelled'
  * ?from=&to= (Dubai days, `to` included, needed; at most 400 days) by when they started. Done = over and not called
  * off — and, for a meeting that asks the mentor how it went (CS Portal's student meetings), with that filled in;
  * over without it is `waiting`. Read only; newest first; with the counts per status.
+ *
+ * ?all=1 instead of ?emails= (2026-12-04, the user: Root's meetings report — "meeting done by and meeting closed or
+ * not, from the CS Portal and the sales CRMs, month wise"): everybody's meetings in those days, at most
+ * MEETINGS_BOOKED_ALL_MAX of them (`truncated` says when there were more).
  */
+export const MEETINGS_BOOKED_ALL_MAX = 5000
 export async function meetingsBookedBy(query: Record<string, unknown>, now = new Date()) {
   const { MentorMeetingModel, UserModel } = await import('@/models/schema.ts')
   const emails = String(query.emails ?? '').split(',').map((e) => e.trim().toLowerCase()).filter((e) => e.includes('@')).slice(0, 50)
+  const all = query.all === '1' || query.all === 'true' || query.all === true
   const from = dubaiDay(query.from), to = dubaiDay(query.to, 1)
-  if (!emails.length) throw httpError('Say whose meetings (emails)', 400)
+  if (!all && !emails.length) throw httpError('Say whose meetings (emails)', 400)
   if (!from || !to || to <= from) throw httpError('Say which days (from, to)', 400)
   if (to.getTime() - from.getTime() > 400 * DAY_MS) throw httpError('At most 400 days at a time', 400)
-  const rows = await MentorMeetingModel.find({ bookedByEmail: { $in: emails }, scheduledStart: { $gte: from, $lt: to } })
-    .sort({ scheduledStart: -1 }).limit(2000).lean()
+  const limit = all ? MEETINGS_BOOKED_ALL_MAX : 2000
+  const rows = await MentorMeetingModel.find({ ...(all ? {} : { bookedByEmail: { $in: emails } }), scheduledStart: { $gte: from, $lt: to } })
+    .sort({ scheduledStart: -1 }).limit(limit).lean()
   const mentors = await UserModel.find({ _id: { $in: [...new Set(rows.map((r) => String(r.mentorId)))] } }).select('name email').lean()
   const mentorOf = new Map(mentors.map((m) => [String(m._id), m]))
   const counts: Record<BookedMeetingStatus, number> = { upcoming: 0, done: 0, waiting: 0, cancelled: 0 }
@@ -409,11 +416,13 @@ export async function meetingsBookedBy(query: Record<string, unknown>, now = new
       bookedByEmail: m.bookedByEmail, bookedVia: m.bookedVia ?? null,
       // What the booker wrote when booking it (2026-11-18: the notes on Root's salesperson and CS pages).
       notes: m.notes ?? '',
-      mentor: { name: mentor?.name ?? '', email: mentor?.email ?? '' },
+      // The course a Course Upgradation meeting is about, '' otherwise (2026-12-04: Root's meetings report).
+      course: String((m as { course?: string }).course ?? ''),
+      mentor: { id: String(m.mentorId), name: mentor?.name ?? '', email: mentor?.email ?? '' },
       status, cancelledAt: m.cancelledAt ? new Date(m.cancelledAt).toISOString() : null,
       cancelReason: (m as { cancelReason?: string }).cancelReason ?? '', cancelledBy: (m as { cancelledBy?: string }).cancelledBy ?? null,
       outcome: outcomeOut(m.outcome),
     }
   })
-  return { from: query.from, to: query.to, total: meetings.length, counts, meetings }
+  return { from: query.from, to: query.to, total: meetings.length, counts, truncated: rows.length >= limit, meetings }
 }

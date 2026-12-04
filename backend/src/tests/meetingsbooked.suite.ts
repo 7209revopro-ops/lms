@@ -1,5 +1,6 @@
 /* The meetings a person booked (2026-11-18, meetingOutcome.service.ts meetingsBookedBy) — for Root's salesperson and
    CS pages: every kind, by who booked it (any case), in the days asked; upcoming / done / waiting / cancelled.
+   ?all=1 (2026-12-04): everybody's, for Root's meetings report.
    Run: MEETINGSBOOKED_DB_URL=mongodb://127.0.0.1:<scratch port>/lms_meetingsbooked bun --no-env-file src/tests/meetingsbooked.suite.ts */
 process.env.DATABASE_URL = process.env.MEETINGSBOOKED_DB_URL || 'mongodb://127.0.0.1:27311/lms_meetingsbooked'
 process.env.NODE_ENV = 'test'
@@ -60,6 +61,19 @@ try {
   check('where it was booked', by('CS: outcome in')?.bookedVia === 'portal' && by('CS: staff')?.bookedVia === null)
   r = await S.meetingsBookedBy({ emails: 'cs@portal.local,sales@crm.local', from: '2026-11-18', to: '2026-11-18' }, now)
   check('two people, one day ("to" included)', j(r.meetings.map((m: any) => m.title)) === j(['Sales: later today']), j(r.meetings.map((m: any) => m.title)))
+
+  console.log('\nEverybody (?all=1, Root\'s meetings report)')
+  r = await S.meetingsBookedBy({ all: '1', from: '2026-11-01', to: '2026-11-30' }, now)
+  check('every booker\'s November meetings, staff too; not last month\'s', r.total === 7 && !r.meetings.some((m: any) => m.title === 'Sales: last month') && !!r.meetings.find((m: any) => m.title === 'Somebody else'), j(r.meetings.map((m: any) => m.title)))
+  check('counts over all of them', j(r.counts) === j({ upcoming: 1, done: 4, waiting: 1, cancelled: 1 }), j(r.counts))
+  check('not truncated', r.truncated === false)
+  check('the mentor\'s LMS id and the course field', r.meetings[0].mentor.id === String(ann._id) && r.meetings[0].course === '', j(r.meetings[0].mentor))
+  r = await S.meetingsBookedBy({ all: 'true', emails: 'nobody@x.local', from: '2026-11-01', to: '2026-11-30' }, now)
+  check('all wins over emails', r.total === 7, String(r.total))
+  r = await S.meetingsBookedBy({ all: '0', emails: 'sales@crm.local', from: '2026-11-01', to: '2026-11-30' }, now)
+  check('all=0 is the old per-email list', r.total === 3 && r.truncated === false, String(r.total))
+  check('all=1 still needs days', await refused(S.meetingsBookedBy({ all: '1' }, now), 400, 'days') === true)
+  check('all=1 still at most 400 days', await refused(S.meetingsBookedBy({ all: '1', from: '2025-01-01', to: '2026-11-30' }, now), 400, '400') === true)
 
   console.log('\nRefused')
   check('no emails', await refused(S.meetingsBookedBy({ from: '2026-11-01', to: '2026-11-30' }, now), 400, 'whose') === true)

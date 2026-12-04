@@ -264,7 +264,8 @@ router.get('/meeting-outcomes/meetings', wrap(async (req, res) => {
 }))
 
 /* The meetings these people booked — every kind, from any portal (2026-11-18): Root's salesperson and CS pages.
-   ?emails= and ?from=&to= (Dubai days). Read only. */
+   ?emails= and ?from=&to= (Dubai days); ?all=1 instead of ?emails= for everybody's (2026-12-04: Root's meetings
+   report). Read only. */
 router.get('/meetings-booked', wrap(async (req, res) => {
   const { meetingsBookedBy } = await import('@/services/meetingOutcome.service.ts')
   sendSuccess(res, await meetingsBookedBy(req.query as Record<string, unknown>), 'Meetings booked')
