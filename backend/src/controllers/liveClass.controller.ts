@@ -462,6 +462,9 @@ export interface BookingChangeNotice {
   newInstructorId?:  string
   /* Why it was cancelled — shown to the student. */
   cancelReason?:     string
+  /* Only the students holding a booking — not everyone enrolled (a mentor's whole timetable re-timed by a script,
+     2026-12-05: one in-app notice per class to every enrolled student would be dozens each). */
+  bookedOnly?:       boolean
 }
 
 /* ─────────────────────────────────────────────────────────────────────────
@@ -778,7 +781,7 @@ export async function notifyBookedStudents(notice: BookingChangeNotice): Promise
      Same three changes, their own wording — in the app only (no email since
      2026-10-17, no WhatsApp since the template switch). */
   let enrolledNotified = 0
-  const enrolled = await enrolledAudienceFor(notice.liveClassId, new Set(userIds.map(String)))
+  const enrolled = notice.bookedOnly ? [] : await enrolledAudienceFor(notice.liveClassId, new Set(userIds.map(String)))
   for (const user of enrolled) {
     const u = user as { _id: unknown; name?: string; email?: string; organizationId?: unknown }
     const readerSlug = orgSlugFor(u.organizationId)
