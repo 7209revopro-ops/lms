@@ -147,7 +147,7 @@ try {
   section('F · attachments')
   const upload = async (jar: Jar, name: string, type: string, bytes: Uint8Array | string) => {
     const form = new FormData()
-    form.append('file', new Blob([bytes as BlobPart], { type }), name)
+    form.append('file', new Blob([bytes as unknown as ArrayBuffer], { type }), name)
     const res = await fetch(`${BASE}/admin/messages/attachments`, { method: 'POST', headers: { cookie: [...jar].map(([k, v]) => `${k}=${v}`).join('; ') }, body: form })
     let b: any = null; try { b = await res.json() } catch { /* */ }
     return { status: res.status, body: b }
