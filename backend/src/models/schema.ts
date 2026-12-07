@@ -2929,6 +2929,8 @@ export interface IEmailOutbox extends Document {
   priority?:     number
   /** A reminder is worthless after this — closed, not sent. */
   expiresAt?:    Date
+  /** Send message attachments (2026-12-07): stored once, fetched by key when the email goes. */
+  attachments?:  Array<{ key: string; filename: string; contentType: string; size: number }>
   createdAt:     Date
   updatedAt:     Date
 }
@@ -2949,6 +2951,7 @@ const EmailOutboxSchema = new Schema<IEmailOutbox>(
        notices when the mailboxes are out of their daily allowance. */
     priority:      { type: Number, default: 0 },
     expiresAt:     { type: Date },
+    attachments:   { type: [{ _id: false, key: String, filename: String, contentType: String, size: Number }], default: undefined },
   },
   baseSchemaOptions,
 )

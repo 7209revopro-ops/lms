@@ -10,12 +10,24 @@ export interface SendableTemplate {
 export interface BroadcastInput {
   audience: Audience; courseId?: string; liveClassId?: string; organizationId?: string; sectionId?: string
   whatsapp?: { template: string; values: string[] }
-  email?: { subject: string; body: string }
+  email?: { subject: string; body: string; attachments?: MessageAttachment[] }
+}
+/** A file uploaded for the email (2026-12-07): sent with every student's email as a real attachment. */
+export interface MessageAttachment { key: string; filename: string; contentType: string; size: number }
+export const ATTACHMENT_ACCEPT = '.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.jpg,.jpeg,.png,.webp'
+export const MAX_ATTACHMENTS = 3
+export const MAX_ATTACHMENT_BYTES = 10 * 1024 * 1024
+
+export async function uploadMessageAttachment(file: File): Promise<MessageAttachment> {
+  const form = new FormData()
+  form.append('file', file)
+  return (await api.post<{ success: true; data: MessageAttachment }>('/admin/messages/attachments', form,
+    { headers: { 'Content-Type': 'multipart/form-data' } })).data.data
 }
 export interface BroadcastPreview {
   total: number
   whatsapp: { willSend: number; noPhone: number } | null
-  email: { willSend: number; noEmail: number } | null
+  email: { willSend: number; noEmail: number; attachments?: Array<{ filename: string; size: number }> } | null
   sample: { name: string; whatsapp: { label: string; text?: string; values: Array<{ name: string; value: string }>; button?: string } | null; email: { subject: string; body: string } | null } | null
   names: string[]
   course: string; class: string | null

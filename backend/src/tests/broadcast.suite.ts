@@ -8,6 +8,8 @@
         sign-in link (join link for a join template), audited;
      D. a session's booked students;
      E. refused: missing values, wrong template for the audience, sub_admin.
+     F. attachments (2026-12-07): uploaded once, checked by their real bytes, never served, listed in the
+        preview, sent with every student's email; foreign, missing, too many — refused.
    Run: bun --no-env-file src/tests/broadcast.suite.ts
 ───────────────────────────────────────────────────────────── */
 export {}
@@ -18,6 +20,8 @@ process.env.SMTP_HOST = ''; process.env.SMTP_USER = ''; process.env.SMTP_PASS = 
 process.env.EMAIL_OUTBOX = 'on'
 process.env.WHATSAPP_API_KEY = ''; process.env.WHATSAPP_PHONE_NUMBER_ID = ''
 process.env.CLIENT_URL = 'https://lms.example.test'
+process.env.EMAIL_LOG_DIR = `${process.env.TMPDIR ?? '/tmp'}/lms-broadcast-mail-${process.pid}`
+process.env.R2_ACCOUNT_ID = ''; process.env.R2_ACCESS_KEY_ID = ''; process.env.R2_SECRET_ACCESS_KEY = ''; process.env.R2_PUBLIC_URL = ''
 process.env.JWT_ACCESS_SECRET  ??= 'broadcast-suite-access-secret-0123456789'
 process.env.JWT_REFRESH_SECRET ??= 'broadcast-suite-refresh-secret-0123456789'
 
@@ -139,6 +143,61 @@ try {
   check('course template on a session → INVALID_TEMPLATE', r2.status === 400 && r2.body?.error?.code === 'INVALID_TEMPLATE', why(r2))
   const r3 = await call('POST', '/admin/messages/preview', SUB, courseBody())
   check('sub_admin → 403', r3.status === 403, why(r3))
+
+  section('F · attachments')
+  const upload = async (jar: Jar, name: string, type: string, bytes: Uint8Array | string) => {
+    const form = new FormData()
+    form.append('file', new Blob([bytes], { type }), name)
+    const res = await fetch(`${BASE}/admin/messages/attachments`, { method: 'POST', headers: { cookie: [...jar].map(([k, v]) => `${k}=${v}`).join('; ') }, body: form })
+    let b: any = null; try { b = await res.json() } catch { /* */ }
+    return { status: res.status, body: b }
+  }
+  const pdf = `%PDF-1.4\n${'x'.repeat(2000)}\n%%EOF`
+  const up = await upload(SA, '../Notes: Week 1.pdf', 'application/pdf', pdf)
+  const att = up.body?.data
+  check('a PDF is stored: our key, a clean name, its size', up.status === 200 && /^message-attachments\/\d+-[a-f0-9]{16}\.pdf$/.test(att?.key ?? '') && att?.filename === 'Notes Week 1.pdf' && att?.size === pdf.length, `${why(up)} ${JSON.stringify(att)}`)
+  const fake = await upload(SA, 'virus.pdf', 'application/pdf', 'MZ not a pdf at all')
+  check('a file that is not what it says → INVALID_FILE', fake.status === 400 && fake.body?.error?.code === 'INVALID_FILE', why(fake))
+  const exe = await upload(SA, 'tool.exe', 'application/x-msdownload', 'MZ')
+  check('a type not allowed → UNSUPPORTED_TYPE', exe.status === 400 && exe.body?.error?.code === 'UNSUPPORTED_TYPE', why(exe))
+  const big = await upload(SA, 'big.pdf', 'application/pdf', `%PDF${'x'.repeat(10 * 1024 * 1024 + 10)}`)
+  check('more than 10 MB → TOO_LARGE', big.status === 400 && big.body?.error?.code === 'TOO_LARGE', why(big))
+  const subUp = await upload(SUB, 'n.pdf', 'application/pdf', pdf)
+  check('sub_admin cannot upload → 403', subUp.status === 403, why(subUp))
+  const served = await fetch(`${BASE.replace(/\/api\/v1$/, '')}/uploads/${att?.key}`)
+  check('never served from /uploads', served.status === 404, String(served.status))
+  const docx = await upload(SA, 'Plan.docx', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', new Uint8Array([0x50, 0x4b, 0x03, 0x04, 1, 2, 3, 4]))
+  check('a Word file is accepted', docx.status === 200 && docx.body?.data?.filename === 'Plan.docx', why(docx))
+
+  const withFiles = (files: unknown[]) => courseBody({ whatsapp: undefined, email: { subject: 'Notes for {course}', body: 'Hi {name},\n\nNotes attached.', attachments: files } })
+  const pv = await call('POST', '/admin/messages/preview', DA, withFiles([att]))
+  check('preview lists the attachment with its real size', pv.status === 200 && pv.body?.data?.email?.attachments?.[0]?.filename === 'Notes Week 1.pdf' && pv.body?.data?.email?.attachments?.[0]?.size === pdf.length, `${why(pv)} ${JSON.stringify(pv.body?.data?.email)}`)
+  const foreign = await call('POST', '/admin/messages/preview', DA, withFiles([{ key: 'kyc/passport.pdf', filename: 'x.pdf', contentType: 'application/pdf' }]))
+  check('a key that is not ours → BAD_ATTACHMENT', foreign.status === 400 && foreign.body?.error?.code === 'BAD_ATTACHMENT', why(foreign))
+  const gone = await call('POST', '/admin/messages/preview', DA, withFiles([{ key: 'message-attachments/1-0123456789abcdef.pdf', filename: 'Old.pdf', contentType: 'application/pdf' }]))
+  check('one no longer stored → ATTACHMENT_GONE', gone.status === 400 && gone.body?.error?.code === 'ATTACHMENT_GONE', why(gone))
+  const four = await call('POST', '/admin/messages/preview', DA, withFiles([att, att, att, att]))
+  check('four files → refused', four.status === 400 || four.status === 422, why(four))
+
+  const before = await M.EmailOutboxModel.countDocuments({})
+  const sent = await call('POST', '/admin/messages/send', DA, withFiles([att, docx.body?.data]))
+  check('sent to the academy\'s students with an email', sent.status === 200 && sent.body?.data?.email === 3, `${why(sent)} ${JSON.stringify(sent.body?.data)}`)
+  let rows: any[] = []
+  for (let i = 0; i < 40 && rows.length < 3; i++) { await settle(150); rows = await M.EmailOutboxModel.find({ subject: 'Notes for MBT Course' }).lean() as any[] }
+  check('every queued email carries both files', rows.length === 3 && rows.every(r => r.attachments?.length === 2 && r.attachments[0].key === att.key && r.attachments[1].filename === 'Plan.docx'), JSON.stringify(rows.map(r => r.attachments)))
+  check('…and went out', rows.every(r => r.status === 'sent'), JSON.stringify(rows.map(r => `${r.status} ${r.lastError ?? ''}`)))
+  const { readdir, readFile } = await import('node:fs/promises')
+  const mail = await Promise.all((await readdir(process.env.EMAIL_LOG_DIR!)).map(f => readFile(`${process.env.EMAIL_LOG_DIR}/${f}`, 'utf8')))
+  check('the sent email has the attachments on it', mail.filter(m => /subject: Notes for MBT Course \| attachments: Notes Week 1\.pdf, Plan\.docx/.test(m)).length === 3)
+  let audited: any = null
+  for (let i = 0; i < 20 && !audited; i++) { await settle(100); audited = await M.AuditLogModel.findOne({ action: 'message.send', 'meta.attachments': 'Notes Week 1.pdf' }).lean() }
+  check('the send is audited with the file names', !!audited)
+  void before
 } catch (err) { fail++; lines.push(`  FAIL  suite threw — ${(err as Error).message}\n${(err as Error).stack}`) }
-finally { await mongoose.connection.dropDatabase(); await mongoose.disconnect(); server.close() }
+finally {
+  await mongoose.connection.dropDatabase(); await mongoose.disconnect(); server.close()
+  const { rm } = await import('node:fs/promises')
+  await rm(`${process.cwd()}/uploads/message-attachments`, { recursive: true, force: true }).catch(() => {})
+  await rm(process.env.EMAIL_LOG_DIR!, { recursive: true, force: true }).catch(() => {})
+}
 console.log(lines.join('\n')); console.log(`\n${pass} passed, ${fail} failed`); process.exit(fail === 0 ? 0 : 1)

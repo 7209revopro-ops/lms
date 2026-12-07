@@ -80,10 +80,12 @@ export async function drainOutboxOnce(): Promise<{ sent: number; retry: number; 
 
   for (const row of due as unknown as {
     _id: unknown; to: string; subject: string; html: string; text?: string; attempts: number; priority?: number
+    attachments?: Array<{ key: string; filename: string; contentType: string; size: number }>
   }[]) {
     const outcome = await deliverOutboxRow({
       id: String(row._id), to: row.to, subject: row.subject,
       html: row.html, text: row.text, attempts: row.attempts ?? 0, ...((row.priority ?? 0) > 0 ? { urgent: true } : {}),
+      ...(row.attachments?.length ? { attachments: row.attachments } : {}),
     })
     tally[outcome === 'sent' ? 'sent' : outcome === 'failed' ? 'failed' : 'retry']++
   }

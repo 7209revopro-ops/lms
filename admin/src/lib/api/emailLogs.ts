@@ -9,6 +9,8 @@ export interface EmailLog {
   id:            string
   to:            string
   subject:       string
+  /** Files sent with it (Send message, 2026-12-07). */
+  attachments?:  Array<{ filename: string; size: number }>
   text?:         string
   status:        EmailLogStatus
   attempts:      number

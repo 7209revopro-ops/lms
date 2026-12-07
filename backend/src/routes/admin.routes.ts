@@ -3413,7 +3413,11 @@ const broadcastSchema = z.object({
   organizationId: z.string().optional(),
   sectionId:      z.string().optional(),
   whatsapp:       z.object({ template: z.string().max(80), values: z.array(z.string().max(1000)).max(10) }).optional(),
-  email:          z.object({ subject: z.string().max(200), body: z.string().max(10000) }).optional(),
+  email:          z.object({
+    subject: z.string().max(200), body: z.string().max(10000),
+    /* Up to 3 files uploaded with POST /messages/attachments (2026-12-07); checked again in broadcast.service. */
+    attachments: z.array(z.object({ key: z.string().max(200), filename: z.string().max(200), contentType: z.string().max(120) })).max(3).optional(),
+  }).optional(),
 })
 const broadcastCaller = (req: Request) => ({ id: req.user!.id, role: req.user!.role, organizationId: req.user!.organizationId ?? null })
 const broadcastFail = (err: unknown, res: Response, next: NextFunction) => {
@@ -3430,6 +3434,26 @@ router.get('/messages/templates', requireRole('super_admin', 'admin'), async (re
     sendSuccess(res, new BroadcastService().templatesFor(audience))
   } catch (err) { next(err) }
 })
+/* An attachment for Send message's email (2026-12-07): one file a request, stored privately; the page keeps what this
+   answers and sends it back with the message (services/messageAttachments.service.ts). */
+router.post('/messages/attachments', requireRole('super_admin', 'admin'), async (req: Request, res: Response, next: NextFunction) => {
+  const multer = (await import('multer')).default
+  const { MAX_ATTACHMENT_BYTES, storeAttachment, AttachmentError } = await import('@/services/messageAttachments.service.ts')
+  multer({ storage: multer.memoryStorage(), limits: { fileSize: MAX_ATTACHMENT_BYTES, files: 1, fields: 5 } }).single('file')(req, res, async (err: unknown) => {
+    try {
+      if (err) {
+        const tooBig = (err as { code?: string }).code === 'LIMIT_FILE_SIZE'
+        res.status(400).json({ success: false, error: { code: tooBig ? 'TOO_LARGE' : 'UPLOAD_FAILED', message: tooBig ? 'Attachments can be 10 MB at most.' : 'The file could not be uploaded.' } }); return
+      }
+      const file = (req as Request & { file?: { buffer: Buffer; mimetype: string; originalname: string } }).file
+      if (!file) { res.status(400).json({ success: false, error: { code: 'NO_FILE', message: 'Choose a file to attach.' } }); return }
+      sendSuccess(res, await storeAttachment(file.buffer, file.mimetype, file.originalname), 'Attached')
+    } catch (e) {
+      if (e instanceof AttachmentError) { res.status(e.statusCode).json({ success: false, error: { code: e.code, message: e.message } }); return }
+      next(e)
+    }
+  })
+})
 router.post('/messages/preview', requireRole('super_admin', 'admin'), validate(broadcastSchema), async (req: Request, res: Response, next: NextFunction) => {
   try {
     const { BroadcastService } = await import('@/services/broadcast.service.ts')
@@ -3438,7 +3462,8 @@ router.post('/messages/preview', requireRole('super_admin', 'admin'), validate(b
 })
 router.post('/messages/send', requireRole('super_admin', 'admin'), validate(broadcastSchema),
   audit('message.send', 'Message', r => String((r.body as any)?.liveClassId ?? (r.body as any)?.courseId ?? ''),
-    r => ({ audience: (r.body as any)?.audience, template: (r.body as any)?.whatsapp?.template ?? null, email: !!(r.body as any)?.email, subject: (r.body as any)?.email?.subject ?? null })),
+    r => ({ audience: (r.body as any)?.audience, template: (r.body as any)?.whatsapp?.template ?? null, email: !!(r.body as any)?.email, subject: (r.body as any)?.email?.subject ?? null,
+      attachments: ((r.body as any)?.email?.attachments ?? []).map((a: { filename?: string }) => a.filename ?? '') })),
   async (req: Request, res: Response, next: NextFunction) => {
     try {
       const { BroadcastService } = await import('@/services/broadcast.service.ts')

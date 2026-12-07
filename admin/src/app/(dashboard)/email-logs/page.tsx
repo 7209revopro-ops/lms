@@ -166,6 +166,11 @@ function LogRow({ log, index }: { log: EmailLog; index: number }) {
               </span>
             )}
             {log.subject}
+            {(log.attachments?.length ?? 0) > 0 && (
+              <span className="ml-1.5 text-[10px]" style={{ color: 'rgba(255,255,255,0.45)' }} title={log.attachments!.map(a => a.filename).join(', ')}>
+                📎 {log.attachments!.length}
+              </span>
+            )}
           </p>
         </td>
 

@@ -125,7 +125,8 @@ app.use(cookieParser())
    moot once R2_KYC_BUCKET_NAME moves these objects off local disk entirely,
    but the local-disk path is the development default. */
 app.use('/uploads', (req, res, next) => {
-  if (!/^\/kyc(\/|$)/i.test(req.path)) { next(); return }
+  /* …and Send message attachments (2026-12-07): stored for the emails, never served. */
+  if (!/^\/(kyc|message-attachments)(\/|$)/i.test(req.path)) { next(); return }
   res.status(404).json({
     success: false,
     error: { code: 'NOT_FOUND', message: 'Not found' },

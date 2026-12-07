@@ -36,6 +36,33 @@ export interface EmailMessage {
   priority?:  number
   /** A reminder is worthless after this: closed, never sent. */
   expiresAt?: Date
+  /** Files sent with it (Send message, 2026-12-07) — by key; the bytes are fetched when it goes. */
+  attachments?: EmailAttachment[]
+}
+
+export interface EmailAttachment { key: string; filename: string; contentType: string; size: number }
+
+/* One file goes to hundreds of students in a row: fetched once and kept a few minutes, not once per email. */
+const attachmentCache = new Map<string, { bytes: Buffer; at: number }>()
+async function attachmentsFor(list: EmailAttachment[] | undefined): Promise<Array<{ filename: string; content: Buffer; contentType: string }>> {
+  if (!list?.length) return []
+  const { readAttachment } = await import('@/services/messageAttachments.service.ts')
+  const now = Date.now()
+  for (const [k, v] of attachmentCache) if (now - v.at > 10 * 60_000) attachmentCache.delete(k)
+  const out: Array<{ filename: string; content: Buffer; contentType: string }> = []
+  for (const a of list) {
+    let hit = attachmentCache.get(a.key)
+    if (!hit) {
+      const bytes = await readAttachment(a.key)
+      /* Not there (storage down, or removed): a retry later, never the email without its file. */
+      if (!bytes) throw new Error(`attachment "${a.filename}" could not be read`)
+      hit = { bytes, at: now }
+      if (attachmentCache.size >= 12) attachmentCache.delete(attachmentCache.keys().next().value!)
+      attachmentCache.set(a.key, hit)
+    }
+    out.push({ filename: a.filename, content: hit.bytes, contentType: a.contentType })
+  }
+  return out
 }
 
 /* How long a time-sensitive reminder is worth sending. */
@@ -76,7 +103,8 @@ class ConsoleEmailSender implements EmailSender {
          Readers take the timestamp from the first `-` segment, so the counter
          goes second and leaves that parsing intact. */
       const file = join(this.dir, `${Date.now()}-${String(ConsoleEmailSender.seq++).padStart(4, '0')}-${safe}.html`)
-      await writeFile(file, `<!-- to: ${msg.to} | subject: ${msg.subject} -->\n${msg.html}`, 'utf8')
+      const files = msg.attachments?.length ? ` | attachments: ${msg.attachments.map(a => a.filename).join(', ')}` : ''
+      await writeFile(file, `<!-- to: ${msg.to} | subject: ${msg.subject}${files} -->\n${msg.html}`, 'utf8')
       logger.info(
         { to: msg.to, subject: msg.subject, file },
         `📧  [dev] email captured`,
@@ -201,10 +229,12 @@ export class PooledEmailSender implements EmailSender {
 
     let lastErr: unknown
     let allQuota = true
+    const attachments = await attachmentsFor(msg.attachments)
     for (const t of available) {
       try {
         const info = await t.transporter.sendMail({
           from: t.from, to: msg.to, subject: msg.subject, html: msg.html, text: msg.text,
+          ...(attachments.length ? { attachments } : {}),
         })
         logger.debug({ messageId: info.messageId, to: msg.to, via: t.name }, 'email sent')
         return
@@ -380,10 +410,12 @@ export async function deliverOutboxRow(row: {
   id: string; to: string; subject: string; html: string; text?: string; attempts: number
   /** Urgent mail is retried every 2 minutes while the mailboxes are cooling, not on the long backoff. */
   urgent?: boolean
+  attachments?: EmailAttachment[]
 }): Promise<'sent' | 'retry' | 'failed'> {
   const { EmailOutboxModel } = await import('@/models/schema.ts')
   try {
-    await rawSender.send({ to: row.to, subject: row.subject, html: row.html, text: row.text, ...(row.urgent ? { urgent: true } : {}) })
+    await rawSender.send({ to: row.to, subject: row.subject, html: row.html, text: row.text, ...(row.urgent ? { urgent: true } : {}),
+      ...(row.attachments?.length ? { attachments: row.attachments } : {}) })
     await EmailOutboxModel.updateOne({ _id: row.id }, {
       $set: { status: 'sent', sentAt: new Date() }, $unset: { lastError: 1 },
     })
@@ -437,6 +469,7 @@ const sender: EmailSender = {
        never queued, so it can't pile up and come out later. */
     if (URGENT_ONLY && !msg.urgent) {
       await EmailOutboxModel.create({ to: clean.to, subject: clean.subject, html: clean.html, text: clean.text,
+        ...(msg.attachments?.length ? { attachments: msg.attachments } : {}),
         status: 'failed', lastError: 'not sent: urgent-only mode (EMAIL_URGENT_ONLY)' })
       return
     }
@@ -445,6 +478,7 @@ const sender: EmailSender = {
     const row = await EmailOutboxModel.create({
       to: clean.to, subject: clean.subject, html: clean.html, text: clean.text,
       ...(msg.urgent ? { priority: msg.priority ?? 10 } : {}), ...(msg.expiresAt ? { expiresAt: msg.expiresAt } : {}),
+      ...(msg.attachments?.length ? { attachments: msg.attachments } : {}),
     })
 
     /* Urgent mail first, always: while any urgent email waits, other mail is not tried now — it would take the
@@ -456,6 +490,7 @@ const sender: EmailSender = {
     await deliverOutboxRow({
       id: String(row._id), to: clean.to, subject: clean.subject,
       html: clean.html, text: clean.text, attempts: 0, ...(msg.urgent ? { urgent: true } : {}),
+      ...(msg.attachments?.length ? { attachments: msg.attachments } : {}),
     })
   },
 }
@@ -761,7 +796,7 @@ export async function sendVerifyEmail(to: string, name: string, verifyUrl: strin
 /* A message an admin wrote on the Send message page (broadcast.service.ts):
    plain text, shown as paragraphs in the usual layout, with an optional
    button. Already personalised by the caller. */
-export async function sendAdminMessageEmail(to: string, subject: string, bodyText: string, button?: { label: string; url: string }): Promise<void> {
+export async function sendAdminMessageEmail(to: string, subject: string, bodyText: string, button?: { label: string; url: string }, attachments?: EmailAttachment[]): Promise<void> {
   const clean = sanitiseSubject(subject)
   const paras = bodyText.split(/\n{2,}/).map(p => `<p>${escapeHtml(p).replace(/\n/g, '<br>')}</p>`).join('')
   const html = wrap(clean, `
@@ -769,7 +804,8 @@ export async function sendAdminMessageEmail(to: string, subject: string, bodyTex
     ${paras}
     ${button ? `<p style="margin:24px 0"><a href="${escapeHtml(sanitiseUrl(button.url))}" style="display:inline-block;background:linear-gradient(135deg,#0057b8,#2F6BFF);color:#fff;font-weight:600;padding:12px 24px;border-radius:12px;text-decoration:none">${escapeHtml(button.label)}</a></p>` : ''}
   `)
-  await sender.send({ to, subject: clean, html, text: `${bodyText}${button ? `\n\n${button.label}: ${button.url}` : ''}` })
+  await sender.send({ to, subject: clean, html, text: `${bodyText}${button ? `\n\n${button.label}: ${button.url}` : ''}`,
+    ...(attachments?.length ? { attachments } : {}) })
 }
 
 /* ── Changing the address on an account ──────────────────────────────────

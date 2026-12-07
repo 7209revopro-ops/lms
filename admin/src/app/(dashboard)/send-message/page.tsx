@@ -10,13 +10,14 @@
 import { Suspense, useEffect, useMemo, useState } from 'react'
 import { useSearchParams } from 'next/navigation'
 import { useQuery } from '@tanstack/react-query'
-import { Send, MessageCircle, Mail, Users, AlertCircle, CheckCircle2, Eye } from 'lucide-react'
+import { Send, MessageCircle, Mail, Users, AlertCircle, CheckCircle2, Eye, Paperclip, X } from 'lucide-react'
 import { api } from '@/lib/axios'
 import { useCourses } from '@/lib/api/courses'
 import { useCourseOutline } from '@/lib/api/outline'
 import { useOrganizations } from '@/lib/api/organizations'
 import { useCurrentUser } from '@/lib/api/user'
-import { useSendableTemplates, previewBroadcast, useSendBroadcast, type BroadcastInput, type BroadcastPreview } from '@/lib/api/broadcast'
+import { useSendableTemplates, previewBroadcast, useSendBroadcast, uploadMessageAttachment, ATTACHMENT_ACCEPT, MAX_ATTACHMENTS, MAX_ATTACHMENT_BYTES,
+  type BroadcastInput, type BroadcastPreview, type MessageAttachment } from '@/lib/api/broadcast'
 import Spinner from '@/components/ui/Spinner'
 import { useQueryState } from '@/lib/useQueryState'
 
@@ -29,6 +30,7 @@ const fieldStyle = { background: 'rgba(255,255,255,0.05)', border: '1px solid rg
 const label = 'mb-1 block text-[10px] font-semibold uppercase tracking-widest'
 const muted = { color: 'rgba(255,255,255,0.4)' }
 
+const sizeOf = (n: number) => n >= 1024 * 1024 ? `${(n / 1024 / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`
 const errorOf = (e: unknown) => (e as { response?: { data?: { error?: { message?: string } } } })?.response?.data?.error?.message ?? 'Something went wrong.'
 
 function SendMessage() {
@@ -59,6 +61,22 @@ function SendMessage() {
   const [values, setValues] = useState<string[]>([])
   const [subject, setSubject] = useState('')
   const [body, setBody] = useState('')
+  /* Attachments (2026-12-07): uploaded as they are picked, sent with every student's email. */
+  const [files, setFiles] = useState<MessageAttachment[]>([])
+  const [uploading, setUploading] = useState(false)
+  const [fileError, setFileError] = useState<string | null>(null)
+  const totalBytes = files.reduce((n, f) => n + f.size, 0)
+  const addFiles = async (picked: FileList | null) => {
+    setFileError(null)
+    const list = Array.from(picked ?? [])
+    if (!list.length) return
+    if (files.length + list.length > MAX_ATTACHMENTS) { setFileError(`Attach ${MAX_ATTACHMENTS} files at most.`); return }
+    if (totalBytes + list.reduce((n, f) => n + f.size, 0) > MAX_ATTACHMENT_BYTES) { setFileError('The attachments can be 10 MB together at most.'); return }
+    setUploading(true)
+    try {
+      for (const f of list) { const up = await uploadMessageAttachment(f); setFiles(cur => [...cur, up]) }
+    } catch (e) { setFileError(errorOf(e)) } finally { setUploading(false) }
+  }
   const [preview, setPreview] = useState<BroadcastPreview | null>(null)
   const [previewing, setPreviewing] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -81,8 +99,8 @@ function SendMessage() {
     ...(audience === 'course' && orgId ? { organizationId: orgId } : {}),
     ...(audience === 'course' && sectionId ? { sectionId } : {}),
     ...(useWa && template ? { whatsapp: { template, values } } : {}),
-    ...(useEmail ? { email: { subject, body } } : {}),
-  }), [audience, liveClassId, courseId, orgId, sectionId, useWa, template, values, useEmail, subject, body])
+    ...(useEmail ? { email: { subject, body, ...(files.length ? { attachments: files } : {}) } } : {}),
+  }), [audience, liveClassId, courseId, orgId, sectionId, useWa, template, values, useEmail, subject, body, files])
   /* Any change invalidates the preview: what was confirmed is what is sent. */
   useEffect(() => { setPreview(null); setConfirm(false) }, [input])
 
@@ -110,7 +128,7 @@ function SendMessage() {
           {done.whatsapp ? `${done.whatsapp} WhatsApp` : ''}{done.whatsapp && done.email ? ' and ' : ''}{done.email ? `${done.email} email` : ''} message(s) are going out now.
           Follow them on WhatsApp Logs and Email Logs.
         </p>
-        <button onClick={() => { setDone(null); setPreview(null) }} className="mt-5 rounded-xl px-4 py-2 text-sm font-semibold text-white" style={{ background: '#2F6BFF' }}>Send another</button>
+        <button onClick={() => { setDone(null); setPreview(null); setFiles([]) }} className="mt-5 rounded-xl px-4 py-2 text-sm font-semibold text-white" style={{ background: '#2F6BFF' }}>Send another</button>
       </div>
     )
   }
@@ -216,6 +234,29 @@ function SendMessage() {
                   <textarea value={body} onChange={e => setBody(e.target.value)} rows={8} maxLength={10000} className={field} style={fieldStyle} />
                   <p className="mt-1 text-[11px]" style={muted}>A blank line starts a new paragraph. A button to {audience === 'session' ? 'the class' : 'the course'} (their own sign-in link) is added at the end.</p>
                 </div>
+                <div>
+                  <label className={label} style={muted}>Attachments</label>
+                  {files.length > 0 && (
+                    <ul className="mb-2 space-y-1.5">
+                      {files.map(f => (
+                        <li key={f.key} className="flex items-center gap-2 rounded-lg px-3 py-1.5 text-xs text-white" style={{ background: 'rgba(255,255,255,0.05)' }}>
+                          <Paperclip size={12} style={muted} /><span className="min-w-0 flex-1 truncate">{f.filename}</span>
+                          <span style={muted}>{sizeOf(f.size)}</span>
+                          <button type="button" onClick={() => setFiles(cur => cur.filter(x => x.key !== f.key))} aria-label={`Remove ${f.filename}`} className="rounded p-0.5 hover:bg-white/10"><X size={12} /></button>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                  {files.length < MAX_ATTACHMENTS && (
+                    <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold text-white" style={{ background: 'rgba(255,255,255,0.06)', border: '1px solid rgba(255,255,255,0.1)' }}>
+                      {uploading ? <Spinner size={12} /> : <Paperclip size={12} />}{uploading ? 'Uploading…' : 'Attach files'}
+                      <input type="file" multiple accept={ATTACHMENT_ACCEPT} className="hidden" disabled={uploading}
+                        onChange={e => { void addFiles(e.target.files); e.target.value = '' }} />
+                    </label>
+                  )}
+                  {fileError && <p className="mt-1 text-[11px]" style={{ color: '#F87171' }}>{fileError}</p>}
+                  <p className="mt-1 text-[11px]" style={muted}>Up to {MAX_ATTACHMENTS} files, 10 MB together — PDF, Word, Excel, PowerPoint or images. Sent with every student's email.{files.length ? ` ${sizeOf(totalBytes)} attached.` : ''}</p>
+                </div>
               </>
             )}
           </div>
@@ -251,6 +292,9 @@ function SendMessage() {
                     <p className="mb-1 text-[10px]" style={muted}>Email to {preview.sample.name}</p>
                     <p className="font-semibold text-white">{preview.sample.email.subject}</p>
                     <p className="mt-1 whitespace-pre-wrap" style={{ color: 'rgba(255,255,255,0.7)' }}>{preview.sample.email.body}</p>
+                    {(preview.email?.attachments ?? []).map(a => (
+                      <p key={a.filename} className="mt-1.5 flex items-center gap-1.5" style={muted}><Paperclip size={11} />{a.filename} · {sizeOf(a.size)}</p>
+                    ))}
                   </div>
                 )}
                 {willReach > 0 && !confirm && (

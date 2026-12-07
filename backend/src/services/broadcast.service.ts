@@ -35,7 +35,7 @@ export interface BroadcastInput {
   organizationId?: string
   sectionId?: string
   whatsapp?:  { template: string; values: string[] }
-  email?:     { subject: string; body: string }
+  email?:     { subject: string; body: string; attachments?: Array<{ key: string; filename: string; contentType: string }> }
 }
 export interface Caller { id: string; role: string; organizationId?: string | null }
 
@@ -150,8 +150,17 @@ export class BroadcastService {
     return '/my-bookings'
   }
 
+  /* Attachments (2026-12-07): checked on the server — our own stored files, 10 MB together by their real size. */
+  async #attachments(input: BroadcastInput) {
+    if (!input.email?.attachments?.length) return []
+    const { resolveAttachments, AttachmentError } = await import('@/services/messageAttachments.service.ts')
+    try { return await resolveAttachments(input.email.attachments) }
+    catch (err) { if (err instanceof AttachmentError) throw new BroadcastError(err.code, err.message); throw err }
+  }
+
   async preview(input: BroadcastInput, caller: Caller) {
     this.#validate(input)
+    const files = await this.#attachments(input)
     const ctx = await this.#context(input, caller)
     const withPhone = ctx.recipients.filter(r => r.phone).length
     const withEmail = ctx.recipients.filter(r => r.email).length
@@ -168,7 +177,7 @@ export class BroadcastService {
     return {
       total: ctx.recipients.length,
       whatsapp: input.whatsapp ? { willSend: withPhone, noPhone: ctx.recipients.length - withPhone } : null,
-      email: input.email ? { willSend: withEmail, noEmail: ctx.recipients.length - withEmail } : null,
+      email: input.email ? { willSend: withEmail, noEmail: ctx.recipients.length - withEmail, attachments: files.map(f => ({ filename: f.filename, size: f.size })) } : null,
       sample: first ? { name: first.name, whatsapp, email } : null,
       names: ctx.recipients.slice(0, 8).map(r => r.name),
       course: ctx.courseTitle, class: ctx.classTitle ?? null,
@@ -178,14 +187,15 @@ export class BroadcastService {
   /** Queues every message and returns at once; the sending runs behind. */
   async send(input: BroadcastInput, caller: Caller): Promise<{ total: number; whatsapp: number; email: number }> {
     this.#validate(input)
+    const files = await this.#attachments(input)
     const ctx = await this.#context(input, caller)
     const wa = input.whatsapp ? ctx.recipients.filter(r => r.phone) : []
     const em = input.email ? ctx.recipients.filter(r => r.email) : []
-    void this.#run(input, ctx, wa, em).catch(err => logger.error({ err }, '[Broadcast] send crashed'))
+    void this.#run(input, ctx, wa, em, files).catch(err => logger.error({ err }, '[Broadcast] send crashed'))
     return { total: ctx.recipients.length, whatsapp: wa.length, email: em.length }
   }
 
-  async #run(input: BroadcastInput, ctx: Context, wa: Recipient[], em: Recipient[]) {
+  async #run(input: BroadcastInput, ctx: Context, wa: Recipient[], em: Recipient[], files: Array<{ key: string; filename: string; contentType: string; size: number }> = []) {
     const { sendTemplateMessage } = await import('@/services/whatsapp.service.ts')
     const { sendAdminMessageEmail } = await import('@/services/email.service.ts')
     const { mintSigninCode } = await import('@/services/signinLink.service.ts')
@@ -208,7 +218,7 @@ export class BroadcastService {
         const t = this.#tokens(ctx, r)
         const code = await mintSigninCode(r.userId, ctx.liveClassId ? `/live-classes/${ctx.liveClassId}/watch` : this.#nextPath('signin-course', ctx))
         await sendAdminMessageEmail(r.email!, this.#fill(input.email!.subject, t), this.#fill(input.email!.body, t),
-          { label: ctx.liveClassId ? 'Open the class' : 'Open the course', url: `${clientUrl}/s/${code}` })
+          { label: ctx.liveClassId ? 'Open the class' : 'Open the course', url: `${clientUrl}/s/${code}` }, files)
         sentEm++
       } catch (err) { logger.warn({ err, userId: r.userId }, '[Broadcast] email failed') }
     }
