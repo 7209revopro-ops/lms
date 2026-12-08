@@ -1417,7 +1417,19 @@ function DaySessionsModal({
 /* ── Quick create modal ──────────────────────────────── */
 /* Hybrid class (plan.md §12): this row and its twin are one session in two
    rooms — say so on both, so nobody edits one thinking it is the whole class. */
+/* Students can come in person: a classroom class (isOnline false), or an online class with a place
+   written on it — "online + offline", one class and one booking list (December 2026). */
+const hasPlace   = (l: LiveClass) => (l as any).isOnline !== false && !!String((l as any).location ?? '').trim()
+const isInPerson = (l: LiveClass) => (l as any).isOnline === false || hasPlace(l)
+
 function HybridChip({ live }: { live: LiveClass }) {
+  if (!live.hybridPairId && hasPlace(live)) return (
+    <span className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[9px] font-semibold"
+      style={{ background: 'rgba(52,211,153,0.10)', color: '#6EE7B7', border: '1px solid rgba(52,211,153,0.25)' }}
+      title={`Online + offline — students join online or come to ${String((live as any).location)}. One class, one booking list.`}>
+      <Building2 size={8} />Online + {String((live as any).location)}
+    </span>
+  )
   if (!live.hybridPairId) return null
   const other = live.isOnline === false ? 'online' : 'in person'
   return (
@@ -1932,7 +1944,7 @@ function GridCalendarView({ items, onEditClick }: { items: LiveClass[]; onEditCl
                       </p>
                     )}
                     {/* Offline location */}
-                    {(live as any).isOnline === false && (live as any).location && (
+                    {isInPerson(live) && (live as any).location && (
                       <p className="flex items-center gap-1.5 text-xs" style={{ color: 'rgba(52,211,153,0.75)' }}>
                         <MapPin size={10} className="flex-shrink-0" />
                         <span className="truncate">{(live as any).location}{(live as any).room ? ` · ${(live as any).room}` : ''}</span>
@@ -2154,7 +2166,7 @@ export default function LiveClassesPage() {
     let list = rawItems
     if (typeFilter !== 'all') list = list.filter(l => l.type === typeFilter)
     if (deliveryFilter === 'online')  list = list.filter(l => (l as any).isOnline !== false)
-    if (deliveryFilter === 'offline') list = list.filter(l => (l as any).isOnline === false)
+    if (deliveryFilter === 'offline') list = list.filter(isInPerson)
     if (courseFilter) {
       /* A SHARED CLASS BELONGS TO BOTH COURSES.
          `course` is the HOST academy's, and a guest academy reaches the class
@@ -2209,7 +2221,7 @@ export default function LiveClassesPage() {
 
   /* Offline stats for the dashboard panel */
   const offlineStats = useMemo(() => {
-    const offline = allItems.filter(l => (l as any).isOnline === false)
+    const offline = allItems.filter(isInPerson)
     const todayStr = new Date().toDateString()
     const upcoming = offline.filter(l => l.status === 'scheduled' && new Date(l.scheduledStart).toDateString() !== todayStr && new Date(l.scheduledStart) > new Date())
     const todayClasses = offline.filter(l => new Date(l.scheduledStart).toDateString() === todayStr)
@@ -2414,7 +2426,7 @@ export default function LiveClassesPage() {
           </div>
           {deliveryFilter !== 'all' && (
             <span className="text-[11px]" style={{ color: 'rgba(255,255,255,0.25)' }}>
-              {deliveryFilter === 'online' ? 'Showing virtual sessions only' : 'Showing classroom sessions only'}
+              {deliveryFilter === 'online' ? 'Showing sessions students join online (online + offline included)' : 'Showing sessions students can attend in person (online + offline included)'}
             </span>
           )}
         </div>
