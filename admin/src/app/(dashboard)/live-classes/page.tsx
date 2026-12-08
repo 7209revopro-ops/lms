@@ -1427,7 +1427,7 @@ function HybridChip({ live }: { live: LiveClass }) {
     <span className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[9px] font-semibold"
       style={{ background: 'rgba(52,211,153,0.10)', color: '#6EE7B7', border: '1px solid rgba(52,211,153,0.25)' }}
       title={`Online + offline — students join online or come to ${String((live as any).location)}. One class, one booking list.`}>
-      <Building2 size={8} />Online + {String((live as any).location)}
+      <Building2 size={8} />Online + Offline
     </span>
   )
   if (!live.hybridPairId) return null
