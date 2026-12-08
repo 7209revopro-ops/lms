@@ -330,6 +330,15 @@ console.log('\nH. A filter offers what is THERE, and nothing else')
   check('H19 mode combines with language and instructor', filterGroups(both, 'Malayalam', 'i-alex', 'offline').length === 1)
   check('H20 an online-only module offers no mode filter',
     JSON.stringify(f2.modes) === '["online"]' && showFacet(f2.modes) === false, JSON.stringify(f2.modes))
+  /* An online class with a place on it (online + offline, December 2026) is both. */
+  const hybrid = buildGroups([
+    row({ ...HOST, id: 'h1', title: 'Core Concepts', language: 'Malayalam', instructor: alex,
+          scheduledStart: at(0, 18), isEnrolled: true, isEntitled: true, location: 'AL QUSAIS' }),
+  ], noBookings)
+  const fh = moduleFacets(hybrid)
+  check('H21 an online + offline class offers both modes', JSON.stringify(fh.modes) === '["online","offline"]', JSON.stringify(fh.modes))
+  check('H22 it answers "In person" and "Online" both',
+    filterGroups(hybrid, null, null, 'offline').length === 1 && filterGroups(hybrid, null, null, 'online').length === 1)
 }
 
 console.log('\nI. Sessions bucket by the STUDENT\'S day, soonest first')

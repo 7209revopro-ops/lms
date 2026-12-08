@@ -320,6 +320,11 @@ export function buildGroups(classes: LiveClass[], bookingMap: Map<string, MyBook
     that also names a room counts as online — it has a link. */
 export type SessionMode = 'online' | 'offline'
 export const modeOf = (lc: { isOnline?: boolean }): SessionMode => (lc.isOnline === false ? 'offline' : 'online')
+/** Every way a student can attend it. An online class with a place written on
+    it ("online + offline", December 2026) is BOTH: join on the link, or come to
+    the place — so it answers the online filter and the in-person one. */
+export const modesOf = (lc: { isOnline?: boolean; location?: string | null }): SessionMode[] =>
+  lc.isOnline === false ? ['offline'] : String(lc.location ?? '').trim() ? ['online', 'offline'] : ['online']
 
 export interface SlotFacets {
   languages:   string[]
@@ -348,7 +353,7 @@ export function moduleFacets(groups: ClassGroup[]): SlotFacets {
   for (const g of groups) {
     const lang = (g.slots[0] as { language?: string } | undefined)?.language
     if (lang) langs.add(lang)
-    for (const s of g.slots) modes.add(modeOf(s))
+    for (const s of g.slots) for (const m of modesOf(s)) modes.add(m)
     /* Read off the GROUP, not the first slot: the group key already includes
        the instructor, so every session in one shares theirs. */
     if (g.instructor && !tutors.has(g.instructor.id)) tutors.set(g.instructor.id, g.instructor)
@@ -375,7 +380,7 @@ export function filterGroups(
   return groups.filter(g =>
     (!language     || (g.slots[0] as { language?: string } | undefined)?.language === language) &&
     (!instructorId || g.instructor?.id === instructorId) &&
-    (!mode         || g.slots.some(s => modeOf(s) === mode)))
+    (!mode         || g.slots.some(s => modesOf(s).includes(mode))))
 }
 
 /* ── How a group describes itself ───────────────────────────────────────── */

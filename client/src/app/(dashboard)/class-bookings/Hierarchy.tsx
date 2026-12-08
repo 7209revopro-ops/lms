@@ -1370,7 +1370,7 @@ function SessionCard({
             </p>
             <p className="mt-1 flex min-w-0 items-center gap-1 text-[11px] font-medium" style={{ color: 'var(--color-text-muted)' }}>
               <Clock size={10} strokeWidth={2.25} className="flex-shrink-0" />
-              <span className="truncate">{fmtLength(lc.durationMins || 60)} · {offline ? (where || 'In person') : 'Online'}</span>
+              <span className="truncate">{fmtLength(lc.durationMins || 60)} · {offline ? (where || 'In person') : lc.location ? `Online + ${lc.location}` : 'Online'}</span>
             </p>
           </div>
           <span className="flex flex-shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold"
