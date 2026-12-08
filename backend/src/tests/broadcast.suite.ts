@@ -168,6 +168,12 @@ try {
   check('never served from /uploads', served.status === 404, String(served.status))
   const docx = await upload(SA, 'Plan.docx', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', new Uint8Array([0x50, 0x4b, 0x03, 0x04, 1, 2, 3, 4]))
   check('a Word file is accepted', docx.status === 200 && docx.body?.data?.filename === 'Plan.docx', why(docx))
+  const page = await upload(SA, 'Timetable.htm', 'text/html', new TextEncoder().encode('\uFEFF<!DOCTYPE html><html><body><p>Week 1</p></body></html>'))
+  check('an HTML page is accepted (as .html)', page.status === 200 && page.body?.data?.filename === 'Timetable.html' && /\.html$/.test(page.body?.data?.key ?? ''), why(page))
+  const fakeHtml = await upload(SA, 'notes.html', 'text/html', new TextEncoder().encode('just some text, not a page'))
+  check('text that is not an HTML page → INVALID_FILE', fakeHtml.status === 400 && fakeHtml.body?.error?.code === 'INVALID_FILE', why(fakeHtml))
+  const binHtml = await upload(SA, 'x.html', 'text/html', new Uint8Array([0x3c, 0x68, 0x74, 0x6d, 0x6c, 0x3e, 0, 1, 2]))
+  check('binary dressed as HTML → INVALID_FILE', binHtml.status === 400 && binHtml.body?.error?.code === 'INVALID_FILE', why(binHtml))
 
   const withFiles = (files: unknown[]) => courseBody({ whatsapp: undefined, email: { subject: 'Notes for {course}', body: 'Hi {name},\n\nNotes attached.', attachments: files } })
   const pv = await call('POST', '/admin/messages/preview', DA, withFiles([att]))

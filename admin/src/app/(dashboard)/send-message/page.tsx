@@ -255,7 +255,7 @@ function SendMessage() {
                     </label>
                   )}
                   {fileError && <p className="mt-1 text-[11px]" style={{ color: '#F87171' }}>{fileError}</p>}
-                  <p className="mt-1 text-[11px]" style={muted}>Up to {MAX_ATTACHMENTS} files, 10 MB together — PDF, Word, Excel, PowerPoint or images. Sent with every student's email.{files.length ? ` ${sizeOf(totalBytes)} attached.` : ''}</p>
+                  <p className="mt-1 text-[11px]" style={muted}>Up to {MAX_ATTACHMENTS} files, 10 MB together — PDF, Word, Excel, PowerPoint, HTML or images. Sent with every student's email.{files.length ? ` ${sizeOf(totalBytes)} attached.` : ''}</p>
                 </div>
               </>
             )}

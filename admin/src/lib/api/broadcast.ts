@@ -14,7 +14,7 @@ export interface BroadcastInput {
 }
 /** A file uploaded for the email (2026-12-07): sent with every student's email as a real attachment. */
 export interface MessageAttachment { key: string; filename: string; contentType: string; size: number }
-export const ATTACHMENT_ACCEPT = '.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.jpg,.jpeg,.png,.webp'
+export const ATTACHMENT_ACCEPT = '.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.html,.htm,.jpg,.jpeg,.png,.webp'
 export const MAX_ATTACHMENTS = 3
 export const MAX_ATTACHMENT_BYTES = 10 * 1024 * 1024
 

@@ -6,7 +6,7 @@
    unserved — and every student's email then carries it as a real attachment: the outbox row holds
    only its key, the sender fetches the bytes once and reuses them (email.service.ts loadAttachment).
 
-   Up to 3 files, 10 MB together: PDF, Word, Excel, PowerPoint, JPG, PNG, WebP — the declared type
+   Up to 3 files, 10 MB together: PDF, Word, Excel, PowerPoint, HTML, JPG, PNG, WebP — the declared type
    checked against the file's real first bytes.
 ───────────────────────────────────────────────────────────── */
 import { readFile } from 'fs/promises'
@@ -21,6 +21,11 @@ export interface MessageAttachment { key: string; filename: string; contentType:
 
 const ZIP = (b: Buffer) => b.length >= 4 && b[0] === 0x50 && b[1] === 0x4b && b[2] === 0x03 && b[3] === 0x04
 const OLE = (b: Buffer) => b.length >= 8 && b.readUInt32BE(0) === 0xd0cf11e0 && b.readUInt32BE(4) === 0xa1b11ae1
+const HTML = (b: Buffer): boolean => {
+  const head = b.subarray(0, 4096)
+  if (!head.length || head.includes(0)) return false
+  return /^\s*(<!--[\s\S]*?-->\s*)*(<!doctype\s+html|<html[\s>])/i.test(head.toString('utf8').replace(/^\uFEFF/, ''))
+}
 export const ATTACHMENT_TYPES: Record<string, { ext: string; check: (b: Buffer) => boolean }> = {
   'application/pdf': { ext: '.pdf', check: b => b.length >= 4 && b.toString('latin1', 0, 4) === '%PDF' },
   'image/jpeg': { ext: '.jpg', check: b => b.length >= 3 && b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff },
@@ -32,6 +37,9 @@ export const ATTACHMENT_TYPES: Record<string, { ext: string; check: (b: Buffer) 
   'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet': { ext: '.xlsx', check: ZIP },
   'application/vnd.ms-powerpoint': { ext: '.ppt', check: OLE },
   'application/vnd.openxmlformats-officedocument.presentationml.presentation': { ext: '.pptx', check: ZIP },
+  /* HTML has no magic bytes: text (no NUL) that opens as an HTML page within its first 4 KB.
+     Never served by the LMS (/uploads/message-attachments is blocked) — it only travels in the email. */
+  'text/html': { ext: '.html', check: HTML },
 }
 
 export class AttachmentError extends Error {
@@ -49,7 +57,7 @@ export function safeFilename(original: string, contentType: string): string {
 /** Store one uploaded file privately; what the page keeps and sends back with the message. */
 export async function storeAttachment(buffer: Buffer, contentType: string, originalName: string): Promise<MessageAttachment> {
   const type = ATTACHMENT_TYPES[contentType]
-  if (!type) throw new AttachmentError('UNSUPPORTED_TYPE', 'Attach a PDF, Word, Excel, PowerPoint, JPG, PNG or WebP file.')
+  if (!type) throw new AttachmentError('UNSUPPORTED_TYPE', 'Attach a PDF, Word, Excel, PowerPoint, HTML, JPG, PNG or WebP file.')
   if (!type.check(buffer)) throw new AttachmentError('INVALID_FILE', 'That file is not what its name says — save it again and attach it.')
   if (buffer.length > MAX_ATTACHMENT_BYTES) throw new AttachmentError('TOO_LARGE', 'Attachments can be 10 MB at most.')
   const key = `${ATTACHMENT_PREFIX}${Date.now()}-${crypto.randomBytes(8).toString('hex')}${type.ext}`
