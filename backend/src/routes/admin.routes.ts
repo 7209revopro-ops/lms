@@ -343,7 +343,8 @@ router.get   ('/courses', requirePermission('courses','list'),        ctrl.listC
 router.get   ('/courses/:id',    ctrl.getCourse)
 router.post  ('/courses', requirePermission('courses','create'),        requireCourseAuthor, validate(courseCreateSchema), audit('course.create', 'Course'), ctrl.createCourse)
 router.patch ('/courses/:id', requirePermission('courses','update'),    validate(courseUpdateSchema), audit('course.update', 'Course', r => String(r.params['id'] ?? '')), ctrl.updateCourse)
-router.delete('/courses/:id', requirePermission('courses','delete'),    audit('course.delete', 'Course', r => String(r.params['id'] ?? '')), ctrl.deleteCourse)
+/* Deleting stays with admins and a course's own instructor — not sub admins, who may otherwise manage their department's courses. */
+router.delete('/courses/:id', requirePermission('courses','delete'),    requireRole('super_admin', 'admin', 'instructor'), audit('course.delete', 'Course', r => String(r.params['id'] ?? '')), ctrl.deleteCourse)
 
 /* ─── Categories (admin-only writes) ──────────────── */
 router.get   ('/categories',     ctrl.listCategories)

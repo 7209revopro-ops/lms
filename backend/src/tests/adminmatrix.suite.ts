@@ -276,12 +276,10 @@ try {
     /* Roles that must NOT be able to author a course, because they cannot
        manage one afterwards (assertCourseEditable refuses them).
 
-       sub_admin is on this list, and after the legacy programme-admin roles
-       were folded into it that list is now EVERY non-super staff role below
-       `admin`. If sub_admin is ever granted programme-scoped course editing,
-       it must move out of here and into requireCourseAuthor at the same time —
-       the two must never disagree, which is what the block below checks. */
-    const mayNotAuthor = ['support', 'sub_admin'] as const
+       sub_admin left this list on 2026-12-08, when it was given its own
+       department's courses (assertCourseEditable) and requireCourseAuthor at
+       the same time — the two must never disagree; the block below checks it. */
+    const mayNotAuthor = ['support'] as const
     for (const role of mayNotAuthor) {
       const jar = jars[role]
       if (!jar) continue
@@ -321,9 +319,8 @@ try {
     /* The other half of the rule: whoever CAN manage a course must still be
        able to create one. A guard that over-refuses breaks the product.
 
-       Below super_admin that is now `admin` alone — the two programme-admin
-       roles that used to appear here were folded into sub_admin, which has
-       never been able to edit a course. */
+       Below super_admin: `admin`, and (since 2026-12-08) `sub_admin` for its
+       own department — checked after this one. */
     {
       const jar = jars['admin']
       if (jar) {
@@ -335,6 +332,36 @@ try {
         } })
         check('admin may still author a course', r.status !== 403,
           `got ${r.status} ${r.body?.error?.code ?? ''}`)
+      }
+    }
+
+    /* A sub admin (fixture department: AI) authors a course: it lands in their
+       department, they can open it and build its modules, but not delete it,
+       and a course of no department stays closed to them. */
+    {
+      const jar = jars['sub_admin']
+      if (jar) {
+        const slug = `ok-sub-admin-${Date.now()}`.toLowerCase()
+        const r = await call('POST', '/admin/courses', { jar, body: {
+          title: 'Authored by a sub admin', slug, program: 'jura',
+          description: 'A department head authoring a course in their own department.',
+          price: 0, isFree: true, status: 'draft', language: 'English',
+        } })
+        check('sub_admin may author a course', r.status === 201, `got ${r.status} ${r.body?.error?.code ?? ''}`)
+        const id = r.body?.data?.id as string | undefined
+        if (id) {
+          check("sub_admin's course is put in their own department", r.body?.data?.program === 'ai', `got ${r.body?.data?.program}`)
+          const open = await call('GET', `/admin/courses/${id}`, { jar })
+          check('sub_admin can open it', open.status === 200, `got ${open.status}`)
+          const sec = await call('POST', `/admin/courses/${id}/sections`, { jar, body: { title: 'MODULE 1 - Start' } })
+          check('sub_admin can add a module', sec.status < 300, `got ${sec.status} ${sec.body?.error?.code ?? ''}`)
+          const outline = await call('GET', `/admin/courses/${id}/outline`, { jar })
+          check('sub_admin sees the modules', outline.status === 200 && (outline.body?.data?.sections?.length ?? 0) === 1, `got ${outline.status}`)
+          const del = await call('DELETE', `/admin/courses/${id}`, { jar })
+          check('sub_admin cannot delete a course', del.status === 403, `got ${del.status}`)
+        }
+        const other = await call('GET', `/admin/courses/${dxb.c._id}/outline`, { jar })
+        check("sub_admin cannot open a course outside their department", other.status === 403, `got ${other.status}`)
       }
     }
   }

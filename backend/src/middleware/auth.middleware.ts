@@ -529,8 +529,11 @@ export const requireInstructor = requireRole('super_admin', 'admin', 'sub_admin'
    line in section.service.ts — AND here, rather than to reopen creation to a
    role that cannot maintain what it creates. */
 export const requireCourseAuthor = requireRole(
-  'super_admin', 'admin', 'instructor',
+  'super_admin', 'admin', 'sub_admin', 'instructor',
 )
+/* sub_admin authors since 2026-12-08: assertCourseEditable lets them manage
+   their own department's courses, and createCourse puts what they create in
+   that department (program = categoryScope). */
 
 /** Any authenticated user */
 export const requireStudent    = requireRole('super_admin', 'admin', 'sub_admin', 'support', 'instructor', 'student')
