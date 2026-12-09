@@ -439,6 +439,11 @@ function SidebarContent({ collapsed, onClose }: SidebarContentProps) {
 export function AdminSidebar() {
   const { sidebarCollapsed, mobileNavOpen, setMobileNav, toggleSidebar } = useUIStore()
   const w = sidebarCollapsed ? 68 : 240
+  const pathname = usePathname()
+
+  /* A new page always shuts the phone drawer — whatever opened it, and
+     whichever link (or router.push) took you away. */
+  useEffect(() => { setMobileNav(false) }, [pathname, setMobileNav])
 
   /* While the drawer is open it is the only thing you can interact with, so
      the page behind it should not scroll under your thumb, and Escape should
@@ -487,44 +492,48 @@ export function AdminSidebar() {
         {sidebarCollapsed ? <ChevronRight size={14} /> : <ChevronLeft size={14} />}
       </motion.button>
 
-      {/* ── Mobile drawer + backdrop: only shown below lg ─ */}
+      {/* ── Mobile drawer + backdrop: only shown below lg ─
+          Each in its own AnimatePresence (no Fragment child), and both stop
+          catching taps the moment closing starts: the exit animation can stall
+          while the next page renders (React 19 + framer), and a backdrop left
+          at opacity 0 would sit over the whole screen eating every tap. */}
       <AnimatePresence>
         {mobileNavOpen && (
-          <>
-            {/* Backdrop */}
-            <motion.div
-              key="admin-mobile-backdrop"
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              transition={{ duration: 0.2 }}
-              className="fixed inset-0 z-40 bg-black/70 lg:hidden"
-              onClick={() => setMobileNav(false)}
-            />
-            {/* Drawer */}
-            <motion.aside
-              key="admin-mobile-drawer"
-              initial={{ x: -280 }}
-              animate={{ x: 0 }}
-              exit={{ x: -280 }}
-              transition={{ type: 'spring', stiffness: 300, damping: 30 }}
-              /* h-dvh, not h-screen. 100vh on iOS Safari and Chrome Android
-                 is the toolbar-retracted height, ~90-115px taller than what
-                 you can actually see on load. This panel is
-                 `flex + overflow-hidden` with only the <nav> scrolling, so
-                 that surplus pushed the whole ~128px footer -- Settings, the
-                 user row, and its Sign out button -- below the fold with
-                 nothing to scroll it back. Sign out had no other route on a
-                 phone either: the topbar avatar was off-screen too. */
-              className="fixed left-0 top-0 z-50 flex h-dvh w-[280px] flex-col overflow-hidden lg:hidden"
-              style={{ background: '#0D0F1A' }}
-              role="dialog"
-              aria-modal="true"
-              aria-label="Main navigation"
-            >
-              <SidebarContent collapsed={false} onClose={() => setMobileNav(false)} />
-            </motion.aside>
-          </>
+          <motion.div
+            key="admin-mobile-backdrop"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0, pointerEvents: 'none' }}
+            transition={{ duration: 0.2 }}
+            className="fixed inset-0 z-40 bg-black/70 lg:hidden"
+            onClick={() => setMobileNav(false)}
+          />
+        )}
+      </AnimatePresence>
+      <AnimatePresence>
+        {mobileNavOpen && (
+          <motion.aside
+            key="admin-mobile-drawer"
+            initial={{ x: -280 }}
+            animate={{ x: 0 }}
+            exit={{ x: -280, pointerEvents: 'none' }}
+            transition={{ type: 'spring', stiffness: 300, damping: 30 }}
+            /* h-dvh, not h-screen. 100vh on iOS Safari and Chrome Android
+               is the toolbar-retracted height, ~90-115px taller than what
+               you can actually see on load. This panel is
+               `flex + overflow-hidden` with only the <nav> scrolling, so
+               that surplus pushed the whole ~128px footer -- Settings, the
+               user row, and its Sign out button -- below the fold with
+               nothing to scroll it back. Sign out had no other route on a
+               phone either: the topbar avatar was off-screen too. */
+            className="fixed left-0 top-0 z-50 flex h-dvh w-[280px] flex-col overflow-hidden lg:hidden"
+            style={{ background: '#0D0F1A' }}
+            role="dialog"
+            aria-modal="true"
+            aria-label="Main navigation"
+          >
+            <SidebarContent collapsed={false} onClose={() => setMobileNav(false)} />
+          </motion.aside>
         )}
       </AnimatePresence>
     </>
