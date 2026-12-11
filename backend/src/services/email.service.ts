@@ -57,7 +57,7 @@ async function attachmentsFor(list: EmailAttachment[] | undefined): Promise<Arra
       /* Not there (storage down, or removed): a retry later, never the email without its file. */
       if (!bytes) throw new Error(`attachment "${a.filename}" could not be read`)
       hit = { bytes, at: now }
-      if (attachmentCache.size >= 12) attachmentCache.delete(attachmentCache.keys().next().value!)
+      if (attachmentCache.size >= 24)   // two messages' worth of files (10 each) attachmentCache.delete(attachmentCache.keys().next().value!)
       attachmentCache.set(a.key, hit)
     }
     out.push({ filename: a.filename, content: hit.bytes, contentType: a.contentType })

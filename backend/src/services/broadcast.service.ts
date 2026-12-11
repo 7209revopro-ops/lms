@@ -150,7 +150,7 @@ export class BroadcastService {
     return '/my-bookings'
   }
 
-  /* Attachments (2026-12-07): checked on the server — our own stored files, 10 MB together by their real size. */
+  /* Attachments (2026-12-07): checked on the server — our own stored files, up to 10, 15 MB together by their real size. */
   async #attachments(input: BroadcastInput) {
     if (!input.email?.attachments?.length) return []
     const { resolveAttachments, AttachmentError } = await import('@/services/messageAttachments.service.ts')

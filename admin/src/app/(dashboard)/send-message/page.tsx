@@ -16,7 +16,7 @@ import { useCourses } from '@/lib/api/courses'
 import { useCourseOutline } from '@/lib/api/outline'
 import { useOrganizations } from '@/lib/api/organizations'
 import { useCurrentUser } from '@/lib/api/user'
-import { useSendableTemplates, previewBroadcast, useSendBroadcast, uploadMessageAttachment, ATTACHMENT_ACCEPT, MAX_ATTACHMENTS, MAX_ATTACHMENT_BYTES,
+import { useSendableTemplates, previewBroadcast, useSendBroadcast, uploadMessageAttachment, ATTACHMENT_ACCEPT, MAX_ATTACHMENTS, MAX_ATTACHMENT_BYTES, MAX_ATTACHMENTS_TOTAL_BYTES,
   type BroadcastInput, type BroadcastPreview, type MessageAttachment } from '@/lib/api/broadcast'
 import Spinner from '@/components/ui/Spinner'
 import { useQueryState } from '@/lib/useQueryState'
@@ -71,7 +71,8 @@ function SendMessage() {
     const list = Array.from(picked ?? [])
     if (!list.length) return
     if (files.length + list.length > MAX_ATTACHMENTS) { setFileError(`Attach ${MAX_ATTACHMENTS} files at most.`); return }
-    if (totalBytes + list.reduce((n, f) => n + f.size, 0) > MAX_ATTACHMENT_BYTES) { setFileError('The attachments can be 10 MB together at most.'); return }
+    if (list.some(f => f.size > MAX_ATTACHMENT_BYTES)) { setFileError('Each file can be 10 MB at most.'); return }
+    if (totalBytes + list.reduce((n, f) => n + f.size, 0) > MAX_ATTACHMENTS_TOTAL_BYTES) { setFileError('The attachments can be 15 MB together at most.'); return }
     setUploading(true)
     try {
       for (const f of list) { const up = await uploadMessageAttachment(f); setFiles(cur => [...cur, up]) }
@@ -255,7 +256,7 @@ function SendMessage() {
                     </label>
                   )}
                   {fileError && <p className="mt-1 text-[11px]" style={{ color: '#F87171' }}>{fileError}</p>}
-                  <p className="mt-1 text-[11px]" style={muted}>Up to {MAX_ATTACHMENTS} files, 10 MB together — PDF, Word, Excel, PowerPoint, HTML or images. Sent with every student's email.{files.length ? ` ${sizeOf(totalBytes)} attached.` : ''}</p>
+                  <p className="mt-1 text-[11px]" style={muted}>Up to {MAX_ATTACHMENTS} files, 10 MB each and 15 MB together — PDF, Word, Excel, PowerPoint, HTML or images. Sent with every student's email.{files.length ? ` ${sizeOf(totalBytes)} attached.` : ''}</p>
                 </div>
               </>
             )}

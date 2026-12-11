@@ -6,7 +6,8 @@
    unserved — and every student's email then carries it as a real attachment: the outbox row holds
    only its key, the sender fetches the bytes once and reuses them (email.service.ts loadAttachment).
 
-   Up to 3 files, 10 MB together: PDF, Word, Excel, PowerPoint, HTML, JPG, PNG, WebP — the declared type
+   Up to 10 files (2026-12-11, was 3), each up to 10 MB and 15 MB together — about 20 MB once encoded,
+   under Gmail's 25 MB per email: PDF, Word, Excel, PowerPoint, HTML, JPG, PNG, WebP — the declared type
    checked against the file's real first bytes.
 ───────────────────────────────────────────────────────────── */
 import { readFile } from 'fs/promises'
@@ -14,8 +15,9 @@ import path from 'path'
 import crypto from 'crypto'
 
 export const ATTACHMENT_PREFIX = 'message-attachments/'
-export const MAX_ATTACHMENTS = 3
-export const MAX_ATTACHMENT_BYTES = 10 * 1024 * 1024
+export const MAX_ATTACHMENTS = 10
+export const MAX_ATTACHMENT_BYTES = 10 * 1024 * 1024        // one file
+export const MAX_ATTACHMENTS_TOTAL_BYTES = 15 * 1024 * 1024 // all of a message's files together
 
 export interface MessageAttachment { key: string; filename: string; contentType: string; size: number }
 
@@ -82,7 +84,7 @@ export const isAttachmentKey = (key: unknown): key is string =>
 
 /**
  * The attachments a message asks for, checked on the server: our own keys only, a known type, really stored,
- * and 10 MB together by their real sizes — never the sizes the page sent.
+ * and 15 MB together by their real sizes — never the sizes the page sent.
  */
 export async function resolveAttachments(list: Array<{ key: string; filename: string; contentType: string }> | undefined): Promise<MessageAttachment[]> {
   if (!list?.length) return []
@@ -95,6 +97,6 @@ export async function resolveAttachments(list: Array<{ key: string; filename: st
     if (!bytes) throw new AttachmentError('ATTACHMENT_GONE', `"${a.filename}" is no longer stored — attach it again.`)
     out.push({ key: a.key, filename: safeFilename(a.filename, a.contentType), contentType: a.contentType, size: bytes.length })
   }
-  if (out.reduce((n, a) => n + a.size, 0) > MAX_ATTACHMENT_BYTES) throw new AttachmentError('TOO_LARGE', 'The attachments come to more than 10 MB together.')
+  if (out.reduce((n, a) => n + a.size, 0) > MAX_ATTACHMENTS_TOTAL_BYTES) throw new AttachmentError('TOO_LARGE', 'The attachments come to more than 15 MB together.')
   return out
 }

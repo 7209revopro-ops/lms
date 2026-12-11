@@ -3417,7 +3417,7 @@ const broadcastSchema = z.object({
   email:          z.object({
     subject: z.string().max(200), body: z.string().max(10000),
     /* Up to 3 files uploaded with POST /messages/attachments (2026-12-07); checked again in broadcast.service. */
-    attachments: z.array(z.object({ key: z.string().max(200), filename: z.string().max(200), contentType: z.string().max(120) })).max(3).optional(),
+    attachments: z.array(z.object({ key: z.string().max(200), filename: z.string().max(200), contentType: z.string().max(120) })).max(10).optional(),
   }).optional(),
 })
 const broadcastCaller = (req: Request) => ({ id: req.user!.id, role: req.user!.role, organizationId: req.user!.organizationId ?? null })
