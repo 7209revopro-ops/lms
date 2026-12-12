@@ -364,7 +364,7 @@ function ClassCard({group,bookingMap,onClick}: {
         ):(
           <span className="flex items-center gap-0.5 rounded-full px-1.5 py-0.5 text-[8px] font-bold"
             style={{background:'rgba(99,102,241,0.08)',color: '#6366F1',border:'1px solid rgba(99,102,241,0.16)'}}>
-            <Wifi size={7}/>Online
+            <Wifi size={7}/>{(first as any)?.location?'Online + Offline':'Online'}
           </span>
         )}
       </div>
@@ -512,7 +512,7 @@ function SlotModal({group,bookingMap,onBook,onCancel,bookPending,cancelPending,o
                 ):(
                   <span className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] sm:text-[10px] font-semibold"
                     style={{background:'rgba(99,102,241,0.08)',color: '#6366F1',border:'1px solid rgba(99,102,241,0.16)'}}>
-                    <Wifi size={9}/>Online
+                    <Wifi size={9}/>{sAny?.location?'Online + Offline':'Online'}
                   </span>
                 )}
               </div>
@@ -1354,7 +1354,8 @@ export default function ClassBookingsPage() {
       const a = lc as any
       const isOffline = a.isOnline === false
       if(filterDelivery==='online'  && isOffline)  return
-      if(filterDelivery==='offline' && !isOffline) return
+      /* In-Person also lists online classes that have a room (online + offline). */
+      if(filterDelivery==='offline' && !isOffline && !a.location) return
       // Apply content filters so tab counts match what renders
       if(filterProgram!=='all'    && effProgram(lc)!==filterProgram)   return
       if(filterCourse!=='all'     && effCourseId(lc)!==filterCourse)                return
@@ -1369,7 +1370,8 @@ export default function ClassBookingsPage() {
         today++   // offset === 0 → today
         return
       }
-      // Online
+      // Online (an online + offline class under In-Person also counts on the Today tab, which lists by date)
+      if(filterDelivery==='offline' && toZonedDateStr(new Date(lc.scheduledStart))===toZonedDateStr(new Date())) today++
       const isLiveNow = lc.status==='live'||(!isPastEnd(lc)&&isWithinLiveWindow(lc))
       if(isLiveNow) { live++; return }
       if(lc.status==='ended'||lc.status==='cancelled'||isPastEnd(lc)) { ended++; return }
@@ -1446,7 +1448,7 @@ export default function ClassBookingsPage() {
       }
       // Delivery filter
       if(filterDelivery==='online'  &&a.isOnline===false) return false
-      if(filterDelivery==='offline' &&a.isOnline!==false) return false
+      if(filterDelivery==='offline' &&a.isOnline!==false&&!a.location) return false
       // Other filters
       if(filterAccess==='mine'       && !a.isEnrolled)                      return false
       if(filterProgram!=='all'       && effProgram(lc)!==filterProgram) return false

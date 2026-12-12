@@ -158,6 +158,8 @@ interface Row {
   instructor?: { name: string; avatarUrl?: string }
   language?:   string
   online:      boolean
+  /** Online class that also has a room (online + offline). */
+  hybrid:      boolean
   place?:      string
   bookedOn:    string
   cancelledOn?: string
@@ -229,6 +231,7 @@ function toRow(b: MyBooking): Row | null {
     instructor,
     language:    lc.language ? titleCase(lc.language) : undefined,
     online,
+    hybrid:      online && !!lc.location,
     place:       online ? undefined : (place || undefined),
     bookedOn:    Number.isNaN(bookedMs)    ? '' : FMT.stamp.format(bookedMs),
     cancelledOn: Number.isNaN(cancelledMs) ? undefined : FMT.stamp.format(cancelledMs),
@@ -588,7 +591,7 @@ function BookingRow({ row, now }: { row: Row; now: number }) {
           )}
           {row.online ? (
             <Meta icon={<Video size={11} strokeWidth={2} className="flex-shrink-0" style={{ color: 'var(--color-text-muted)' }} />}>
-              Online
+              {row.hybrid ? 'Online + Offline' : 'Online'}
             </Meta>
           ) : (
             <Meta icon={<MapPin size={11} strokeWidth={2} className="flex-shrink-0" style={{ color: 'var(--color-text-muted)' }} />}>
