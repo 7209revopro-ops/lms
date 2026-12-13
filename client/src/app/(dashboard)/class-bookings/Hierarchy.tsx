@@ -1368,10 +1368,6 @@ function SessionCard({
               <span className="text-[22px] sm:text-[24px]">{time.split(' ')[0]}</span>
               {time.split(' ')[1] && <span className="ml-1 text-[12px] sm:text-[13px]">{time.split(' ')[1]}</span>}
             </p>
-            <p className="mt-1 flex min-w-0 items-center gap-1 text-[11px] font-medium" style={{ color: 'var(--color-text-muted)' }}>
-              <Clock size={10} strokeWidth={2.25} className="flex-shrink-0" />
-              <span className="truncate">{fmtLength(lc.durationMins || 60)} · {offline ? (where || 'In person') : lc.location ? 'Online + Offline' : 'Online'}</span>
-            </p>
           </div>
           <span className="flex flex-shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold"
             style={{ background: c.bg, color: ink(c.color), border: `1px solid ${c.border}` }}>
@@ -1383,6 +1379,12 @@ function SessionCard({
             {badge}
           </span>
         </div>
+        {/* How long and where, on its own row so it gets the card's full width -
+            beside the badge a phone cut "Online + Offline" to "Onli…". */}
+        <p className="-mt-1 flex min-w-0 items-center gap-1 text-[11px] font-medium" style={{ color: 'var(--color-text-muted)' }}>
+          <Clock size={10} strokeWidth={2.25} className="flex-shrink-0" />
+          <span className="truncate">{fmtLength(lc.durationMins || 60)} · {offline ? (where || 'In person') : lc.location ? 'Online + Offline' : 'Online'}</span>
+        </p>
 
         {/* ── which class this is ── */}
         <p className="line-clamp-2 text-[13px] font-semibold leading-snug"
