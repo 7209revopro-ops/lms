@@ -19,7 +19,7 @@ import {
   type Eligibility, type MeetingRequest, type MeetingStudent,
 } from '@/lib/api/csMeetings'
 
-export const MEETING_CATEGORIES: Array<[string, string]> = [['course_pitch', 'Course Pitch'], ['overview', 'Overview'], ['course_upgrade', 'Course Upgradation'], ['other', 'Other']]
+export const MEETING_CATEGORIES: Array<[string, string]> = [['course_pitch', 'Course Pitch'], ['overview', 'Overview'], ['course_upgrade', 'Course Upgradation'], ['overall_assessment', 'Overall Assessment'], ['other', 'Other']]
 const CATEGORY_LABEL: Record<string, string> = Object.fromEntries(MEETING_CATEGORIES)
 /** The courses a Course Upgradation meeting is about (the CS Portal's course products). */
 export const UPGRADE_COURSES = ['DWT', 'MSNR', 'DSLP', 'DSLP PRO', 'DQMP', 'DGMP']

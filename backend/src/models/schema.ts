@@ -3428,7 +3428,8 @@ export const ProgramGuestModel = mongoose.model<IProgramGuest>('ProgramGuest', P
 export type MentorMeetingKind = 'staff' | 'student' | 'client'
 /** What a meeting is for (the portal's categories, 2026-10-25) — beside its kind; optional, '' for none. */
 /** course_upgrade (2026-11-09): a meeting about upgrading to a course, which `course` names. */
-export const MENTOR_MEETING_CATEGORIES = ['course_pitch', 'overview', 'other', 'course_upgrade'] as const
+/** overall_assessment (2026-12-14): an overall assessment of the student. */
+export const MENTOR_MEETING_CATEGORIES = ['course_pitch', 'overview', 'other', 'course_upgrade', 'overall_assessment'] as const
 export type MentorMeetingCategory = (typeof MENTOR_MEETING_CATEGORIES)[number]
 
 export interface IMentorMeeting extends Document {

@@ -67,11 +67,19 @@ try {
   const e1db: any = await M.MentorMeetingModel.findById(e1.meeting.id).lean()
   check('E. a silent cancel: cancelled, reason kept, not emailed', sent.emailed === false && !!e1db?.cancelledAt && e1db?.cancelReason === 'Student not reachable', JSON.stringify({ sent, r: e1db?.cancelReason }))
 
+  // F. Overall Assessment (2026-12-14): a category of its own, no course; one that isn't a category still refused.
+  const f1 = await createMentorMeetingForPortal({ ...base, scheduledStart: new Date(when.getTime() + 11 * 3600e3).toISOString(), category: 'overall_assessment', course: 'MSNR' })
+  const f1db: any = await M.MentorMeetingModel.findById(f1.meeting.id).lean()
+  check('F. booked as Overall Assessment, with no course', f1db?.category === 'overall_assessment' && !f1db?.course, JSON.stringify({ c: f1db?.category, course: f1db?.course }))
+  const f2 = await createMentorMeetingForPortal({ ...base, scheduledStart: new Date(when.getTime() + 13 * 3600e3).toISOString(), category: 'overall_check' }).then(() => '', (e: any) => String(e?.message ?? e))
+  check('F. a category that is not one is refused, naming overall_assessment', /category must be .*overall_assessment/.test(f2), f2)
+
   const { mentorReportForPortal } = await import('@/services/portalMentorReport.service.ts') as any
   if (typeof mentorReportForPortal === 'function') {
     const r = await mentorReportForPortal({ remoteOrgId: String(org._id), from: new Date(Date.now() - 864e5).toISOString().slice(0, 10), to: new Date(Date.now() + 9 * 864e5).toISOString().slice(0, 10) }).catch((e: any) => ({ err: String(e?.message) }))
     const txt = JSON.stringify(r)
     check('D. the Mentor Report counts Course Upgradation', /"mCourseUpgrade":1/.test(txt), txt.slice(0, 300))
+    check('F. …and Overall Assessment', /"mOverallAssessment":1/.test(txt), txt.slice(0, 300))
   } else console.log('  (D skipped: no mentorReportForPortal export)')
 } catch (err) {
   fail++; console.log('  FAIL  threw', err)

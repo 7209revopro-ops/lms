@@ -37,7 +37,7 @@ type Day = {
   bookings: number; bookingsCancelled: number; attended: number; missed: number
   meetings: number; meetingsCancelled: number
   /** Meetings held or booked (not cancelled) by category (2026-10-25): course pitch, overview, other, none. */
-  mCoursePitch: number; mOverview: number; mOther: number; mCourseUpgrade: number; mNone: number
+  mCoursePitch: number; mOverview: number; mOther: number; mCourseUpgrade: number; mOverallAssessment: number; mNone: number
   /** Classes joined late, the minutes late added up, and classes with no join recorded (2026-10-27). */
   lateJoins: number; lateMinutes: number; notJoined: number
   reviews: number; ratingSum: number; lowRatings: number
@@ -56,7 +56,7 @@ type Day = {
 }
 const blank = (): Day => ({
   classes: 0, held: 0, classesCancelled: 0, bookings: 0, bookingsCancelled: 0, attended: 0, missed: 0, meetings: 0, meetingsCancelled: 0,
-  mCoursePitch: 0, mOverview: 0, mOther: 0, mCourseUpgrade: 0, mNone: 0, lateJoins: 0, lateMinutes: 0, notJoined: 0, reviews: 0, ratingSum: 0,
+  mCoursePitch: 0, mOverview: 0, mOther: 0, mCourseUpgrade: 0, mOverallAssessment: 0, mNone: 0, lateJoins: 0, lateMinutes: 0, notJoined: 0, reviews: 0, ratingSum: 0,
   lowRatings: 0, r1: 0, r2: 0, r3: 0, r4: 0, r5: 0,
   classesCancelledByMentor: 0, classesCancelledUnclassified: 0, programHeld: 0, programAttended: 0, programMissed: 0,
   assignmentsSubmitted: 0, assignmentsReviewed: 0, assignmentsDue: 0, reviewHoursSum: 0, reviewsTimed: 0,
@@ -192,6 +192,7 @@ export async function mentorReportForPortal(q: { from?: unknown; to?: unknown; e
     else if (m.category === 'overview') d.mOverview++
     else if (m.category === 'other') d.mOther++
     else if (m.category === 'course_upgrade') d.mCourseUpgrade++
+    else if (m.category === 'overall_assessment') d.mOverallAssessment++
     else d.mNone++
   }
   for (const r of reviews) {

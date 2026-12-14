@@ -1,7 +1,7 @@
 import { teacherMatch, teacherFilter } from '@/utils/teaching.ts'
 import crypto from 'node:crypto'
 import mongoose from 'mongoose'
-import { UserModel, RoleModel, OrganizationModel } from '@/models/schema.ts'
+import { UserModel, RoleModel, OrganizationModel, MENTOR_MEETING_CATEGORIES, type MentorMeetingCategory } from '@/models/schema.ts'
 import { hashPassword } from '@/utils/hash.ts'
 import type { MeetSpaceRecord } from '@/services/googleMeet.service.ts'
 
@@ -485,7 +485,7 @@ export interface PortalMentor {
     id: string
     title: string
     kind: string
-    /** course_pitch | overview | other | course_upgrade, or '' (2026-10-25). */
+    /** course_pitch | overview | other | course_upgrade | overall_assessment, or '' (2026-10-25). */
     category: string
     /** A Course Upgradation meeting's course, '' otherwise (2026-11-09). */
     course: string
@@ -827,11 +827,11 @@ function placeOf(inPerson: boolean, location: unknown): string {
  * records what was decided.
  */
 /** A meeting's category from the caller: one of MENTOR_MEETING_CATEGORIES, or '' for none; anything else refused. */
-function categoryOf(v: unknown): '' | 'course_pitch' | 'overview' | 'other' | 'course_upgrade' {
+function categoryOf(v: unknown): '' | MentorMeetingCategory {
   const c = String(v ?? '').trim()
   if (!c) return ''
-  if (!['course_pitch', 'overview', 'other', 'course_upgrade'].includes(c)) throw httpError('category must be course_pitch, overview, other or course_upgrade', 400)
-  return c as 'course_pitch' | 'overview' | 'other' | 'course_upgrade'
+  if (!(MENTOR_MEETING_CATEGORIES as readonly string[]).includes(c)) throw httpError(`category must be ${MENTOR_MEETING_CATEGORIES.join(', ')}`, 400)
+  return c as MentorMeetingCategory
 }
 
 /** The course of a Course Upgradation meeting (2026-11-09): required for one, '' for any other category. */
