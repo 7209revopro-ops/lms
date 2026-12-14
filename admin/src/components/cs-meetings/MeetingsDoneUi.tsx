@@ -209,7 +209,10 @@ export function TeamMeetingsTab({ days }: { days: Days }) {
                         <span className="font-semibold text-white">{r.student?.name || r.attendee}</span>
                         <div className="text-xs" style={muted}>{[r.student?.code, r.student?.cs && `CS ${r.student.cs}`].filter(Boolean).join(' · ')}</div>
                       </td>
-                      <td className="px-3 py-2">{r.mentor.name}</td>
+                      <td className="px-3 py-2">
+                        {r.mentor.name}
+                        {r.recording_url && <div><a href={r.recording_url} target="_blank" rel="noopener noreferrer" className="text-xs font-semibold text-[#34D399] hover:underline">Recording ↗</a></div>}
+                      </td>
                       <td className="px-3 py-2 text-xs">
                         <div className="flex flex-wrap items-center gap-1">
                           <span>{MEETING_STATUS_TEXT[r.status] ?? r.status}</span>

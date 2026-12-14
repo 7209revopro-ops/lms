@@ -14,6 +14,8 @@ export interface MentorMeetingRow {
   attendees: { name: string; email: string | null }[]
   bookedByEmail: string; bookedVia: 'portal' | 'lms'
   isOnline: boolean; meetingUrl: string | null; location: string | null; notes: string | null
+  /** Its Google Meet recording, once the recording job found it (2026-12-14). */
+  recordingUrl?: string | null
   status: 'upcoming' | 'live' | 'completed' | 'cancelled'
 }
 export type MeetingStats = Record<MeetingBucket, number>

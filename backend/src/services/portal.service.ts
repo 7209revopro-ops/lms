@@ -3,6 +3,7 @@ import crypto from 'node:crypto'
 import mongoose from 'mongoose'
 import { UserModel, RoleModel, OrganizationModel } from '@/models/schema.ts'
 import { hashPassword } from '@/utils/hash.ts'
+import type { MeetSpaceRecord } from '@/services/googleMeet.service.ts'
 
 /**
  * Answering the Root portal's questions about this server's people.
@@ -777,7 +778,7 @@ async function meetLinkFor(
   start: Date,
   durationMins: number,
   mentor: { email: string; meetEmail?: string | null },
-): Promise<string | null> {
+): Promise<{ url: string; meetSpace?: MeetSpaceRecord } | null> {
   try {
     const { createGoogleMeetLink } = await import('@/services/googleMeet.service.ts')
     const made = await createGoogleMeetLink({
@@ -787,7 +788,8 @@ async function meetLinkFor(
       instructorEmail: mentor.email,
       instructorMeetEmail: mentor.meetEmail || mentor.email,
     })
-    return made.meetingUrl
+    /* The room kept with the link (2026-12-14): its owner is who the recording is read as. */
+    return { url: made.meetingUrl, ...(made.meetSpace ? { meetSpace: made.meetSpace } : {}) }
   } catch {
     return null
   }
@@ -1035,8 +1037,11 @@ export async function createMentorMeetingForPortal(input: {
      pasted alongside is dropped rather than sent to people coming to a room. */
   let meetingUrl = inPerson ? '' : String(input.meetingUrl ?? '').trim()
   let linkNote: string | null = null
+  let meetSpace: MeetSpaceRecord | undefined
   if (!meetingUrl && !inPerson) {
-    meetingUrl = (await meetLinkFor(title, start, durationMins, mentor)) ?? ''
+    const made = await meetLinkFor(title, start, durationMins, mentor)
+    meetingUrl = made?.url ?? ''
+    meetSpace = made?.meetSpace
     if (!meetingUrl) linkNote = NO_LINK_NOTE
   }
 
@@ -1058,6 +1063,7 @@ export async function createMentorMeetingForPortal(input: {
     bookedByEmail,
     bookedVia: input.bookedVia === 'lms' ? 'lms' : 'portal',
     ...(input.askOutcome === true ? { askOutcome: true } : {}),
+    ...(meetSpace ? { meetSpace } : {}),
   })
 
   /* Told, not just recorded. A booking the mentor has to go looking for is a
@@ -1343,10 +1349,15 @@ export async function updateMentorMeetingForPortal(input: {
      booking would — but only then: a meeting that was online all along keeps
      whatever link it had, or had not. */
   let linkNote: string | null = null
+  const linkBefore = meeting.meetingUrl
   if (inPerson) meeting.meetingUrl = ''
   else if (input.meetingUrl !== undefined) meeting.meetingUrl = String(input.meetingUrl).trim()
+  /* A room the link no longer points at is not this meeting's any more. */
+  if (meeting.meetingUrl !== linkBefore) meeting.meetSpace = undefined
   if (!inPerson && wasInPerson && !meeting.meetingUrl && mentor?.email) {
-    meeting.meetingUrl = (await meetLinkFor(title, start, durationMins, mentor)) ?? ''
+    const made = await meetLinkFor(title, start, durationMins, mentor)
+    meeting.meetingUrl = made?.url ?? ''
+    if (made?.meetSpace) meeting.meetSpace = made.meetSpace
     if (!meeting.meetingUrl) linkNote = 'Changed, but a joining link could not be created — send one yourself.'
   }
   if (input.notes !== undefined) meeting.notes = String(input.notes).trim()

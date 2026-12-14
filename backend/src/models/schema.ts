@@ -3482,6 +3482,12 @@ export interface IMentorMeeting extends Document {
   cancelReason?:  string
   /** Who called it off — CS Portal's meeting status check (2026-11-09, mentor KPIs): only the mentor's count against them. */
   cancelledBy?:   MeetingCancelledBy
+  /* The Google Meet room the LMS made for it (2026-12-14), as on a class: who owns it, so its recording can be read
+     as that owner. Absent on a pasted link, an in-person meeting, and every meeting made before this was kept. */
+  meetSpace?:     { name: string; host: string; cohost?: string; calendarEventId?: string }
+  /* Its Google Meet recording, shared by link, once the recording job found it (meetingRecording.service.ts).
+     Staff only — the LMS admin and CS Portal show it; students never see it. */
+  recordingUrl?:  string
   createdAt:      Date
   updatedAt:      Date
 }
@@ -3620,6 +3626,16 @@ const MentorMeetingSchema = new Schema<IMentorMeeting>(
     cancelledAt:    { type: Date, default: null },
     cancelReason:   { type: String, default: "", trim: true, maxlength: 500 },
     cancelledBy:    { type: String, enum: MEETING_CANCELLED_BY },
+    meetSpace: {
+      type: new Schema({
+        name:            { type: String, maxlength: 64,  required: true },
+        host:            { type: String, maxlength: 255, required: true },
+        cohost:          { type: String, maxlength: 255 },
+        calendarEventId: { type: String, maxlength: 1024 },
+      }, { _id: false }),
+      default: undefined,
+    },
+    recordingUrl:   { type: String },
   },
   baseSchemaOptions,
 )

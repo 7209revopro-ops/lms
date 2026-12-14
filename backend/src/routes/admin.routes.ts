@@ -4310,6 +4310,7 @@ router.get('/meetings', requireInstructor, requirePermission('bookings', 'list')
         bookedByEmail: m.bookedByEmail,
         bookedVia: m.bookedVia ?? (staffSet.has(m.bookedByEmail) ? 'lms' : 'portal'),
         isOnline: m.isOnline !== false, meetingUrl: m.meetingUrl || null, location: m.location || null,
+        recordingUrl: m.recordingUrl || null,
         notes: m.notes || null,
         status: m.cancelledAt ? 'cancelled' : end <= now.getTime() ? 'completed' : new Date(m.scheduledStart).getTime() <= now.getTime() ? 'live' : 'upcoming',
       }

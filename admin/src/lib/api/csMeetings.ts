@@ -49,6 +49,8 @@ export interface MeetingDoneRow {
   student: { id: string; name: string; code: string; cs: string; team: string } | null
   payment: { id: string; aed: number; product: string; date: string; status: 'approved' | 'pending'; linked: boolean } | null
   cs_status: { status: string; reason: string } | null; cancel_reason: string
+  /** The meeting's Google Meet recording (2026-12-14) — absent from a CS Portal before that update. */
+  recording_url?: string
 }
 export interface MeetingsDone { rows: MeetingDoneRow[]; mentors: { name: string; email: string }[] }
 

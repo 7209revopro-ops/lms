@@ -1070,6 +1070,19 @@ export async function runRecordingPoller(): Promise<void> {
   } catch (err) {
     logger.error({ err }, '[Recording] Poller job error')
   }
+  await runMeetingRecordingPoller()
+}
+
+/* Mentor meetings' recordings (2026-12-14), the same 48 hours as classes: meetingRecording.service.ts. */
+export async function runMeetingRecordingPoller(): Promise<void> {
+  try {
+    const { findMeetingRecordings } = await import('@/services/meetingRecording.service.ts')
+    const now = Date.now()
+    const r = await findMeetingRecordings({ from: new Date(now - 48 * 3_600_000), to: new Date(now - 10 * 60_000) })
+    if (r.looked) logger.info(`[Recording] Polled ${r.looked} meetings, found ${r.found} recordings`)
+  } catch (err) {
+    logger.error({ err }, '[Recording] Meeting poller error')
+  }
 }
 
 /* ── When a Meet class really ended ───────────────────────

@@ -177,6 +177,11 @@ export function MeetingsView({ dateFrom, dateTo, isInstructor, mentors }: {
                       ? <a href={open.meetingUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 font-semibold text-[#60A5FA] hover:underline">Join the meeting <ExternalLink size={12} /></a>
                       : 'Online — no link yet'}</p>
                   : <p className="flex items-center gap-2"><MapPin size={14} style={{ color: muted }} />{open.location || 'In person'}</p>}
+                {open.recordingUrl && (
+                  <p className="flex items-center gap-2"><Video size={14} style={{ color: muted }} />
+                    <a href={open.recordingUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 font-semibold text-[#34D399] hover:underline">Watch the recording <ExternalLink size={12} /></a>
+                  </p>
+                )}
               </div>
               <p className="mt-5 text-xs font-semibold uppercase tracking-wide" style={{ color: muted }}>Participants ({open.attendees.length})</p>
               <ul className="mt-2 space-y-1.5">

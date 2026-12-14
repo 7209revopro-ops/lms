@@ -363,6 +363,8 @@ export async function meetingsForPortal(query: Record<string, unknown>, now = ne
         id: String(m._id), title: m.title, category: String(m.category ?? ''),
         startsAt: new Date(m.scheduledStart).toISOString(), endsAt: ends.toISOString(), durationMins: m.durationMins,
         inPerson: m.isOnline === false, location: m.location ?? '',
+        /* Its Google Meet recording once the job found it (2026-12-14) — staff only, never students. */
+        recordingUrl: (m as { recordingUrl?: string }).recordingUrl ?? '',
         attendees: (m.attendees ?? []).map((a) => ({ name: a.name, email: a.email ?? '' })),
         bookedByEmail: m.bookedByEmail,
         mentor: { name: mentor?.name ?? '', email: mentor?.email ?? '' },

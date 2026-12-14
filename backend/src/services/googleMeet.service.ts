@@ -77,7 +77,7 @@ const MEET_API = 'https://meet.googleapis.com/v2'
 /** The Workspace mailbox that owns meetings for instructors outside the
     Workspace domain. Explicit setting first; else the fallback calendar when
     that is a mailbox address (it is in every deployed .env). */
-function meetHostMailbox(): string | undefined {
+export function meetHostMailbox(): string | undefined {
   const explicit = process.env['GOOGLE_MEET_HOST_EMAIL']?.trim()
   if (explicit) return explicit.toLowerCase()
   const cal = process.env['GOOGLE_CALENDAR_ID']?.trim()
