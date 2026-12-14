@@ -309,6 +309,9 @@ function findCourse(text: string, courses: CourseRef[]): { hit: CourseRef | null
 const listTitles = (xs: Array<{ title: string }>) =>
   xs.slice(0, 3).map(x => `"${x.title}"`).join(', ') + (xs.length > 3 ? ` and ${xs.length - 3} more` : '')
 
+/* importRef of the in-person twin of an "Offline + Online" row (the online class keeps the row's own). */
+export const IN_PERSON_REF_SUFFIX = '#in-person'
+
 /* ── Service ─────────────────────────────────────────── */
 
 type CreateFn = (
@@ -792,13 +795,23 @@ export class ClassImportService {
 
       for (const item of job.items) {
         if (item.status === 'created' || item.status === 'skipped') continue
+        const isOffline = item.offline === true
+        /* "Offline + Online": two linked classes, an online one and an in-person
+           twin (hybridPairId), so students book one mode and each is counted
+           apart. The online class keeps the row's importRef; the twin's is
+           importRef + IN_PERSON_REF_SUFFIX. Both carry the job, so undo takes both. */
+        const isHybrid = !isOffline && !!item.location
         /* Resume safety — a class from an earlier attempt already exists. */
-        const already = await LiveClassModel.findOne({ importRef: item.importRef }).select('_id').lean<{ _id: Types.ObjectId }>()
+        const already = await LiveClassModel.findOne({ importRef: item.importRef }).select('_id hybridPairId').lean<{ _id: Types.ObjectId; hybridPairId?: Types.ObjectId }>()
         if (already) {
+          if (isHybrid && already.hybridPairId) {
+            try { await this.#ensureInPersonTwin(create, job, item, String(already.hybridPairId)) }
+            catch (err) { logger.warn({ err, jobId, importRef: item.importRef }, '[ClassImport] in-person twin failed on resume') }
+          }
           await setItem(jobId, item._id, { status: 'skipped', liveClassId: already._id, error: 'Already existed' })
           continue
         }
-        const isOffline = item.offline === true
+        const hybridPairId = isHybrid ? new Types.ObjectId().toString() : undefined
         try {
           const { live } = await create({
             /* A job started before rows had their own course has none on its items. */
@@ -813,11 +826,14 @@ export class ClassImportService {
             sessionCapacity: job.settings.capacity,
             language:        job.settings.language,
             isOnline:        !isOffline,
-            location:        item.location,
-            room:            item.room,
+            /* The online half of a pair has no place — the twin has it. */
+            location:        isHybrid ? undefined : item.location,
+            room:            isHybrid ? undefined : item.room,
             organizationId:  job.organizationId ? String(job.organizationId) : undefined,
+            ...(hybridPairId ? { hybridPairId } : {}),
           }, actorOf(job), String(item.seriesId), { importJobId: jobId, importRef: item.importRef })
           const liveId = (live as { id?: string; _id?: unknown }).id ?? String((live as { _id?: unknown })._id)
+          if (hybridPairId) await this.#ensureInPersonTwin(create, job, item, hybridPairId)
           await setItem(jobId, item._id, { status: 'created', liveClassId: new Types.ObjectId(liveId) })
           if (item.platform === 'meet' && !isOffline && pacingMs > 0) await sleep(pacingMs)   // Google API pacing
         } catch (err) {
@@ -845,6 +861,35 @@ export class ClassImportService {
       if (!fresh.studentsNotifiedAt && fresh.failed === 0) await this.notifyStudents(fresh)
     } finally {
       running.delete(jobId)
+    }
+  }
+
+  /* The in-person twin of an "Offline + Online" row — made once (its own importRef), silent like every import class. */
+  async #ensureInPersonTwin(
+    create: CreateFn, job: HydratedDocument<IClassImport>, item: IClassImport['items'][number], hybridPairId: string,
+  ): Promise<void> {
+    const { LiveClassModel } = await import('@/models/schema.ts')
+    const ref = item.importRef + IN_PERSON_REF_SUFFIX
+    if (await LiveClassModel.exists({ importRef: ref })) return
+    try {
+      await create({
+        courseId:        String(item.courseId ?? job.courseId),
+        ...(item.sectionId ? { sectionId: String(item.sectionId) } : {}),
+        title:           item.title,
+        scheduledStart:  item.scheduledStart,
+        durationMins:    item.durationMins,
+        type:            'external',
+        instructorId:    String(item.instructorId),
+        sessionCapacity: job.settings.capacity,
+        language:        job.settings.language,
+        isOnline:        false,
+        location:        item.location,
+        room:            item.room,
+        organizationId:  job.organizationId ? String(job.organizationId) : undefined,
+        hybridPairId,
+      }, actorOf(job), String(item.seriesId), { importJobId: String(job._id), importRef: ref })
+    } catch (err) {
+      if ((err as { code?: number }).code !== 11000) throw err
     }
   }
 

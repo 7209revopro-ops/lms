@@ -264,6 +264,9 @@ const slotSignature = (lc: LiveClass): string => {
 }
 
 export const groupKeyOf = (lc: LiveClass): string =>
+  /* An online + offline PAIR (hybridPairId: an online class and its in-person twin) is two
+     cards, Online and In person — so a student picks one and each mode's seats are counted apart. */
+  (lc.hybridPairId ? `${lc.isOnline === false ? 'in-person' : 'online'}|` : '') +
   [
     lc.title.trim(),
     lc.instructor?.id ?? '',
@@ -306,7 +309,10 @@ export function buildGroups(classes: LiveClass[], bookingMap: Map<string, MyBook
       title:       first.title.trim(),
       instructor:  first.instructor ?? null,
       slots,
-      bookedSlot:  slots.find(s => bookingMap.get(s.id)?.status === 'booked'),
+      /* A seat in the other half of a pair counts here too: one seat per class, in one mode. */
+      bookedSlot:  slots.find(s => bookingMap.get(s.id)?.status === 'booked')
+        ?? classes.find(c => !!c.hybridPairId && bookingMap.get(c.id)?.status === 'booked'
+          && slots.some(s => s.id !== c.id && s.hybridPairId === c.hybridPairId)),
       courseId:    effCourseId(first),
       courseTitle: effCourseTitle(first),
       moduleTitle: effSectionTitle(first),

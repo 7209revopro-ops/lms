@@ -63,6 +63,27 @@ try {
   check('D. in person with no room: its venue', byTitle.get('Off-site class')?.place === 'The villa', JSON.stringify(byTitle.get('Off-site class')))
   check('D. online with no pod: no place', byTitle.get('No pod yet')?.place === '', JSON.stringify(byTitle.get('No pod yet')))
   check('D. each class with its own academy', byTitle.get('Pod class')?.academy === 'Dubai Academy' && byTitle.get('Lent to Bangalore')?.academy === 'Bangalore Academy' && byTitle.get('Lent to Bangalore')?.place === 'Pod 9', JSON.stringify(byTitle.get('Lent to Bangalore')))
+  // E. online + offline as a linked pair (2026-12-14): listed once, as the online class, with both halves' seats.
+  const pairId = new mongoose.Types.ObjectId()
+  const pAt = new Date(start.getTime() + 6 * 3600e3)
+  await M.LiveClassModel.collection.insertMany([
+    { title: 'Pair class', instructorId: moiz!._id, organizationId: dubai._id, scheduledStart: pAt, durationMins: 90, status: 'scheduled', bookedCount: 12, sessionCapacity: 30, isOnline: true, hybridPairId: pairId, pod: { state: 'booked', roomName: 'Pod 7' } },
+    { title: 'Pair class', instructorId: moiz!._id, organizationId: dubai._id, scheduledStart: pAt, durationMins: 90, status: 'scheduled', bookedCount: 5, sessionCapacity: 30, isOnline: false, location: 'AL QUSAIS', hybridPairId: pairId, pod: { state: 'booked', roomName: 'Class Room 2' } },
+  ] as any[])
+  const e = await listMentorsForPortal({ remoteOrgId: String(dubai._id), from, to, allAcademies: true })
+  const pairs = (e.mentors.find(m => m.email === 'moiz@pm.local')?.classes ?? []).filter(c => c.title === 'Pair class')
+  check('E. a pair is listed once', pairs.length === 1, String(pairs.length))
+  check('E. as the online class, in the twin\'s room, with both halves\' seats',
+    pairs[0]?.online === true && pairs[0]?.place === 'Class Room 2' && pairs[0]?.booked === 17 && pairs[0]?.capacity === 60
+    && pairs[0]?.inPersonToo === true && pairs[0]?.bookedOnline === 12 && pairs[0]?.bookedInPerson === 5, JSON.stringify(pairs[0]))
+
+  const { foldHybridTwins } = await import('@/utils/hybridPairs.ts')
+  const f = foldHybridTwins([
+    { _id: 'on', isOnline: true, hybridPairId: 'p' }, { _id: 'off', isOnline: false, hybridPairId: 'p' },
+    { _id: 'lone', isOnline: false, hybridPairId: 'q' }, { _id: 'room', isOnline: false },
+  ])
+  check('E. mentor reports fold a twin into its online class only', f.size === 1 && f.get('off') === 'on', JSON.stringify([...f]))
+
   const own = await listMentorsForPortal({ remoteOrgId: String(dubai._id), from, to })
   const lent = (own.mentors.find(m => m.email === 'moiz@pm.local')?.classes ?? []).find(c => c.mine === false)
   check('D. another academy\'s class, not asked for all: no title and no place, still its academy', !!lent && lent.title === null && lent.place === null && lent.academy === 'Bangalore Academy', JSON.stringify(lent))

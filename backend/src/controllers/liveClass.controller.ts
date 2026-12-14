@@ -1554,6 +1554,8 @@ export class LiveClassController {
       location?:        string
       room?:            string
       organizationId?:  string
+      /* An "Offline + Online" row is made as two linked classes (hybrid pair). */
+      hybridPairId?:    string
     },
     actor: { id: string; role: string; organizationId?: string; categoryScope?: string },
     seriesId: string,

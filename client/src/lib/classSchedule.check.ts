@@ -339,6 +339,23 @@ console.log('\nH. A filter offers what is THERE, and nothing else')
   check('H21 an online + offline class offers both modes', JSON.stringify(fh.modes) === '["online","offline"]', JSON.stringify(fh.modes))
   check('H22 it answers "In person" and "Online" both',
     filterGroups(hybrid, null, null, 'offline').length === 1 && filterGroups(hybrid, null, null, 'online').length === 1)
+  /* Online + offline as a linked PAIR (December 2026): two cards, one seat between them. */
+  const pairRows = [
+    row({ ...HOST, id: 'p-on',  title: 'Core Concepts', language: 'Malayalam', instructor: alex,
+          scheduledStart: at(0, 20), isEnrolled: true, isEntitled: true, hybridPairId: 'pair1' }),
+    row({ ...HOST, id: 'p-off', title: 'Core Concepts', language: 'Malayalam', instructor: alex,
+          scheduledStart: at(0, 20), isEnrolled: true, isEntitled: true, hybridPairId: 'pair1', isOnline: false, location: 'AL QUSAIS' }),
+  ]
+  const pair = buildGroups(pairRows, noBookings)
+  check('H23 a pair is two cards, one online and one in person',
+    pair.length === 2 && pair.some(g => g.slots.every(s => s.isOnline !== false)) && pair.some(g => g.slots.every(s => s.isOnline === false)),
+    String(pair.length))
+  const heldOnline = new Map<string, MyBooking>([['p-on', { id: 'b9', status: 'booked', liveClassId: 'p-on' } as unknown as MyBooking]])
+  const pairHeld = buildGroups(pairRows, heldOnline)
+  const offCard = pairHeld.find(g => g.slots.every(s => s.isOnline === false))!
+  check('H24 a seat online shows as held on the in-person card too', offCard.bookedSlot?.id === 'p-on', String(offCard.bookedSlot?.id))
+  check('H25 "In person" lists the twin, "Online" the online half',
+    filterGroups(pair, null, null, 'offline').length === 1 && filterGroups(pair, null, null, 'online').length === 1)
 }
 
 console.log('\nI. Sessions bucket by the STUDENT\'S day, soonest first')

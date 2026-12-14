@@ -250,14 +250,23 @@ let jobId = ''
   check('G1 12 classes planned', r.total === 12, String(r.total))
   const job = await waitDone(jobId, ACTOR)
   check('G2 import completed', job.status === 'completed', job.status)
-  const classes = await LiveClassModel.find({ importJobId: new mongoose.Types.ObjectId(jobId) }).lean()
-  check('G3 12 classes created', classes.length === 12, String(classes.length))
+  const all = await LiveClassModel.find({ importJobId: new mongoose.Types.ObjectId(jobId) }).lean()
+  /* "Offline + Online": every class is an online class plus an in-person twin, linked. */
+  const classes = all.filter(c => c.isOnline !== false)
+  const twins = all.filter(c => c.isOnline === false)
+  check('G3 12 online classes + 12 in-person twins', classes.length === 12 && twins.length === 12, `${classes.length}+${twins.length}`)
   check('G4 in-app interactive rooms', classes.every(c => c.type === 'internal' && c.provider === 'livekit'))
-  check('G5 every class carries its import ref', classes.every(c => typeof c.importRef === 'string' && c.importRef.startsWith(`${courseId}:ENG-`)))
-  const series = new Set(classes.map(c => String(c.seriesId)))
+  check('G5 every class carries its import ref', all.every(c => typeof c.importRef === 'string' && c.importRef.startsWith(`${courseId}:ENG-`)))
+  const series = new Set(all.map(c => String(c.seriesId)))
   check('G6 one series per weekly row', series.size === 3, String(series.size))
-  check('G7 room recorded on Offline + Online', classes.every(c => c.room === 'Room 1' && c.location === 'Dubai Campus'))
-  check('G8 instructor is Haffis', classes.every(c => String(c.instructorId) === String(haffis._id)))
+  check('G7 the room is on the in-person twin, not the online class',
+    twins.every(c => c.room === 'Room 1' && c.location === 'Dubai Campus') && classes.every(c => !c.location && !c.room))
+  check('G7b each online class and its twin share a pair id, time and module', classes.every(c => {
+    const t = twins.find(x => String(x.hybridPairId) === String(c.hybridPairId))
+    return !!c.hybridPairId && !!t && +t.scheduledStart === +c.scheduledStart && String(t.sectionId) === String(c.sectionId)
+      && t.importRef === c.importRef + '#in-person' && t.title === c.title
+  }))
+  check('G8 instructor is Haffis', all.every(c => String(c.instructorId) === String(haffis._id)))
   await sleep(600)   // the per-class student notification would be fire-and-forget
   /* One in-app notice per course for the whole import (the student app's
      new-class badge counts it) — never one per class. */
@@ -279,7 +288,7 @@ section('H  importing the same rows again')
   let threw = ''
   try { await svc.start(SETTINGS, SMALL, ACTOR, {}) } catch (e) { threw = (e as { code?: string }).code ?? '' }
   check('H2 start refuses — nothing to import', threw === 'NOTHING_TO_IMPORT', threw)
-  check('H3 still 12 classes', (await LiveClassModel.countDocuments({ importRef: { $exists: true } })) === 12)
+  check('H3 still 12 classes (+12 twins)', (await LiveClassModel.countDocuments({ importRef: { $exists: true } })) === 24)
 }
 
 /* ── I ──────────────────────────────────────────────── */
@@ -315,7 +324,7 @@ section('J  undo')
   const one = await LiveClassModel.findOne({ importJobId: new mongoose.Types.ObjectId(jobId) }).sort({ scheduledStart: 1 })
   await LiveClassModel.updateOne({ _id: one!._id }, { $set: { bookedCount: 1 } })   // a student booked it
   const r = await svc.undo(jobId, ACTOR)
-  check('J1 eleven removed, the booked one kept', r.deleted === 11 && r.kept === 1, JSON.stringify(r))
+  check('J1 eleven pairs removed (23 classes), the booked one kept', r.deleted === 23 && r.kept === 1, JSON.stringify(r))
   check('J2 the booked class survives', !!(await LiveClassModel.exists({ _id: one!._id })))
   check('J3 a partly undone import is not marked undone', (await ClassImportModel.findById(jobId).lean())!.status === 'completed')
 }
@@ -388,7 +397,7 @@ section('M  modules')
   const started = await svc.start(MS, [row('MBT', '1')], ACTOR, {}, 'modules.xlsx')
   await waitDone(started.jobId, ACTOR)
   const made = await LiveClassModel.find({ importJobId: new mongoose.Types.ObjectId(started.jobId) }).select('sectionId').lean()
-  check('M11 imported classes carry the module', made.length === 4 && made.every(c => String(c.sectionId) === String(mbt1._id)), `${made.length}: ${made.map(c => String(c.sectionId)).join(',')}`)
+  check('M11 imported classes (4 + their 4 in-person twins) carry the module', made.length === 8 && made.every(c => String(c.sectionId) === String(mbt1._id)), `${made.length}: ${made.map(c => String(c.sectionId)).join(',')}`)
 }
 
 /* ── N ──────────────────────────────────────────────── */
@@ -584,7 +593,7 @@ section('O  course per row')
   check('P4 does not see it in Recent imports', !(await svc.list(DM_ADMIN)).some(j => j.id === started.jobId))
   check('P5 the Forex sub-admin still can', await codeOf(svc.status(started.jobId, FX_ADMIN)) === 'ok'
     && (await svc.list(FX_ADMIN)).some(j => j.id === started.jobId))
-  check('P6 and the classes are all still there', (await LiveClassModel.countDocuments({ importJobId: new mongoose.Types.ObjectId(started.jobId) })) === 7)
+  check('P6 and the classes are all still there', (await LiveClassModel.countDocuments({ importJobId: new mongoose.Types.ObjectId(started.jobId), importRef: { $not: /#in-person$/ } })) === 7)
 
   /* ── Q: edges a real catalogue has ── */
   section('Q  older imports, drafts, decimals, non-Latin names, module-less courses')

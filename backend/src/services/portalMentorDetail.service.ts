@@ -1,6 +1,7 @@
 import mongoose from 'mongoose'
 import { PortalError } from '@/services/portal.service.ts'
 import { classFeedbackAsReviews, joinOf } from '@/services/portalMentorReport.service.ts'
+import { foldHybridTwins } from '@/utils/hybridPairs.ts'
 
 /* ─────────────────────────────────────────────────────────────
    What is behind each number of the portal's Mentor Report (CS
@@ -73,14 +74,17 @@ export async function mentorReportDetailForPortal(q: Record<string, unknown>) {
   }
 
   // ── Classes in the dates (a Program's when asked), with their bookings ──
-  const classes = await LiveClassModel.find(
+  const everyClass = await LiveClassModel.find(
     { scheduledStart: { $gte: start, $lt: end }, ...(only ? { instructorId: only } : {}), ...(q.programId ? { programId: oid(q.programId) } : {}) },
-    { instructorId: 1, title: 1, scheduledStart: 1, durationMins: 1, status: 1, startedAt: 1, courseId: 1, programId: 1, instructorJoinedAt: 1 },
+    { instructorId: 1, title: 1, scheduledStart: 1, durationMins: 1, status: 1, startedAt: 1, courseId: 1, programId: 1, instructorJoinedAt: 1, isOnline: 1, hybridPairId: 1 },
   ).sort({ scheduledStart: -1 }).lean() as any[]
+  /* Online + offline pairs: the in-person twin is listed as its online class, its bookings on that class. */
+  const twinTo = foldHybridTwins(everyClass)
+  const classes = everyClass.filter(c => !twinTo.has(String(c._id)))
   const classById = new Map(classes.map(c => [String(c._id), c]))
-  const bookings = classes.length
-    ? await ClassBookingModel.find({ liveClassId: { $in: classes.map(c => c._id) } }, { userId: 1, liveClassId: 1, status: 1, bookedAt: 1, attendedAt: 1, cancelledAt: 1 }).lean() as any[]
-    : []
+  const bookings = (everyClass.length
+    ? await ClassBookingModel.find({ liveClassId: { $in: everyClass.map(c => c._id) } }, { userId: 1, liveClassId: 1, status: 1, bookedAt: 1, attendedAt: 1, cancelledAt: 1 }).lean() as any[]
+    : []).map(b => twinTo.has(String(b.liveClassId)) ? { ...b, liveClassId: new mongoose.Types.ObjectId(twinTo.get(String(b.liveClassId))) } : b)
   const [who, courses, programs] = await Promise.all([
     names([...classes.map(c => c.instructorId), ...bookings.map(b => b.userId)]),
     CourseModel.find({ _id: { $in: [...new Set(classes.map(c => String(c.courseId)))].map(oid) } }, { title: 1 }).lean() as Promise<any[]>,

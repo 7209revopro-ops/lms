@@ -1431,12 +1431,28 @@ function HybridChip({ live }: { live: LiveClass }) {
     </span>
   )
   if (!live.hybridPairId) return null
+  return <PairChip live={live} />
+}
+
+/* Every loaded class by its hybridPairId — so a pair's chip can show both halves' seats. */
+const PairsContext = React.createContext<Map<string, LiveClass[]>>(new Map())
+
+function PairChip({ live }: { live: LiveClass }) {
+  const pairs = React.useContext(PairsContext)
+  const twin = (pairs.get(String(live.hybridPairId)) ?? []).find(x => x.id !== live.id)
   const other = live.isOnline === false ? 'online' : 'in person'
+  /* Online + offline as two linked classes: one seat per student, in one of them — so the two
+     booked counts are how many come online and how many come in person. */
+  const online  = live.isOnline === false ? twin : live
+  const offline = live.isOnline === false ? live : twin
   return (
     <span className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[9px] font-semibold"
       style={{ background: 'rgba(52,211,153,0.10)', color: '#6EE7B7', border: '1px solid rgba(52,211,153,0.25)' }}
-      title={`Hybrid — also running ${other} at the same time. Each class is edited on its own.`}>
-      <Link2 size={8} />Hybrid
+      title={`Online + offline as two linked classes — this one is ${live.isOnline === false ? 'in person' : 'online'}, its twin runs ${other} at the same time. A student books one of them. Each class is edited on its own.`}>
+      <Link2 size={8} />
+      {online && offline
+        ? <>Online {online.bookedCount} · Offline {offline.bookedCount}</>
+        : <>Online + Offline</>}
     </span>
   )
 }
@@ -2151,6 +2167,17 @@ export default function LiveClassesPage() {
   /* For stats bar: every status, the last 14 days and the next 45 — the same
      query (and cache entry) as the table's when no filter is set. */
   const { data: allItems = [] } = useAllLiveClasses('all', statsWindow)
+  /* Both halves of each online + offline pair, for the chip's online/offline seat counts. */
+  const pairsById = useMemo(() => {
+    const m = new Map<string, LiveClass[]>()
+    for (const l of [...rawItems, ...allItems]) {
+      if (!l.hybridPairId) continue
+      const k = String(l.hybridPairId), list = m.get(k) ?? []
+      if (!list.some(x => x.id === l.id)) list.push(l)
+      m.set(k, list)
+    }
+    return m
+  }, [rawItems, allItems])
 
   /* Each class's start as "YYYY-MM-DDTHH:mm" on its academy's clock. Worked out
      once per load, and only while a date or time filter is set — not on every
@@ -2308,6 +2335,7 @@ export default function LiveClassesPage() {
   const colSpan = isInstructor ? 6 : 7
 
   return (
+    <PairsContext.Provider value={pairsById}>
     <div className="mx-auto max-w-6xl">
       {/* Header */}
       <motion.div initial={{ opacity: 0, y: -8 }} animate={{ opacity: 1, y: 0 }}
@@ -2754,5 +2782,6 @@ export default function LiveClassesPage() {
         {backupLive && <BackupLinkModal key={backupLive.id} live={backupLive} onClose={() => setBackupLive(null)} />}
       </AnimatePresence>
     </div>
+    </PairsContext.Provider>
   )
 }

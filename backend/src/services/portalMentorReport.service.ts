@@ -1,5 +1,6 @@
 import mongoose from 'mongoose'
 import { PortalError } from '@/services/portal.service.ts'
+import { foldHybridTwins } from '@/utils/hybridPairs.ts'
 
 /* ─────────────────────────────────────────────────────────────
    The mentors' report (CS Portal's user, 2026-10-23): for each
@@ -80,17 +81,21 @@ export async function mentorReportForPortal(q: { from?: unknown; to?: unknown; e
     : null
   const only = named ? { $in: named.map(u => u._id) } : undefined
 
-  const classes = await LiveClassModel.find(
+  const everyClass = await LiveClassModel.find(
     { scheduledStart: { $gte: start, $lt: end }, ...(only ? { instructorId: only } : {}) },
-    { instructorId: 1, scheduledStart: 1, status: 1, startedAt: 1, instructorJoinedAt: 1, cancelCause: 1, programId: 1 },
+    { instructorId: 1, scheduledStart: 1, status: 1, startedAt: 1, instructorJoinedAt: 1, cancelCause: 1, programId: 1, isOnline: 1, hybridPairId: 1 },
   ).lean() as any[]
+  /* Online + offline pairs (2026-12-14): the in-person twin is the same class, so it counts once — as its online
+     class (held, joined, late) — and its students' bookings count on that class. */
+  const twinTo = foldHybridTwins(everyClass)
+  const classes = everyClass.filter(c => !twinTo.has(String(c._id)))
   const classById = new Map(classes.map(c => [String(c._id), c]))
-  const bookings = classes.length
+  const bookings = (everyClass.length
     ? await ClassBookingModel.aggregate([
-        { $match: { liveClassId: { $in: classes.map(c => c._id) } } },
+        { $match: { liveClassId: { $in: everyClass.map(c => c._id) } } },
         { $group: { _id: { c: '$liveClassId', s: '$status', u: '$userId' }, n: { $sum: 1 } } },
       ])
-    : []
+    : []).map((b: any) => twinTo.has(String(b._id.c)) ? { ...b, _id: { ...b._id, c: twinTo.get(String(b._id.c)) } } : b)
   const meetings = await MentorMeetingModel.find(
     { scheduledStart: { $gte: start, $lt: end }, ...(only ? { mentorId: only } : {}) },
     { mentorId: 1, scheduledStart: 1, durationMins: 1, cancelledAt: 1, cancelledBy: 1, category: 1, askOutcome: 1, bookedByEmail: 1, 'outcome.stage': 1, 'outcome.filledAt': 1 },

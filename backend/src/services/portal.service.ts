@@ -457,6 +457,12 @@ export interface PortalMentorClass {
   online: boolean
   place: string | null
   academy: string | null
+  /* Online + offline as a linked pair (2026-12-14): an online class and its in-person twin are listed ONCE, as
+     the online class — booked/capacity are both halves together, place is the twin's room — with the seats of
+     each half here. Absent on any other class. */
+  inPersonToo?: true
+  bookedOnline?: number
+  bookedInPerson?: number
 }
 
 export interface PortalMentor {
@@ -575,7 +581,7 @@ export async function listMentorsForPortal(input: {
       $or: [{ instructorId: { $in: ids } }, { coInstructorIds: { $in: ids } }],
       scheduledStart: { $gte: from, $lte: to },
     })
-      .select('title instructorId coInstructorIds scheduledStart durationMins status bookedCount sessionCapacity organizationId courseId sectionId isOnline room location pod.state pod.roomName')
+      .select('title instructorId coInstructorIds scheduledStart durationMins status bookedCount sessionCapacity organizationId courseId sectionId isOnline room location pod.state pod.roomName hybridPairId')
       .lean(),
     MentorMeetingModel.find({
       /* Theirs, or a staff meeting they are in (2026-11-14) — busy then all the same. */
@@ -650,8 +656,24 @@ export async function listMentorsForPortal(input: {
   const placeOf = (c: { isOnline?: boolean; room?: string; location?: string; pod?: { state?: string; roomName?: string } }): string =>
     (c.pod?.state === 'booked' && c.pod.roomName ? c.pod.roomName : '') || String(c.room ?? '').trim() || (c.isOnline === false ? String(c.location ?? '').trim() : '')
 
+  /* Online + offline pairs: the in-person twin folds into its online class, so a pair is one class everywhere
+     this list goes (calendars, Root's Class TV and mentor pages) and is never counted twice. */
+  type Pairable = { _id: unknown; isOnline?: boolean; status?: string; hybridPairId?: unknown }
+  const live = (c: Pairable) => c.status !== 'cancelled'
+  const twinOf = new Map<string, typeof classes[number]>()      // online class id → its in-person twin
+  const folded = new Set<string>()                               // twins shown inside their online class
+  for (const c of classes as Pairable[]) {
+    if (c.isOnline !== false || !c.hybridPairId || !live(c)) continue
+    const online = (classes as Pairable[]).find(o => o !== c && o.isOnline !== false && live(o) && String(o.hybridPairId ?? '') === String(c.hybridPairId))
+    if (!online) continue
+    twinOf.set(String(online._id), c as typeof classes[number])
+    folded.add(String(c._id))
+  }
+
   const classesByMentor = new Map<string, PortalMentorClass[]>()
   for (const c of classes) {
+    if (folded.has(String(c._id))) continue
+    const twin = twinOf.get(String(c._id))
     // Every academy's, asked for all of them — the title, course and module of each.
     const mine = all || String(c.organizationId ?? '') === String(org._id)
     /* Under the main mentor and under each co-mentor. */
@@ -663,16 +685,17 @@ export async function listMentorsForPortal(input: {
       startsAt: new Date(c.scheduledStart).toISOString(),
       durationMins: c.durationMins ?? 0,
       status: String(c.status ?? ''),
-      booked: c.bookedCount ?? 0,
-      capacity: c.sessionCapacity ?? 0,
+      booked: (c.bookedCount ?? 0) + (twin?.bookedCount ?? 0),
+      capacity: (c.sessionCapacity ?? 0) + (twin?.sessionCapacity ?? 0),
       mine,
       courseId: mine && c.courseId ? String(c.courseId) : null,
       course: mine && c.courseId ? courseTitles.get(String(c.courseId)) ?? null : null,
       moduleId: mine && (c as { sectionId?: unknown }).sectionId ? String((c as { sectionId?: unknown }).sectionId) : null,
       module: mine && (c as { sectionId?: unknown }).sectionId ? moduleTitles.get(String((c as { sectionId?: unknown }).sectionId)) ?? null : null,
       online: (c as { isOnline?: boolean }).isOnline !== false,
-      place: mine ? placeOf(c as Parameters<typeof placeOf>[0]) : null,
+      place: mine ? placeOf((twin ?? c) as Parameters<typeof placeOf>[0]) : null,
       academy: c.organizationId ? academyNames.get(String(c.organizationId)) ?? null : null,
+      ...(twin ? { inPersonToo: true as const, bookedOnline: c.bookedCount ?? 0, bookedInPerson: twin.bookedCount ?? 0 } : {}),
     })
     classesByMentor.set(key, list)
     }
