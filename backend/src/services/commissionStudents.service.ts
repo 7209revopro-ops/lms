@@ -31,7 +31,9 @@
    come right (a bad secret, a malformed student) stops.
 
    Off unless COMMISSION_API_URL and COMMISSION_S2S_SECRET are set (the secret
-   equals LMS_S2S_SECRET on the CS Portal server).
+   equals LMS_S2S_SECRET on the CS Portal server) — and, since 2026-12-17, its
+   job is not started at all unless LMS_SENDS_STUDENTS_TO_CS_PORTAL=true
+   (jobs/commissionStudents.job.ts): students go to CS Portal through finance only.
 ───────────────────────────────────────────────────── */
 import { EnrollmentModel, UserModel, OrganizationModel, CourseModel, OrderModel, SystemSettingModel } from '@/models/schema.ts'
 import { logger } from '@/utils/logger.ts'

@@ -17,7 +17,19 @@ import { logger } from '@/utils/logger.ts'
 
 let running = false
 
+/* Off unless asked for (2026-12-17). A student reaches CS Portal one way only:
+   finance → LMS → CS Portal, sent by finance once the LMS has them. Students the
+   LMS takes on by itself — a sign-up, the website checkout, an admin or a script
+   putting them on a Forex course — are no longer sent from here. The CS Portal
+   link (COMMISSION_API_URL / COMMISSION_S2S_SECRET) stays set for meetings,
+   merges and rechecks; this switch is only for this sweep. */
+export const lmsSendsStudents = (): boolean => process.env['LMS_SENDS_STUDENTS_TO_CS_PORTAL'] === 'true'
+
 export function startCommissionStudentsJob(): void {
+  if (!lmsSendsStudents()) {
+    logger.info('LMS students are not sent to CS Portal — only finance sends students there (LMS_SENDS_STUDENTS_TO_CS_PORTAL is not "true")')
+    return
+  }
   if (!commissionConfigured()) {
     logger.info('CS Portal is not configured — Forex students are not sent there')
     return
