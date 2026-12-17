@@ -2253,6 +2253,9 @@ const liveUpdateSchema = withCohortRules(z.object({
   guestCohorts:      cohortsField,
   overflowSeats:     overflowField,
   bothAcademies:     z.boolean().optional(),
+  /* Cancelling one half of an online + offline pair: false cancels only this half (its students move to the
+     other); anything else cancels both (2026-12-17). */
+  cancelPair:        z.boolean().optional(),
 }))
 
 router.get   ('/courses/:courseId/live-classes',          live.adminListForCourse)

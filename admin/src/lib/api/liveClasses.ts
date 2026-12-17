@@ -311,6 +311,8 @@ export interface UpdateLiveClassInput {
   cancelReason?:     string
   /* Also required then (2026-11-09): who caused it. */
   cancelCause?:      CancelCause
+  /* Cancelling one half of an online + offline pair (2026-12-17): false cancels only this half; else both. */
+  cancelPair?:       boolean
 }
 
 /** Who caused a class's cancellation (2026-11-09, Root's mentor KPIs — only the mentor's own count against them). */

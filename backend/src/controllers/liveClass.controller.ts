@@ -1988,6 +1988,30 @@ export class LiveClassController {
       const live = await this.service.update(id, data)
 
       const wasCancelled   = oldSession?.status !== 'cancelled' && data.status === 'cancelled'
+
+      /* An online + offline pair is one class (2026-12-17): cancelling either half cancels the other with the same
+         reason, unless the admin chose "Only this half" (cancelPair: false), e.g. the venue fell through and the
+         class goes on online. Left running, the other half showed as a live class on every mentor calendar (LMS,
+         the CRMs, Root, CS Portal) beside its cancelled twin. Same update path, so its Meet, HRMS pod and booked
+         students follow. */
+      const pairId = (oldSession as { hybridPairId?: unknown } | null)?.hybridPairId
+      if (wasCancelled && pairId && dto['cancelPair'] !== false) {
+        const twins = await LiveClassModel.find({ hybridPairId: pairId, _id: { $ne: oldSession!._id }, status: { $nin: ['cancelled', 'ended'] } })
+          .select('_id title scheduledStart instructorId').lean()
+        const d = data as { cancelReason?: string; cancelledAt?: Date; cancelledBy?: string; cancelledByName?: string; cancelCause?: 'mentor' | 'student' | 'admin' | 'system' }
+        for (const twin of twins) {
+          const twinId = String(twin._id)
+          await this.service.update(twinId, {
+            status: 'cancelled', cancelReason: d.cancelReason, cancelledAt: d.cancelledAt,
+            cancelledBy: d.cancelledBy, cancelledByName: d.cancelledByName, cancelCause: d.cancelCause,
+          })
+          void notifyBookedStudents({
+            liveClassId: twinId, title: twin.title ?? live.title, oldStart: twin.scheduledStart, newStart: twin.scheduledStart,
+            wasCancelled: true, wasRescheduled: false, instructorChanged: false,
+            oldInstructorId: twin.instructorId ? String(twin.instructorId) : undefined, cancelReason: d.cancelReason,
+          }).catch(err => logger.error({ err, liveClassId: twinId }, 'pair twin cancel notification failed'))
+        }
+      }
       const wasRescheduled = !!data.scheduledStart && !!oldSession?.scheduledStart &&
         new Date(oldSession.scheduledStart).getTime() !== new Date(data.scheduledStart).getTime()
       const oldInstructorId = oldSession?.instructorId ? String(oldSession.instructorId) : undefined

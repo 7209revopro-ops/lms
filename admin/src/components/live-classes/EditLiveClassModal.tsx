@@ -91,6 +91,9 @@ export function EditLiveClassModal({ live, onClose, onSuccess }: Props) {
   /* …and who caused it (2026-11-09): only the mentor's own count against them in Root's mentor KPIs. */
   const [cancelCause,      setCancelCause]      = useState<CancelCause | ''>('')
   const cancelling = status === 'cancelled' && live.status !== 'cancelled'
+  /* One half of an online + offline pair: cancel both (the default) or only this half (2026-12-17). */
+  const [cancelPair,       setCancelPair]       = useState<boolean>(true)
+  const inPair = !!live.hybridPairId
   const originalInstructorId =
     typeof live.instructor === 'object' ? (live.instructor?.id ?? '') : (live.instructorId ?? '')
   const [instructorId,     setInstructorId]     = useState(originalInstructorId)
@@ -224,6 +227,7 @@ export function EditLiveClassModal({ live, onClose, onSuccess }: Props) {
           rescheduleReason: timeChanged ? rescheduleReason.trim() : undefined,
           cancelReason:     cancelling ? cancelReason.trim() : undefined,
           cancelCause:      cancelling && cancelCause ? cancelCause : undefined,
+          cancelPair:       cancelling && inPair ? cancelPair : undefined,
           recordingUrl:     recordingUrl.trim() || undefined,
           status,
           instructorId:     instructorId || undefined,
@@ -638,6 +642,23 @@ export function EditLiveClassModal({ live, onClose, onSuccess }: Props) {
                 <p className="mt-1 text-[10px]" style={{ color: 'rgba(255,255,255,0.28)' }}>
                   Staff only — only a cancellation the mentor caused counts against them.
                 </p>
+                {inPair && (
+                  <>
+                    <span className="mb-1 mt-3 block text-[10px] font-bold uppercase tracking-widest" style={{ color: '#F87171' }}>
+                      This class has an {live.isOnline === false ? 'online' : 'in-person'} twin
+                    </span>
+                    <div className="flex flex-col gap-1.5 text-xs" role="radiogroup" aria-label="Which halves to cancel">
+                      <label className="flex cursor-pointer items-center gap-2" style={{ color: 'rgba(255,255,255,0.75)' }}>
+                        <input type="radio" name="cancelPair" checked={cancelPair} onChange={() => setCancelPair(true)} />
+                        Cancel both halves — online and in person
+                      </label>
+                      <label className="flex cursor-pointer items-center gap-2" style={{ color: 'rgba(255,255,255,0.75)' }}>
+                        <input type="radio" name="cancelPair" checked={!cancelPair} onChange={() => setCancelPair(false)} />
+                        Only this half — the {live.isOnline === false ? 'online' : 'in-person'} class goes ahead
+                      </label>
+                    </div>
+                  </>
+                )}
               </div>
             )}
             {live.status === 'cancelled' && live.cancelReason && (

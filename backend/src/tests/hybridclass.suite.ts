@@ -287,8 +287,11 @@ try {
     const C = await studentLogin(students[1]!)
     const b1 = await call('POST', '/bookings', { jar: C, body: { liveClassId: pair.body?.data?.id } })
     check('(booked in person)', b1.status === 201, why(b1))
-    const cx = await call('PATCH', `/admin/live-classes/${pair.body?.data?.id}`, { jar: ADMIN, body: { status: 'cancelled', cancelReason: 'Mentor unwell', cancelCause: 'mentor' } })
+    /* "Only this half" (cancelPair: false, 2026-12-17): the venue fell through, the class goes on online. */
+    const cx = await call('PATCH', `/admin/live-classes/${pair.body?.data?.id}`, { jar: ADMIN, body: { status: 'cancelled', cancelReason: 'Mentor unwell', cancelCause: 'mentor', cancelPair: false } })
     check('(the in-person class is cancelled)', cx.status === 200, why(cx))
+    const twinAfter = await M.LiveClassModel.findById(pair.body?.data?.twin?.id).select('status').lean() as any
+    check('N0 "only this half" leaves the online twin scheduled', twinAfter?.status === 'scheduled', twinAfter?.status)
     const b2 = await call('POST', '/bookings', { jar: C, body: { liveClassId: pair.body?.data?.twin?.id } })
     check('N1 the online twin can now be booked', b2.status === 201, why(b2))
   }
@@ -301,6 +304,31 @@ try {
     check('(student books in person)', b.status === 201, why(b))
     const ab = await call('POST', '/admin/bookings/book-for-student', { jar: ADMIN, body: { liveClassId: pair.body?.data?.twin?.id, studentId: String(students[0]!._id) } })
     check('O1 the admin booking is not blocked by the student rule', ab.status === 201 || ab.status === 200, why(ab))
+  }
+
+  section('P. Cancelling one half cancels the pair by default, and every mentor calendar shows both cancelled (2026-12-17)')
+  for (const half of ['in-person', 'online'] as const) {
+    const pair = await call('POST', '/admin/live-classes', { jar: ADMIN, body: hybridBody(`Pair off ${half}`) })
+    const inPersonId = String(pair.body?.data?.id), onlineId = String(pair.body?.data?.twin?.id)
+    const [cancelId, otherId] = half === 'in-person' ? [inPersonId, onlineId] : [onlineId, inPersonId]
+    const S2 = await studentLogin(students[2]!)
+    const booked = await call('POST', '/bookings', { jar: S2, body: { liveClassId: otherId } })
+    check(`(P ${half}: a student booked the other half)`, booked.status === 201, why(booked))
+
+    const cx = await call('PATCH', `/admin/live-classes/${cancelId}`, { jar: ADMIN, body: { status: 'cancelled', cancelReason: 'Venue and mentor out', cancelCause: 'admin' } })
+    check(`(P ${half}: cancelled)`, cx.status === 200, why(cx))
+    const other = await M.LiveClassModel.findById(otherId).select('status cancelReason cancelCause cancelledAt cancelledByName').lean() as any
+    check(`P1 ${half}: the other half is cancelled too`, other?.status === 'cancelled', other?.status)
+    check(`P2 ${half}: with the same reason and cause`, other?.cancelReason === 'Venue and mentor out' && other?.cancelCause === 'admin',
+      `${other?.cancelReason} / ${other?.cancelCause}`)
+    check(`P3 ${half}: and who cancelled it and when`, !!other?.cancelledAt && !!other?.cancelledByName)
+
+    /* The feed every mentor calendar reads (LMS, the CRMs, Root's Class TV, CS Portal): no half of this pair is live. */
+    const { listMentorsForPortal } = await import('@/services/portal.service.ts')
+    const cal = await listMentorsForPortal({ remoteOrgId: String(dubai._id), from: new Date(Date.now() - 86_400_000).toISOString(), to: new Date(Date.now() + 7 * 86_400_000).toISOString() })
+    const rows = cal.mentors.flatMap(m => m.classes).filter(c => c.id === inPersonId || c.id === onlineId)
+    check(`P4 ${half}: the mentor calendar lists the pair, and only as cancelled`, rows.length >= 1 && rows.every(c => c.status === 'cancelled'),
+      JSON.stringify(rows.map(c => [c.online ? 'online' : 'in person', c.status])))
   }
 
 } catch (err) {
