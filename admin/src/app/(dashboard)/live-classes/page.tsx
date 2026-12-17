@@ -2158,7 +2158,8 @@ export default function LiveClassesPage() {
     [today])
 
   const { data: rawItems = [], isLoading, isError } = useAllLiveClasses(activeFilter, classWindow)
-  const { data: coursesData } = useCourses({ per_page: 200 })
+  /* Courses only: programmes' hidden "Program: …" courses are left out of the filter, as on the Courses page. */
+  const { data: coursesData } = useCourses({ per_page: 200, programs: 'exclude' })
   const courses = coursesData?.docs ?? []
   /* Pre-fetch instructors so they're in TanStack cache before the modal mounts */
   const { data: instructorsData } = useUsers('instructor', { per_page: 200 })
