@@ -3,7 +3,7 @@ import { Pressable, RefreshControl, ScrollView, Text, View } from 'react-native'
 import { router } from 'expo-router'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { useTranslation } from 'react-i18next'
-import { appPathFor, bucketOf, needsFullRegistration, type Announcement } from '@shared'
+import { appPathFor, bucketOf, needsFullRegistration, type Announcement, type MyEnrollment } from '@shared'
 import { useAuth } from '@/lib/auth'
 import { useMyClasses } from '@/lib/myClasses'
 import { useLiveClasses } from '@/lib/api/classes'
@@ -54,9 +54,9 @@ export default function Home() {
 
   return (
     <SafeAreaView edges={['top']} style={{ flex: 1, backgroundColor: colors.bgPage }}>
-      <ScrollView contentContainerStyle={{ padding: 20, gap: 14, paddingBottom: 32 }}
+      <ScrollView contentContainerStyle={{ padding: 20, gap: 16, paddingBottom: 32 }}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.primary} />}>
-        <Hero greeting={t(`home.greeting.${bucketOfDayGreeting(new Date())}`)} name={first} unread={bell.data ?? 0} streak={streak.data} />
+        <Header greeting={t(`home.greeting.${bucketOfDayGreeting(new Date())}`)} name={first} unread={bell.data ?? 0} />
 
         {user.enrollmentStatus === 'pending' && <Notice tone="info">{t('home.pending')}</Notice>}
         {(user.enrollmentStatus === 'rejected' || user.enrollmentStatus === 'cancelled') && <Notice>{t('home.rejected')}</Notice>}
@@ -72,6 +72,8 @@ export default function Home() {
           </Card>
         )}
 
+        {continuing[0] && <ContinueCard e={continuing[0]} />}
+
         <SectionHeader title={t('bookings.nextClass')} action={{ label: t('bookings.all'), onPress: () => router.push('/bookings') }} />
         {isLoading ? <Loading cards={1} />
           : error && !next ? <Failed error={error} onRetry={refresh} />
@@ -86,8 +88,9 @@ export default function Home() {
             <Text style={{ fontFamily: fonts.body, color: colors.textSecondary }}>{next.booking.liveClassId.title}</Text>
           )}
 
-        {/* The class comes first — it is what the app is opened for; then what
-            happened while away, then the academy's news. */}
+        <Stats streak={streak.data} courses={continuing.length} />
+
+        {/* Then what happened while away, then the academy's news. */}
         <Missed />
 
         {news.map(a => (
@@ -112,8 +115,8 @@ export default function Home() {
           </Card>
         )}
 
-        {continuing.length > 0 && <SectionHeader title={t('learning.continue')} action={{ label: t('learning.title'), onPress: () => router.push('/learning') }} />}
-        {continuing.map(e => (
+        {continuing.length > 1 && <SectionHeader title={t('learning.continue')} action={{ label: t('learning.title'), onPress: () => router.push('/learning') }} />}
+        {continuing.slice(1).map(e => (
           <Card key={e.id} padded={false} accessibilityLabel={`${e.course!.title}, ${t('learning.percent', { percent: Math.round(e.progressPercent) })}`}
             onPress={() => router.push({ pathname: '/learning/[slug]', params: { slug: e.course!.slug } }, { withAnchor: true })}
             style={{ flexDirection: 'row' }}>
@@ -137,58 +140,96 @@ export default function Home() {
   )
 }
 
-/** The top of Home: the brand gradient, who you are, the bell, and this
-    week's learning streak — one card instead of three. */
-function Hero({ greeting, name, unread, streak }: {
-  greeting: string; name: string; unread: number
-  streak?: { currentStreak: number; weekProgress: number; weeklyGoal: number }
+/** The top of Home: who you are, as a large title, and the bell. */
+function Header({ greeting, name, unread }: { greeting: string; name: string; unread: number }) {
+  const { t } = useTranslation()
+  const { colors, fonts, type } = useTheme()
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, paddingTop: 4 }}>
+      <View style={{ flex: 1 }}>
+        <Text style={{ fontFamily: fonts.medium, fontSize: 15, color: colors.textSecondary }}>{greeting}</Text>
+        <Text accessibilityRole="header" numberOfLines={1}
+          style={{ fontFamily: fonts.display, fontSize: type.largeTitle, lineHeight: 40, color: colors.heading }}>{name}</Text>
+      </View>
+      <Pressable onPress={() => router.push('/notifications')} accessibilityRole="button" hitSlop={8}
+        accessibilityLabel={`${t('notifications.open')}${unread ? `, ${t('notifications.unreadCount', { count: unread })}` : ''}`}
+        style={({ pressed }) => ({ width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center',
+          borderWidth: 1, borderColor: colors.border, backgroundColor: pressed ? colors.bgMuted : colors.bgSurface })}>
+        <Glyph name="notifications-outline" size={22} color={colors.heading} />
+        {!!unread && (
+          <View style={{ position: 'absolute', top: -3, right: -3, minWidth: 18, height: 18, borderRadius: 9, paddingHorizontal: 4,
+            backgroundColor: colors.danger, borderWidth: 2, borderColor: colors.bgPage, alignItems: 'center', justifyContent: 'center' }}>
+            <Text style={{ fontFamily: fonts.bold, fontSize: 9, color: '#fff' }}>{unread > 99 ? '99+' : unread}</Text>
+          </View>
+        )}
+      </Pressable>
+    </View>
+  )
+}
+
+/** The course you were last in, on the logo's navy: the one thing Home asks
+    you to do next. Opens the course, which resumes at the right lesson. */
+function ContinueCard({ e }: { e: MyEnrollment }) {
+  const { t } = useTranslation()
+  const { colors, fonts, radius } = useTheme()
+  const course = e.course!
+  const pct = Math.max(0, Math.min(100, Math.round(e.progressPercent)))
+  const open = () => router.push({ pathname: '/learning/[slug]', params: { slug: course.slug } }, { withAnchor: true })
+  return (
+    <Pressable onPress={open} accessibilityRole="button"
+      accessibilityLabel={`${t('learning.continue')}: ${course.title}, ${t('learning.percent', { percent: pct })}`}
+      style={({ pressed }) => ({ borderRadius: radius.xl, padding: 20, gap: 14, overflow: 'hidden',
+        backgroundColor: colors.navy, transform: [{ scale: pressed ? 0.985 : 1 }] })}>
+      <View pointerEvents="none" style={{ position: 'absolute', right: -40, top: -40, width: 170, height: 170, borderRadius: 85,
+        borderWidth: 22, borderColor: 'rgba(255,255,255,0.06)' }} />
+      <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 12 }}>
+        <Text style={{ fontFamily: fonts.semibold, fontSize: 13, color: '#A9C2E6' }}>{t('learning.continue')}</Text>
+        {!!course.lessonCount && (
+          <Text style={{ fontFamily: fonts.medium, fontSize: 13, color: '#A9C2E6' }}>{t('home.lessons', { count: course.lessonCount })}</Text>
+        )}
+      </View>
+      <Text numberOfLines={2} style={{ fontFamily: fonts.display, fontSize: 24, lineHeight: 28, color: '#fff' }}>{course.title}</Text>
+      <View style={{ gap: 6 }}>
+        <View style={{ height: 8, borderRadius: 4, backgroundColor: 'rgba(255,255,255,0.16)', overflow: 'hidden' }}>
+          <Gradient colors={[colors.accentFrom, colors.accentTo]} style={{ width: `${pct}%`, height: '100%' }} />
+        </View>
+        <Text style={{ fontFamily: fonts.medium, fontSize: 13, color: '#C9D6EA' }}>{t('learning.percent', { percent: pct })}</Text>
+      </View>
+      <View style={{ alignSelf: 'flex-start', minHeight: 44, paddingHorizontal: 18, borderRadius: radius.md, backgroundColor: '#fff',
+        flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+        <Glyph name="play" size={16} color={colors.navy} />
+        <Text style={{ fontFamily: fonts.bold, fontSize: 15, color: colors.navy }}>{t('learning.resume')}</Text>
+      </View>
+    </Pressable>
+  )
+}
+
+/** Three numbers in a row: streak, courses under way, this week's goal.
+    One button, so a screen reader hears them as one sentence. */
+function Stats({ streak, courses }: {
+  streak?: { currentStreak: number; weekProgress: number; weeklyGoal: number }; courses: number
 }) {
   const { t } = useTranslation()
   const { colors, fonts, radius } = useTheme()
-  const pct = streak?.weeklyGoal ? Math.min(100, (streak.weekProgress / streak.weeklyGoal) * 100) : 0
+  if (!streak) return null
+  const cells = [
+    { value: String(streak.currentStreak), label: t('home.stats.streak', { count: streak.currentStreak }), icon: 'flame' as const, tint: streak.currentStreak ? '#F59E0B' : colors.textMuted },
+    { value: String(courses), label: t('home.stats.courses', { count: courses }), icon: 'book' as const, tint: colors.primary },
+    { value: `${streak.weekProgress}/${streak.weeklyGoal}`, label: t('home.stats.week'), icon: 'checkmark-circle' as const, tint: colors.successInk },
+  ]
   return (
-    <Gradient colors={[colors.navy, colors.primaryFill]} style={{ borderRadius: radius.xl, padding: 20, gap: 18, overflow: 'hidden' }}>
-      {/* The logo's ring, large and faint, in the corner. */}
-      <View pointerEvents="none" style={{ position: 'absolute', right: -40, top: -40, width: 170, height: 170, borderRadius: 85, borderWidth: 22, borderColor: 'rgba(255,255,255,0.07)' }} />
-
-      <View style={{ flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: 12 }}>
-        <View style={{ flex: 1 }}>
-          <Text style={{ fontFamily: fonts.medium, fontSize: 14, color: 'rgba(255,255,255,0.75)' }}>{greeting}</Text>
-          <Text accessibilityRole="header" numberOfLines={1} style={{ fontFamily: fonts.display, fontSize: 30, color: '#fff' }}>{name}</Text>
+    <Pressable onPress={() => router.push('/profile/progress')} accessibilityRole="button"
+      accessibilityLabel={t('home.stats.a11y', { streak: streak.currentStreak, courses, done: streak.weekProgress, goal: streak.weeklyGoal })}
+      style={({ pressed }) => ({ flexDirection: 'row', gap: 10, opacity: pressed ? 0.85 : 1 })}>
+      {cells.map(c => (
+        <View key={c.icon} style={{ flex: 1, padding: 14, gap: 4, borderRadius: radius.lg, borderWidth: 1,
+          borderColor: colors.border, backgroundColor: colors.bgSurface }}>
+          <Glyph name={c.icon} size={16} color={c.tint} />
+          <Text style={{ fontFamily: fonts.bold, fontSize: 22, color: colors.heading, fontVariant: ['tabular-nums'] }}>{c.value}</Text>
+          <Text numberOfLines={2} style={{ fontFamily: fonts.medium, fontSize: 12, lineHeight: 16, color: colors.textSecondary }}>{c.label}</Text>
         </View>
-        <Pressable onPress={() => router.push('/notifications')} accessibilityRole="button" hitSlop={8}
-          accessibilityLabel={`${t('notifications.open')}${unread ? `, ${t('notifications.unreadCount', { count: unread })}` : ''}`}
-          style={({ pressed }) => ({ width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center',
-            backgroundColor: pressed ? 'rgba(255,255,255,0.28)' : 'rgba(255,255,255,0.16)' })}>
-          <Glyph name="notifications-outline" size={22} color="#fff" />
-          {!!unread && (
-            <View style={{ position: 'absolute', top: -2, right: -2, minWidth: 18, height: 18, borderRadius: 9, paddingHorizontal: 4,
-              backgroundColor: colors.danger, borderWidth: 2, borderColor: colors.navy, alignItems: 'center', justifyContent: 'center' }}>
-              <Text style={{ fontFamily: fonts.bold, fontSize: 9, color: '#fff' }}>{unread > 99 ? '99+' : unread}</Text>
-            </View>
-          )}
-        </Pressable>
-      </View>
-
-      {streak && (
-        <Pressable onPress={() => router.push('/profile/progress')} accessibilityRole="button"
-          accessibilityLabel={`${t('progress.streakShort', { count: streak.currentStreak })}. ${t('progress.goalOf', { done: streak.weekProgress, goal: streak.weeklyGoal })}`}
-          style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, borderRadius: radius.lg,
-            backgroundColor: pressed ? 'rgba(255,255,255,0.18)' : 'rgba(255,255,255,0.10)' })}>
-          <View style={{ width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(245,158,11,0.22)' }}>
-            <Glyph name="flame" size={22} color={streak.currentStreak ? '#FBBF24' : 'rgba(255,255,255,0.6)'} />
-          </View>
-          <View style={{ flex: 1, gap: 6 }}>
-            <Text style={{ fontFamily: fonts.bold, fontSize: 15, color: '#fff' }}>{t('progress.streakShort', { count: streak.currentStreak })}</Text>
-            <View style={{ height: 6, borderRadius: 3, backgroundColor: 'rgba(255,255,255,0.18)', overflow: 'hidden' }}>
-              <Gradient colors={[colors.accentFrom, colors.accentTo]} style={{ width: `${pct}%`, height: '100%' }} />
-            </View>
-            <Text style={{ fontFamily: fonts.medium, fontSize: 12, color: 'rgba(255,255,255,0.75)' }}>{t('progress.goalOf', { done: streak.weekProgress, goal: streak.weeklyGoal })}</Text>
-          </View>
-          <Glyph name="chevron-forward" size={16} color="rgba(255,255,255,0.7)" />
-        </Pressable>
-      )}
-    </Gradient>
+      ))}
+    </Pressable>
   )
 }
 

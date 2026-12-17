@@ -24,6 +24,8 @@ const light = {
   border:         '#E4E7ED',
   borderStrong:   '#D1D5DB',
   textPrimary:    '#0D0F1A',
+  /** Large titles and section headings: the logo's navy, so screens read as Delta. */
+  heading:        '#122B4F',
   textSecondary:  '#4B5563',
   textMuted:      '#6B7280',
   /** Brand: navy of the logo, and its teal-to-mint dot. */
@@ -52,6 +54,7 @@ const dark: typeof light = {
   border:         '#262B3A',
   borderStrong:   '#333A4D',
   textPrimary:    '#E8EAF0',
+  heading:        '#E8EAF0',
   textSecondary:  '#A9B0C0',
   textMuted:      '#8A93A6',
   navy:           '#122B4F',
@@ -69,11 +72,16 @@ export const fonts = {
   bold:     'DMSans_700Bold',
 } as const
 
+/** The type scale shared with the Root app's design direction. */
+export const type = {
+  largeTitle: 34, title: 28, section: 22, body: 17, label: 13,
+} as const
+
 export const space = { xs: 4, sm: 8, md: 12, lg: 16, xl: 24, xxl: 32 } as const
 export const radius = { sm: 8, md: 12, lg: 16, xl: 24, pill: 999 } as const
 
 export function useTheme() {
   const scheme = useColorScheme()
   const colors = scheme === 'dark' ? dark : light
-  return { colors, scheme: scheme === 'dark' ? 'dark' as const : 'light' as const, fonts, space, radius }
+  return { colors, scheme: scheme === 'dark' ? 'dark' as const : 'light' as const, fonts, space, radius, type }
 }

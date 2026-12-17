@@ -8,7 +8,7 @@ import { HeaderHeightContext } from 'expo-router/react-navigation'
 import Ionicons from '@expo/vector-icons/Ionicons'
 import { haptic } from '@/lib/haptics'
 import { useTheme } from '@/theme'
-import { Img } from './media'
+import { Gradient, Img } from './media'
 
 /* The handful of building blocks P0 needs, styled from the theme. */
 
@@ -41,7 +41,7 @@ export function Glyph(props: ComponentProps<typeof Ionicons>) {
 
 export function Title({ children }: { children: ReactNode }) {
   const { colors, fonts } = useTheme()
-  return <Text accessibilityRole="header" style={{ fontFamily: fonts.display, fontSize: 28, color: colors.textPrimary }}>{children}</Text>
+  return <Text accessibilityRole="header" style={{ fontFamily: fonts.display, fontSize: 28, color: colors.heading }}>{children}</Text>
 }
 
 export function Body({ children, muted }: { children: ReactNode; muted?: boolean }) {
@@ -330,8 +330,11 @@ export function ProgressBar({ percent, tone = 'success' }: { percent: number; to
   const p = Math.max(0, Math.min(100, Math.round(percent)))
   return (
     <View accessibilityRole="progressbar" accessibilityValue={{ min: 0, max: 100, now: p }}
-      style={{ height: 6, borderRadius: 3, backgroundColor: colors.bgMuted, overflow: 'hidden' }}>
-      <View style={{ width: `${p}%`, height: '100%', backgroundColor: tone === 'success' ? colors.success : colors.primary }} />
+      style={{ height: 8, borderRadius: 4, backgroundColor: colors.bgMuted, overflow: 'hidden' }}>
+      {/* Learning progress wears the logo's teal-to-mint; plain counts stay blue. */}
+      {tone === 'success'
+        ? <Gradient colors={[colors.accentFrom, colors.accentTo]} style={{ width: `${p}%`, height: '100%', borderRadius: 4 }} />
+        : <View style={{ width: `${p}%`, height: '100%', borderRadius: 4, backgroundColor: colors.primary }} />}
     </View>
   )
 }

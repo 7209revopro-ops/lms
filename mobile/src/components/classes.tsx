@@ -268,13 +268,13 @@ export function ClassAction({ lc, booking, status, heldTwin, now }: {
 
 /** A thin section header for lists. */
 export function SectionHeader({ title, action }: { title: string; action?: { label: string; onPress: () => void } }) {
-  const { colors, fonts } = useTheme()
+  const { colors, fonts, type } = useTheme()
   return (
-    <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', marginTop: 8 }}>
-      <Text accessibilityRole="header" style={{ fontFamily: fonts.bold, fontSize: 17, color: colors.textPrimary }}>{title}</Text>
+    <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 10 }}>
+      <Text accessibilityRole="header" style={{ flex: 1, fontFamily: fonts.display, fontSize: type.section, color: colors.heading }}>{title}</Text>
       {action && (
         <Pressable onPress={action.onPress} accessibilityRole="link" hitSlop={12} style={{ minHeight: 44, justifyContent: 'center' }}>
-          <Text style={{ fontFamily: fonts.semibold, fontSize: 14, color: colors.primary }}>{action.label}</Text>
+          <Text style={{ fontFamily: fonts.semibold, fontSize: 15, color: colors.primary }}>{action.label}</Text>
         </Pressable>
       )}
     </View>

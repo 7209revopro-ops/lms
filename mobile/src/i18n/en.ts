@@ -56,6 +56,13 @@ export const en = {
     hello: 'Hello, {{name}}',
     pending: 'Your enrolment is waiting for approval. You can explore while you wait.',
     rejected: 'Your enrolment was not approved. Contact support for help.',
+    lessons_one: '{{count}} lesson', lessons_other: '{{count}} lessons',
+    stats: {
+      streak_one: 'day streak', streak_other: 'day streak',
+      courses_one: 'course in progress', courses_other: 'courses in progress',
+      week: 'lessons this week',
+      a11y: '{{streak}}-day streak, {{courses}} in progress, {{done}} of {{goal}} lessons this week. Opens your progress.',
+    },
   },
   profile: {
     version: 'Version {{version}}', email: 'Email', status: 'Enrolment', bookings: 'My bookings',
@@ -256,6 +263,9 @@ export const en = {
     pendingBody: 'Your enrolment is waiting for approval. Your courses open here once an admin approves it.',
     start: 'Start course',
     resume: 'Resume',
+    yourProgress: 'Your progress',
+    lessonsDone: '{{done}} of {{total}} lessons done',
+    upNext: 'up next',
     contents: 'Course content',
     untitledModule: 'More lessons',
     free: 'Free preview',

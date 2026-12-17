@@ -94,7 +94,7 @@ export default function CoursePage() {
 
         <View style={{ padding: 16, gap: 16 }}>
           {pending && <Notice tone="info">{t('learning.pendingBody')}</Notice>}
-          {enrolled && <EnrolledPanel progress={progress.data!} title={c.title} />}
+          {enrolled && <EnrolledPanel progress={progress.data!} title={c.title} total={seq.length} />}
           {!enrolled && approved && !c.isFree && <Notice tone="info">{t('catalog.paidNotice')}</Notice>}
           {enrolled && <ExamCard courseId={c.id} slug={slug!} />}
           {enrolled && <CourseLiveClasses courseId={c.id} />}
@@ -105,7 +105,8 @@ export default function CoursePage() {
             { value: 'reviews', label: t('catalog.tabs.reviews') },
           ]} />
 
-          {tab === 'curriculum' && <Curriculum detail={course.data} progress={progress.data} enrollmentStatus={enrollmentStatus} onOpen={open} />}
+          {tab === 'curriculum' && <Curriculum detail={course.data} progress={progress.data} enrollmentStatus={enrollmentStatus} onOpen={open}
+            resumeId={enrolled && started ? resume?.id : undefined} />}
           {tab === 'about' && <About course={c} slug={slug!} />}
           {tab === 'reviews' && <Reviews course={c} slug={slug!} canWrite={enrolled} />}
         </View>
@@ -153,7 +154,7 @@ function Hero({ course: c, lessons }: { course: CourseSummary; lessons: number }
           {c.category && <Text style={{ fontFamily: fonts.semibold, fontSize: 12, letterSpacing: 0.6, color: colors.primary }}>{c.category.name.toUpperCase()}</Text>}
           {c.level && <Badge label={t(`catalog.level.${c.level}`)} tone="muted" />}
         </View>
-        <Text accessibilityRole="header" style={{ fontFamily: fonts.display, fontSize: 24, lineHeight: 30, color: colors.textPrimary }}>{c.title}</Text>
+        <Text accessibilityRole="header" style={{ fontFamily: fonts.display, fontSize: 28, lineHeight: 32, color: colors.heading }}>{c.title}</Text>
         <Stars value={c.ratingAvg} count={c.ratingCount} size={14} />
         {c.instructor && (
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
@@ -177,7 +178,7 @@ function Hero({ course: c, lessons }: { course: CourseSummary; lessons: number }
   )
 }
 
-function EnrolledPanel({ progress, title }: { progress: CourseProgress; title: string }) {
+function EnrolledPanel({ progress, title, total }: { progress: CourseProgress; title: string; total: number }) {
   const { t } = useTranslation()
   const { colors, fonts } = useTheme()
   const toast = useToast()
@@ -198,12 +199,21 @@ function EnrolledPanel({ progress, title }: { progress: CourseProgress; title: s
   }
 
   return (
-    <Card style={{ gap: 10 }}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-        <Text style={{ fontFamily: fonts.semibold, fontSize: 14, color: completed ? colors.successInk : colors.textPrimary }}>
-          {completed ? t('catalog.courseComplete') : t('learning.percent', { percent: pct })}
-        </Text>
-        {completed && <Glyph name="trophy" size={20} color={colors.warning} />}
+    <Card style={{ gap: 12 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', gap: 12 }}>
+        <View style={{ flex: 1, gap: 2 }}>
+          <Text style={{ fontFamily: fonts.semibold, fontSize: 13, color: completed ? colors.successInk : colors.textSecondary }}>
+            {completed ? t('catalog.courseComplete') : t('learning.yourProgress')}
+          </Text>
+          {total > 0 && (
+            <Text style={{ fontFamily: fonts.medium, fontSize: 13, color: colors.textMuted }}>
+              {t('learning.lessonsDone', { done: Math.min(progress.completedLessons.length, total), total })}
+            </Text>
+          )}
+        </View>
+        {completed
+          ? <Glyph name="trophy" size={26} color={colors.warning} />
+          : <Text style={{ fontFamily: fonts.bold, fontSize: 28, lineHeight: 32, color: colors.heading, fontVariant: ['tabular-nums'] }}>{`${pct}%`}</Text>}
       </View>
       <ProgressBar percent={pct} />
       {completed && canSaveFiles && !!progress.enrollmentId && (
@@ -237,9 +247,9 @@ function ExamCard({ courseId, slug }: { courseId: string; slug: string }) {
   )
 }
 
-function Curriculum({ detail, progress, enrollmentStatus, onOpen }: {
+function Curriculum({ detail, progress, enrollmentStatus, onOpen, resumeId }: {
   detail: NonNullable<ReturnType<typeof useCourse>['data']>; progress?: CourseProgress
-  enrollmentStatus?: string; onOpen: (l: LessonOutline) => void
+  enrollmentStatus?: string; onOpen: (l: LessonOutline) => void; resumeId?: string
 }) {
   const { t } = useTranslation()
   const { colors, fonts, radius } = useTheme()
@@ -253,24 +263,33 @@ function Curriculum({ detail, progress, enrollmentStatus, onOpen }: {
         return (
           <View key={m.section.id || `_${mi}`} style={{ gap: 8 }}>
             <View style={{ flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: 8 }}>
-              <Text accessibilityRole="header" style={{ flex: 1, fontFamily: fonts.semibold, fontSize: 12, letterSpacing: 1, color: colors.textMuted }}>
-                {(m.section.title || t('learning.untitledModule')).toUpperCase()}
+              <Text accessibilityRole="header" style={{ flex: 1, fontFamily: fonts.display, fontSize: 17, color: colors.heading }}>
+                {m.section.title || t('learning.untitledModule')}
               </Text>
-              {progress?.isEnrolled && <Text style={{ fontFamily: fonts.medium, fontSize: 12, color: colors.textMuted }}>{`${finished}/${m.lessons.length}`}</Text>}
+              {progress?.isEnrolled && (
+                <Text style={{ fontFamily: fonts.semibold, fontSize: 12, paddingHorizontal: 8, paddingVertical: 3, borderRadius: 999, overflow: 'hidden',
+                  color: finished === m.lessons.length ? colors.successInk : colors.textSecondary,
+                  backgroundColor: finished === m.lessons.length ? 'rgba(14,204,142,0.12)' : colors.bgMuted }}>{`${finished}/${m.lessons.length}`}</Text>
+              )}
             </View>
             <View style={{ borderRadius: radius.lg, borderWidth: 1, borderColor: colors.border, overflow: 'hidden', backgroundColor: colors.bgSurface }}>
               {m.lessons.map((l, i) => {
                 const gate = lessonGate(l, progress, enrollmentStatus as never)
                 const isDone = done.has(l.id)
+                const isNext = l.id === resumeId && !isDone
+                const locked = gate !== 'open'
                 return (
                   <Pressable key={l.id} accessibilityRole="button" onPress={() => onOpen(l)}
-                    accessibilityLabel={`${l.title}${isDone ? `, ${t('lesson.completed')}` : gate !== 'open' ? `, ${t('status.locked')}` : ''}`}
-                    style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14,
-                      backgroundColor: pressed ? colors.bgMuted : 'transparent', borderTopWidth: i ? 1 : 0, borderTopColor: colors.border })}>
-                    <Glyph name={isDone ? 'checkmark-circle' : gate !== 'open' ? 'lock-closed-outline' : TYPE_ICON[l.type] ?? 'ellipse-outline'}
-                      size={20} color={isDone ? colors.success : gate !== 'open' ? colors.textMuted : colors.primary} />
+                    accessibilityLabel={`${l.title}${isDone ? `, ${t('lesson.completed')}` : locked ? `, ${t('status.locked')}` : isNext ? `, ${t('learning.upNext')}` : ''}`}
+                    style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 14, paddingVertical: 12, minHeight: 56,
+                      backgroundColor: pressed ? colors.bgMuted : isNext ? colors.primaryLight : 'transparent', borderTopWidth: i ? 1 : 0, borderTopColor: colors.border })}>
+                    <View style={{ width: 28, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center',
+                      backgroundColor: isDone ? colors.successInk : isNext ? colors.primaryFill : colors.bgMuted }}>
+                      <Glyph name={isDone ? 'checkmark' : isNext ? 'play' : locked ? 'lock-closed' : TYPE_ICON[l.type] ?? 'ellipse-outline'}
+                        size={isDone || isNext ? 15 : 14} color={isDone || isNext ? '#fff' : locked ? colors.textMuted : colors.primary} />
+                    </View>
                     <View style={{ flex: 1, gap: 2 }}>
-                      <Text style={{ fontFamily: fonts.medium, fontSize: 15, color: gate === 'open' ? colors.textPrimary : colors.textMuted }}>{l.title}</Text>
+                      <Text style={{ fontFamily: isNext ? fonts.bold : fonts.medium, fontSize: 15, color: locked ? colors.textMuted : colors.textPrimary }}>{l.title}</Text>
                       <Text style={{ fontFamily: fonts.body, fontSize: 12, color: colors.textMuted }}>
                         {[l.durationMins ? t('lesson.minutes', { mins: l.durationMins }) : null, l.isFree && !progress?.isEnrolled ? t('catalog.preview') : null].filter(Boolean).join(' · ')}
                       </Text>

@@ -36,7 +36,7 @@ export default function TabsLayout() {
       tabBarStyle: inThread
         ? { display: 'none' }
         : { backgroundColor: colors.bgSurface, borderTopColor: colors.border },
-      tabBarLabelStyle: { fontFamily: fonts.medium, fontSize: 11 },
+      tabBarLabelStyle: { fontFamily: fonts.semibold, fontSize: 11 },
     }}>
       {TABS.map(tab => (
         <Tabs.Screen key={tab.name} name={tab.name} options={{

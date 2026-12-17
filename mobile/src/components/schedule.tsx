@@ -493,8 +493,9 @@ export function SessionsBoard({ groups, bookingMap, blocked = false, header, ref
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingRight: 16 }}>
               <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flex: 1 }}
                 contentContainerStyle={{ gap: 8, paddingLeft: 16, paddingRight: 4 }}>
-                {[{ key: 'all', label: t('schedule.all'), n: shown }, ...(liveCount ? [{ key: 'live', label: t('schedule.liveNow'), n: liveCount }] : []), ...buckets.map(b => ({ key: b.key, label: b.label, n: b.items.length }))].map(c => (
-                  <DayChip key={c.key} label={c.label} count={c.n} active={day === c.key} onPress={() => { haptic.select(); pick({ day: c.key }) }} />
+                {[{ key: 'all', label: t('schedule.all'), n: shown, date: false }, ...(liveCount ? [{ key: 'live', label: t('schedule.liveNow'), n: liveCount, date: false }] : []), ...buckets.map(b => ({ key: b.key, label: b.label, n: b.items.length, date: true }))].map(c => (
+                  <DayChip key={c.key} label={c.label} dateKey={c.date ? c.key : undefined} live={c.key === 'live'} count={c.n} active={day === c.key}
+                    onPress={() => { haptic.select(); pick({ day: c.key }) }} />
                 ))}
               </ScrollView>
               {hasFilters && (
@@ -568,16 +569,37 @@ function SectionHead({ label, note }: { label: string; note?: string }) {
   )
 }
 
-function DayChip({ label, count, active, onPress }: { label: string; count: number; active: boolean; onPress: () => void }) {
-  const { colors, fonts } = useTheme()
+/** A tile on the day strip: weekday over date for a day, a word for All and
+    Live now; the count of sessions in the corner. The picked tile is navy. */
+function DayChip({ label, dateKey, live, count, active, onPress }: {
+  label: string; dateKey?: string; live?: boolean; count: number; active: boolean; onPress: () => void
+}) {
+  const { colors, fonts, radius } = useTheme()
+  let top = '', big = label
+  if (dateKey) {
+    /* Formatted at noon UTC from the key's own parts, as groupByDay does,
+       so the weekday is right in every device zone. */
+    const [y, m, d] = dateKey.split('-').map(Number)
+    const at = new Date(Date.UTC(y!, m! - 1, d!, 12))
+    top = new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', weekday: 'short' }).format(at)
+    big = String(d)
+  }
+  const ink = active ? '#FFFFFF' : colors.textPrimary
   return (
     <Pressable onPress={onPress} accessibilityRole="tab" accessibilityState={{ selected: active }} accessibilityLabel={`${label}, ${count}`}
-      style={{ flexDirection: 'row', alignItems: 'center', gap: 6, height: 36, paddingHorizontal: 13, borderRadius: 18, borderWidth: 1,
-        borderColor: active ? colors.primaryFill : colors.border, backgroundColor: active ? colors.primaryFill : colors.bgSurface }}>
-      <Text style={{ fontFamily: fonts.semibold, fontSize: 13, color: active ? '#FFFFFF' : colors.textSecondary }}>{label}</Text>
-      <View style={{ minWidth: 20, paddingHorizontal: 5, borderRadius: 10, alignItems: 'center', backgroundColor: active ? 'rgba(255,255,255,0.22)' : colors.bgMuted }}>
-        <Text style={{ fontFamily: fonts.bold, fontSize: 11, lineHeight: 17, color: active ? '#FFFFFF' : colors.textSecondary }}>{count}</Text>
-      </View>
+      style={({ pressed }) => ({ minWidth: 56, height: 64, paddingHorizontal: dateKey ? 0 : 14, borderRadius: radius.md + 2, borderWidth: 1,
+        alignItems: 'center', justifyContent: 'center', gap: 1,
+        borderColor: active ? colors.navy : colors.border, backgroundColor: active ? colors.navy : pressed ? colors.bgMuted : colors.bgSurface })}>
+      {dateKey
+        ? <>
+            <Text style={{ fontFamily: fonts.semibold, fontSize: 12, color: active ? 'rgba(255,255,255,0.75)' : colors.textSecondary }}>{top}</Text>
+            <Text style={{ fontFamily: fonts.bold, fontSize: 19, lineHeight: 23, color: ink, fontVariant: ['tabular-nums'] }}>{big}</Text>
+          </>
+        : <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+            {live && <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: colors.danger }} />}
+            <Text style={{ fontFamily: fonts.bold, fontSize: 14, color: ink }}>{big}</Text>
+          </View>}
+      <Text style={{ fontFamily: fonts.semibold, fontSize: 11, color: active ? colors.accentTo : colors.textMuted, fontVariant: ['tabular-nums'] }}>{count}</Text>
     </Pressable>
   )
 }
@@ -593,7 +615,7 @@ function DayHead({ bucket }: { bucket: DayBucket }) {
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
       {bucket.today && <View style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: colors.primary }} />}
-      <Text accessibilityRole="header" style={{ fontFamily: fonts.display, fontSize: 17, color: bucket.today ? colors.primary : colors.textPrimary }}>
+      <Text accessibilityRole="header" style={{ fontFamily: fonts.display, fontSize: 19, color: bucket.today ? colors.primary : colors.heading }}>
         {bucket.label === 'Today' ? t('schedule.today') : bucket.label === 'Tomorrow' ? t('schedule.tomorrow') : bucket.label}
       </Text>
       {needsDate && <Text style={{ fontFamily: fonts.semibold, fontSize: 12, color: colors.textMuted }}>{date}</Text>}
