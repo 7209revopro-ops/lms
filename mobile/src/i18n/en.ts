@@ -1017,6 +1017,8 @@ export const en = {
     moreText: 'more',
     you: 'You',
     stats: { live: 'Live', waiting: 'Waiting', likes: 'Likes' },
+    mineHero: 'Your studio',
+    mineHeroBody: 'Share a short video with your academy. Each one is checked before it goes live.',
     mineEmpty: 'You have not posted a reel yet',
     mineEmptyBody: 'Your reels and their approval show here.',
     likes_one: '{{count}} like',

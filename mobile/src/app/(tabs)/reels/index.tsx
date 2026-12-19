@@ -21,7 +21,10 @@ export default function ReelsFeed() {
   const { more } = useReelActions()
   const [height, setHeight] = useState(0)
   const [active, setActive] = useState(0)
-  const [focused, setFocused] = useState(true)
+  /* Not on screen until the tab is actually shown: native tabs may load this
+     one in the background, and a reel must never play (or be heard) from
+     behind another tab. */
+  const [focused, setFocused] = useState(false)
   const [muted, setMuted] = useState(false)
   const [comments, setComments] = useState<string | null>(null)
   const reels = useMemo(() => feed.data?.pages.flatMap(p => p.items) ?? [], [feed.data])

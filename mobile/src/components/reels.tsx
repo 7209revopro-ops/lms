@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import {
-  ActionSheetIOS, ActivityIndicator, Alert, Animated, Easing, FlatList, Keyboard, KeyboardAvoidingView, LayoutAnimation, Modal,
+  ActionSheetIOS, ActivityIndicator, Alert, Animated, AppState, Easing, FlatList, Keyboard, KeyboardAvoidingView, LayoutAnimation, Modal,
   PanResponder, Platform, Pressable, Text, TextInput, View, useWindowDimensions, type GestureResponderEvent,
 } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
@@ -32,6 +32,9 @@ const PINK = '#FF3B5C'
 /** Delta's own: the logo's teal dot, and the brand blue. */
 export const DELTA = { teal: '#1ED6E0', mint: '#7EF0B5', blue: '#0057B8', deep: '#003D80' }
 const DOUBLE_TAP_MS = 260
+/* A frosted round button over the video: readable on bright and dark frames. */
+const GLASS = { width: 52, height: 52, borderRadius: 26, alignItems: 'center' as const, justifyContent: 'center' as const,
+  backgroundColor: 'rgba(15,23,42,0.38)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.28)' }
 const SHADOW = { textShadowColor: 'rgba(0,0,0,0.45)', textShadowRadius: 6, textShadowOffset: { width: 0, height: 1 } }
 
 /* The player is a native object we steer, not React state. */
@@ -39,6 +42,16 @@ const setMuted = (p: VideoPlayer, m: boolean) => { p.muted = m }
 const seekTo = (p: VideoPlayer, t: number) => { p.currentTime = t }
 
 type Spark = { id: number; dx: number; dy: number; rot: number; size: number }
+
+/** True while the app is in the foreground. */
+function useAppActive(): boolean {
+  const [on, setOn] = useState(AppState.currentState === 'active')
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', st => setOn(st === 'active'))
+    return () => sub.remove()
+  }, [])
+  return on
+}
 
 export function ReelItem({ reel, height, active, muted, bottomGap, onToggleMute, onLike, onComments, onMore }: {
   reel: Reel; height: number; active: boolean; muted: boolean; bottomGap: number
@@ -71,7 +84,9 @@ export function ReelItem({ reel, height, active, muted, bottomGap, onToggleMute,
     if (!active) { setPaused(false); setExpanded(false) }
   }
 
-  const playing = active && !paused && !held
+  /* Never while the app is in the background either. */
+  const appActive = useAppActive()
+  const playing = active && appActive && !paused && !held
   useEffect(() => { if (playing) player.play(); else player.pause() }, [playing, player])
   useEffect(() => { if (!active) seekTo(player, 0) }, [active, player])
   useEffect(() => { setMuted(player, muted) }, [muted, player])
@@ -205,7 +220,7 @@ export function ReelItem({ reel, height, active, muted, bottomGap, onToggleMute,
       )}
 
       {/* The actions, down the right. */}
-      <Animated.View pointerEvents={held ? 'none' : 'box-none'} style={[{ position: 'absolute', right: 10, bottom: bottomGap + 34, alignItems: 'center', gap: 16 }, fade]}>
+      <Animated.View pointerEvents={held ? 'none' : 'box-none'} style={[{ position: 'absolute', right: 12, bottom: bottomGap + 30, alignItems: 'center', gap: 14 }, fade]}>
         <LikeButton liked={reel.likedByMe} count={reel.likeCount}
           label={`${reel.likedByMe ? t('reels.unlike') : t('reels.like')}, ${t('reels.likes', { count: reel.likeCount })}`}
           onPress={() => { onLike(!reel.likedByMe); haptic.tap() }} />
@@ -217,7 +232,7 @@ export function ReelItem({ reel, height, active, muted, bottomGap, onToggleMute,
       </Animated.View>
 
       {/* Who posted it, and what they said. */}
-      <Animated.View pointerEvents={held ? 'none' : 'box-none'} style={[{ position: 'absolute', left: 14, right: 86, bottom: bottomGap + 26, gap: 10 }, rise]}>
+      <Animated.View pointerEvents={held ? 'none' : 'box-none'} style={[{ position: 'absolute', left: 16, right: 84, bottom: bottomGap + 28, gap: 10 }, rise]}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
           {/* The avatar in a bright ring, as stories wear. */}
           <Gradient colors={[DELTA.mint, DELTA.teal, DELTA.blue]} style={{ width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' }}>
@@ -273,10 +288,10 @@ function LikeButton({ liked, count, label, onPress }: { liked: boolean; count: n
   }, [liked, reduce, pop, ring])
   return (
     <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ selected: liked }} hitSlop={8}
-      style={{ alignItems: 'center', gap: 0 }}>
-      <View style={{ width: 50, height: 44, alignItems: 'center', justifyContent: 'center' }}>
+      style={{ alignItems: 'center', gap: 5 }}>
+      <View style={{ width: 52, height: 52, alignItems: 'center', justifyContent: 'center' }}>
         {/* The ring and the sparks of a new like. */}
-        <Animated.View pointerEvents="none" style={{ position: 'absolute', width: 50, height: 50, borderRadius: 25, borderWidth: 3, borderColor: PINK,
+        <Animated.View pointerEvents="none" style={{ position: 'absolute', width: 52, height: 52, borderRadius: 26, borderWidth: 3, borderColor: PINK,
           opacity: ring.interpolate({ inputRange: [0, 0.1, 1], outputRange: [0, 0.9, 0] }),
           transform: [{ scale: ring.interpolate({ inputRange: [0, 1], outputRange: [0.4, 1.5] }) }] }} />
         {[0, 1, 2, 3, 4, 5].map(i => {
@@ -291,8 +306,8 @@ function LikeButton({ liked, count, label, onPress }: { liked: boolean; count: n
               ] }} />
           )
         })}
-        <Animated.View style={{ transform: [{ scale: pop }] }}>
-          <Glyph name={liked ? 'heart' : 'heart-outline'} size={34} color={liked ? PINK : '#fff'} />
+        <Animated.View style={[GLASS, liked && { backgroundColor: PINK, borderColor: 'rgba(255,255,255,0.5)' }, { transform: [{ scale: pop }] }]}>
+          <Glyph name={liked ? 'heart' : 'heart-outline'} size={26} color="#fff" style={{ marginTop: 1 }} />
         </Animated.View>
       </View>
       <Count value={count} />
@@ -308,9 +323,9 @@ function RailButton({ icon, count, label, onPress }: {
   const press = (to: number) => Animated.spring(s, { toValue: to, speed: 40, bounciness: to === 1 ? 12 : 0, useNativeDriver: true }).start()
   return (
     <Pressable onPress={onPress} onPressIn={() => press(0.82)} onPressOut={() => press(1)}
-      accessibilityRole="button" accessibilityLabel={label} hitSlop={8} style={{ alignItems: 'center', gap: 0 }}>
-      <Animated.View style={{ width: 50, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', transform: [{ scale: s }] }}>
-        <Glyph name={icon} size={icon === 'ellipsis-horizontal' ? 26 : 30} color="#fff" />
+      accessibilityRole="button" accessibilityLabel={label} hitSlop={8} style={{ alignItems: 'center', gap: 5 }}>
+      <Animated.View style={[GLASS, { transform: [{ scale: s }] }]}>
+        <Glyph name={icon} size={icon === 'ellipsis-horizontal' ? 22 : 24} color="#fff" />
       </Animated.View>
       {count !== undefined && <Count value={count} />}
     </Pressable>
@@ -368,26 +383,19 @@ export function ReelSkeleton({ bottomGap }: { bottomGap: number }) {
 }
 
 /** "Delta" in a handwritten hand, written in letter by letter each time the
-    screen opens, with the logo's teal dot breathing after it. */
+    screen opens. */
 export function ScriptTitle({ text, replay }: { text: string; replay: number }) {
   const { fonts } = useTheme()
   const reduce = useReduceMotion()
   const letters = Array.from(text)
   const [vs] = useState(() => letters.map(() => new Animated.Value(0)))
-  const [dot] = useState(() => new Animated.Value(0))
   useEffect(() => {
-    if (reduce) { vs.forEach(v => v.setValue(1)); dot.setValue(1); return }
+    if (reduce) { vs.forEach(v => v.setValue(1)); return }
     vs.forEach(v => v.setValue(0))
-    dot.setValue(0)
-    const write = Animated.stagger(70, vs.map(v => Animated.spring(v, { toValue: 1, speed: 14, bounciness: 10, useNativeDriver: true })))
-    const breathe = Animated.loop(Animated.sequence([
-      Animated.timing(dot, { toValue: 1.25, duration: 700, easing: Easing.inOut(Easing.sin), useNativeDriver: true }),
-      Animated.timing(dot, { toValue: 1, duration: 700, easing: Easing.inOut(Easing.sin), useNativeDriver: true }),
-    ]))
-    const a = Animated.sequence([write, Animated.spring(dot, { toValue: 1, speed: 16, bounciness: 14, useNativeDriver: true }), breathe])
+    const a = Animated.stagger(70, vs.map(v => Animated.spring(v, { toValue: 1, speed: 14, bounciness: 10, useNativeDriver: true })))
     a.start()
     return () => a.stop()
-  }, [replay, reduce, vs, dot])
+  }, [replay, reduce, vs])
   return (
     <View accessible accessibilityRole="header" accessibilityLabel={text} style={{ flexDirection: 'row', alignItems: 'flex-end' }}>
       {letters.map((ch, i) => (
@@ -398,9 +406,6 @@ export function ScriptTitle({ text, replay }: { text: string; replay: number }) 
             { scale: vs[i]!.interpolate({ inputRange: [0, 1], outputRange: [0.6, 1] }) },
           ] }]}>{ch}</Animated.Text>
       ))}
-      <Animated.View style={{ marginLeft: 4, marginBottom: 12, transform: [{ scale: dot }] }}>
-        <Gradient colors={[DELTA.teal, DELTA.mint]} style={{ width: 11, height: 11, borderRadius: 6 }} />
-      </Animated.View>
     </View>
   )
 }

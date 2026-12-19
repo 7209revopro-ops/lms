@@ -7,6 +7,8 @@ import { RevealFlatList } from '@/components/reveal'
 import { ReelThumb } from '@/components/reels'
 import { Empty, Failed, Loading } from '@/components/states'
 import { Glyph } from '@/components/ui'
+import { Hero } from '@/components/hero'
+import { Chunky } from '@/components/game'
 import { haptic } from '@/lib/haptics'
 import { useTheme } from '@/theme'
 
@@ -14,7 +16,7 @@ import { useTheme } from '@/theme'
    a row of totals: live, waiting, and every like they have had. */
 export default function MyReels() {
   const { t } = useTranslation()
-  const { colors, fonts, radius } = useTheme()
+  const { colors, fonts } = useTheme()
   const mine = useMyReels()
   const items = useMemo(() => mine.data ?? [], [mine.data])
   const totals = useMemo(() => ({
@@ -32,29 +34,41 @@ export default function MyReels() {
   if (mine.isLoading) return <Loading />
   if (mine.error && !mine.data) return <Failed error={mine.error} onRetry={() => void mine.refetch()} />
   const stat = (icon: 'play-circle' | 'time' | 'heart', tint: string, value: number, label: string) => (
-    <View style={{ flex: 1, alignItems: 'center', gap: 4, paddingVertical: 14, borderRadius: radius.lg, backgroundColor: colors.bgSurface,
-      borderBottomWidth: 4, borderBottomColor: colors.border }}>
-      <Glyph name={icon} size={20} color={tint} />
-      <Text style={{ fontFamily: fonts.display, fontSize: 22, color: colors.heading }}>{value}</Text>
-      <Text style={{ fontFamily: fonts.semibold, fontSize: 12, color: colors.textSecondary }}>{label}</Text>
+    <View style={{ flex: 1, alignItems: 'center', gap: 2, paddingVertical: 10, borderRadius: 16, backgroundColor: 'rgba(255,255,255,0.12)' }}
+      accessible accessibilityLabel={`${label}: ${value}`}>
+      <Glyph name={icon} size={18} color={tint} />
+      <Text style={{ fontFamily: fonts.display, fontSize: 20, lineHeight: 24, color: '#fff' }}>{value}</Text>
+      <Text style={{ fontFamily: fonts.semibold, fontSize: 11, color: '#CFE0F7' }}>{label}</Text>
     </View>
   )
   return (
     <RevealFlatList
       data={rows}
       keyExtractor={row => row[0]!.id}
-      contentContainerStyle={{ padding: 16, gap: 10, flexGrow: 1 }}
+      contentContainerStyle={{ padding: 16, gap: 10, flexGrow: 1, paddingBottom: 120 }}
       onRefresh={() => void mine.refetch()} refreshing={mine.isRefetching}
       style={{ backgroundColor: colors.bgPage }}
-      ListHeaderComponent={items.length ? (
-        <View style={{ flexDirection: 'row', gap: 10, marginBottom: 8 }}>
-          {stat('play-circle', '#10B981', totals.live, t('reels.stats.live'))}
-          {stat('time', '#F59E0B', totals.waiting, t('reels.stats.waiting'))}
-          {stat('heart', '#FF3B5C', totals.likes, t('reels.stats.likes'))}
+      ListHeaderComponent={
+        <View style={{ marginBottom: 8 }}>
+          <Hero icon="videocam" face="#0057B8" lip="#003D80" title={t('reels.mineHero')} body={t('reels.mineHeroBody')}>
+            {items.length > 0 && (
+              <View style={{ flexDirection: 'row', gap: 8 }}>
+                {stat('play-circle', '#5EE0B0', totals.live, t('reels.stats.live'))}
+                {stat('time', '#FCD34D', totals.waiting, t('reels.stats.waiting'))}
+                {stat('heart', '#FF8FA3', totals.likes, t('reels.stats.likes'))}
+              </View>
+            )}
+            <View style={{ alignSelf: 'flex-start' }}>
+              <Chunky face="#fff" lip="#B8CDEA" radius={17} onPress={() => router.push('/reels/new')} accessibilityLabel={t('reels.post')}
+                style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 16, height: 38 }}>
+                <Glyph name="add-circle" size={18} color="#0057B8" />
+                <Text style={{ fontFamily: fonts.bold, fontSize: 14, color: '#0057B8' }}>{t('reels.post')}</Text>
+              </Chunky>
+            </View>
+          </Hero>
         </View>
-      ) : undefined}
-      ListEmptyComponent={<Empty icon="videocam-outline" title={t('reels.mineEmpty')} body={t('reels.mineEmptyBody')}
-        action={{ label: t('reels.post'), onPress: () => router.push('/reels/new') }} />}
+      }
+      ListEmptyComponent={<Empty icon="videocam-outline" title={t('reels.mineEmpty')} body={t('reels.mineEmptyBody')} />}
       renderItem={({ item: row }) => (
         <View style={{ flexDirection: 'row', gap: 10 }}>
           {[0, 1, 2].map(i => {

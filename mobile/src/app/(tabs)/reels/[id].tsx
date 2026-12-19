@@ -18,7 +18,7 @@ export default function ReelView() {
   const like = useToggleLike()
   const { more } = useReelActions(() => router.back())
   const [height, setHeight] = useState(0)
-  const [focused, setFocused] = useState(true)
+  const [focused, setFocused] = useState(false)
   const [muted, setMuted] = useState(false)
   const [comments, setComments] = useState<string | null>(null)
   useFocusEffect(useCallback(() => { setFocused(true); return () => setFocused(false) }, []))
