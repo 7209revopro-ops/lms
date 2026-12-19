@@ -1,3 +1,4 @@
+import { createContext, useContext } from 'react'
 import { useColorScheme } from 'react-native'
 
 /* The website's tokens (client/src/app/globals.css), light and dark, so the app
@@ -70,6 +71,8 @@ export const fonts = {
   medium:   'DMSans_500Medium',
   semibold: 'DMSans_600SemiBold',
   bold:     'DMSans_700Bold',
+  /** Handwritten, for a name or a flourish — never for reading. */
+  script:   'DancingScript_700Bold',
 } as const
 
 /** The type scale shared with the Root app's design direction. */
@@ -78,10 +81,25 @@ export const type = {
 } as const
 
 export const space = { xs: 4, sm: 8, md: 12, lg: 16, xl: 24, xxl: 32 } as const
-export const radius = { sm: 8, md: 12, lg: 16, xl: 24, pill: 999 } as const
+/* Apple-soft corners: cards 20, hero cards 28; buttons are pills. */
+export const radius = { sm: 8, md: 12, lg: 20, xl: 28, pill: 999 } as const
+
+/** A colour that stands in for the brand blue inside one part of the app:
+    a course's own colour, on its pages. `face` is the fill, `lip` the deeper
+    shade under it, `bright` its text colour on a dark background. */
+export type Accent = { face: string; lip: string; bright: string }
+export const AccentContext = createContext<Accent | null>(null)
 
 export function useTheme() {
   const scheme = useColorScheme()
-  const colors = scheme === 'dark' ? dark : light
-  return { colors, scheme: scheme === 'dark' ? 'dark' as const : 'light' as const, fonts, space, radius, type }
+  const accent = useContext(AccentContext)
+  const base = scheme === 'dark' ? dark : light
+  const colors: Colors = accent ? {
+    ...base,
+    primary: scheme === 'dark' ? accent.bright : accent.face,
+    primaryFill: accent.face,
+    primaryPressed: accent.lip,
+    primaryLight: `${accent.face}${scheme === 'dark' ? '33' : '1A'}`,
+  } : base
+  return { colors, accent, scheme: scheme === 'dark' ? 'dark' as const : 'light' as const, fonts, space, radius, type }
 }

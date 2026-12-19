@@ -51,14 +51,16 @@ function CoverArt({ style, ...a11y }: { style?: StyleProp<ViewStyle> }) {
   )
 }
 
-type GradientProps ={ colors: readonly [string, string, ...string[]]; style?: StyleProp<ViewStyle>; children?: ReactNode }
+type GradientProps ={ colors: readonly [string, string, ...string[]]; style?: StyleProp<ViewStyle>; children?: ReactNode
+  /** Top to bottom instead of corner to corner (a fade behind text on a picture). */
+  vertical?: boolean }
 
-/** A diagonal gradient; a flat fill of its first colour on builds without the module. */
-export function Gradient({ colors, style, children }: GradientProps) {
+/** A diagonal (or vertical) gradient; a flat fill of its first colour on builds without the module. */
+export function Gradient({ colors, style, children, vertical }: GradientProps) {
   if (hasGradient) {
     // eslint-disable-next-line @typescript-eslint/no-require-imports -- only once this build is known to have the native module
     const { LinearGradient } = require('expo-linear-gradient') as typeof import('expo-linear-gradient')
-    return <LinearGradient colors={colors} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={style}>{children}</LinearGradient>
+    return <LinearGradient colors={colors} start={{ x: 0, y: 0 }} end={vertical ? { x: 0, y: 1 } : { x: 1, y: 1 }} style={style}>{children}</LinearGradient>
   }
   return <View style={[style, { backgroundColor: colors[0] }]}>{children}</View>
 }

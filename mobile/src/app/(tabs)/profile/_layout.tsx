@@ -1,6 +1,8 @@
 import { Stack } from 'expo-router/stack'
 import { useTranslation } from 'react-i18next'
 import { useTheme } from '@/theme'
+import { useStackTransitions } from '@/lib/transitions'
+import { TabFade } from '@/components/ui'
 
 /* A link straight into this tab (a course, a conversation) keeps its list under it. */
 export const unstable_settings = { anchor: 'index' }
@@ -8,8 +10,11 @@ export const unstable_settings = { anchor: 'index' }
 export default function ProfileLayout() {
   const { t } = useTranslation()
   const { colors, fonts } = useTheme()
+  const transitions = useStackTransitions()
   return (
+    <TabFade>
     <Stack screenOptions={{
+      ...transitions,
       headerStyle: { backgroundColor: colors.bgSurface },
       headerTintColor: colors.primary,
       headerTitleStyle: { fontFamily: fonts.semibold, color: colors.textPrimary },
@@ -28,5 +33,6 @@ export default function ProfileLayout() {
       <Stack.Screen name="progress" options={{ title: t('progress.title') }} />
       <Stack.Screen name="rate" options={{ title: t('rate.title') }} />
     </Stack>
+    </TabFade>
   )
 }

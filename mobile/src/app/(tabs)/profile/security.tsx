@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, type ComponentProps } from 'react'
 import { Alert, Linking, Share, Text, View } from 'react-native'
 import { router } from 'expo-router'
 import { useTranslation } from 'react-i18next'
@@ -7,26 +7,55 @@ import { deactivateAccount, disableTwoFactor, enableTwoFactor, startTwoFactorSet
 import { useAuth } from '@/lib/auth'
 import { errorText } from '@/lib/errors'
 import { copyText } from '@/lib/files'
-import { Badge, Body, Button, Card, Field, Group, ListRow, Notice, Screen } from '@/components/ui'
+import { Badge, Body, Button, Card, Field, Glyph, Group, ListRow, Notice, Screen } from '@/components/ui'
 import { useToast } from '@/components/toast'
 import { useTheme } from '@/theme'
+import { Hero } from '@/components/hero'
 
 /* Security — the website's Settings → Privacy & security: two-step
    verification (an authenticator app, TOTP), the signed-in devices, and
    switching the account off. Deleting it stays on the Profile screen, where
    the stores require it to be easy to find. */
+type Icon = ComponentProps<typeof Glyph>['name']
+
 export default function Security() {
   const { t } = useTranslation()
+  const { fonts } = useTheme()
   const { state } = useAuth()
   if (state.status !== 'signedIn') return null
+  const on = !!state.user.twoFactorEnabled
   return (
     <Screen>
-      <TwoFactor enabled={!!state.user.twoFactorEnabled} />
+      <Hero icon={on ? 'shield-checkmark' : 'shield-half'} face="#7C3AED" lip="#5B21B6" title={t('account.security')}
+        body={on ? t('account.heroes.securityOn') : t('account.heroes.securityOff')}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', gap: 6, paddingHorizontal: 12, height: 30, borderRadius: 15,
+          backgroundColor: on ? '#D1FAE5' : 'rgba(255,255,255,0.18)' }}>
+          <Glyph name={on ? 'lock-closed' : 'lock-open'} size={14} color={on ? '#047857' : '#fff'} />
+          <Text style={{ fontFamily: fonts.bold, fontSize: 12, color: on ? '#047857' : '#fff' }}>
+            {`${t('account.twoFactor')} · ${on ? t('account.twoFactorOn') : t('account.twoFactorOff')}`}
+          </Text>
+        </View>
+      </Hero>
+      <TwoFactor enabled={on} />
       <Group>
-        <ListRow icon="phone-portrait-outline" label={t('account.devices')} onPress={() => router.push('/profile/devices')} />
+        <ListRow icon="phone-portrait" tint="#0E7C8C" label={t('account.devices')} onPress={() => router.push('/profile/devices')} />
       </Group>
       <Deactivate />
     </Screen>
+  )
+}
+
+/** A card's heading: its icon in a solid coloured square, then the title. */
+function SectionTitle({ children, icon, tint, danger }: { children: string; icon: Icon; tint: string; danger?: boolean }) {
+  const { colors, fonts } = useTheme()
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+      <View style={{ width: 38, height: 38, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: tint,
+        borderBottomWidth: 3, borderBottomColor: 'rgba(0,0,0,0.18)' }}>
+        <Glyph name={icon} size={19} color="#fff" />
+      </View>
+      <Text accessibilityRole="header" style={{ flex: 1, fontFamily: fonts.display, fontSize: 20, color: danger ? colors.danger : colors.heading }}>{children}</Text>
+    </View>
   )
 }
 
@@ -92,7 +121,7 @@ function TwoFactor({ enabled }: { enabled: boolean }) {
   return (
     <Card style={{ gap: 12 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
-        <Text accessibilityRole="header" style={{ flex: 1, fontFamily: fonts.bold, fontSize: 17, color: colors.textPrimary }}>{t('account.twoFactor')}</Text>
+        <View style={{ flex: 1 }}><SectionTitle icon="keypad" tint="#7C3AED">{t('account.twoFactor')}</SectionTitle></View>
         <Badge label={enabled ? t('account.twoFactorOn') : t('account.twoFactorOff')} tone={enabled ? 'success' : 'muted'} icon={enabled ? 'shield-checkmark' : 'shield-outline'} />
       </View>
       <Body muted>{t('account.twoFactorIntro')}</Body>
@@ -123,7 +152,7 @@ function TwoFactor({ enabled }: { enabled: boolean }) {
         <>
           <StepLabel n={1} text={t('account.twoFactorStepApp')} />
           <Button title={t('account.openAuthenticator')} onPress={() => void openApp(step.otpauthUrl)} />
-          <View style={{ gap: 6, padding: 12, borderRadius: radius.md, backgroundColor: colors.bgMuted }}>
+          <View style={{ gap: 6, padding: 14, borderRadius: radius.md, backgroundColor: colors.bgMuted, borderWidth: 2, borderStyle: 'dashed', borderColor: colors.borderStrong }}>
             <Text style={{ fontFamily: fonts.medium, fontSize: 12, color: colors.textMuted }}>{t('account.setupKey')}</Text>
             <Text selectable style={{ fontFamily: fonts.semibold, fontSize: 16, letterSpacing: 1.5, color: colors.textPrimary }}>
               {step.secret.replace(/(.{4})(?=.)/g, '$1 ')}
@@ -148,18 +177,18 @@ function TwoFactor({ enabled }: { enabled: boolean }) {
 function StepLabel({ n, text }: { n: number; text: string }) {
   const { colors, fonts } = useTheme()
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-      <View style={{ width: 24, height: 24, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.primaryFill }}>
-        <Text style={{ fontFamily: fonts.bold, fontSize: 12, color: colors.onPrimary }}>{n}</Text>
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 4 }}>
+      <View style={{ width: 30, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center', backgroundColor: '#7C3AED',
+        borderBottomWidth: 3, borderBottomColor: '#5B21B6' }}>
+        <Text style={{ fontFamily: fonts.bold, fontSize: 14, color: '#fff' }}>{n}</Text>
       </View>
-      <Text style={{ flex: 1, fontFamily: fonts.semibold, fontSize: 15, color: colors.textPrimary }}>{text}</Text>
+      <Text style={{ flex: 1, fontFamily: fonts.bold, fontSize: 15, color: colors.textPrimary }}>{text}</Text>
     </View>
   )
 }
 
 function Deactivate() {
   const { t } = useTranslation()
-  const { colors, fonts } = useTheme()
   const { signOut } = useAuth()
   const [open, setOpen] = useState(false)
   const [password, setPassword] = useState('')
@@ -186,7 +215,7 @@ function Deactivate() {
 
   return (
     <Card style={{ gap: 12 }}>
-      <Text accessibilityRole="header" style={{ fontFamily: fonts.bold, fontSize: 17, color: colors.danger }}>{t('account.deactivate')}</Text>
+      <SectionTitle icon="power" tint="#DC2626" danger>{t('account.deactivate')}</SectionTitle>
       <Body muted>{t('account.deactivateIntro')}</Body>
       {!open ? (
         <Button variant="dangerGhost" title={t('account.deactivate')} onPress={() => setOpen(true)} />

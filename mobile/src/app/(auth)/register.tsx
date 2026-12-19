@@ -1,5 +1,5 @@
-import { useRef, useState, type ComponentRef } from 'react'
-import { Pressable, ScrollView, Text, View } from 'react-native'
+import { useEffect, useRef, useState, type ComponentProps, type ComponentRef, type ReactNode } from 'react'
+import { Animated, Easing, Pressable, ScrollView, Text, View, type ViewStyle } from 'react-native'
 import { router } from 'expo-router'
 import * as WebBrowser from 'expo-web-browser'
 import { useTranslation } from 'react-i18next'
@@ -13,9 +13,12 @@ import { apiPost } from '@/lib/http'
 import { handleSignInError } from '@/lib/authErrors'
 import { env } from '@/lib/env'
 import { forgetUpload, phoneOk, uploadSignupDoc, type PreparedFile } from '@/lib/register'
-import { Body, Button, Chip, Field, Notice, Screen, Title } from '@/components/ui'
+import { Body, Button, Chip, Field, Glyph, Notice, Reveal, Screen, Title } from '@/components/ui'
+import { haptic } from '@/lib/haptics'
+import { useReduceMotion } from '@/lib/motion'
 import { COUNTRY_OPTIONS, Checkbox, DateField, FieldError, FileField, PhoneField, Select } from '@/components/form'
 import { useTheme } from '@/theme'
+import { RevealScrollView } from '@/components/reveal'
 
 /* ─────────────────────────────────────────────────────────────
    Create an account — the website's full registration (Express is hidden
@@ -27,6 +30,34 @@ import { useTheme } from '@/theme'
 ───────────────────────────────────────────────────────────── */
 
 type Files = { photo: PreparedFile | null; passport: PreparedFile | null; idDoc: PreparedFile | null }
+
+/* The four steps the rules know (STEPS), asked as nine small pages: one
+   topic a screen. Each page shows only the errors of its own fields; a field
+   no page lists belongs to the first page of its step. */
+type PageKey = 'photo' | 'contact' | 'about' | 'identity' | 'address' | 'documents' | 'learning' | 'programs' | 'account'
+const PAGES: { key: PageKey; step: number; fields: (keyof RegisterForm)[] }[] = [
+  { key: 'photo', step: 0, fields: ['hasPhoto'] },
+  { key: 'contact', step: 0, fields: ['name', 'email', 'phone', 'emergencyContact'] },
+  { key: 'about', step: 0, fields: ['gender', 'dateOfBirth', 'nationality', 'homeCountry', 'occupation'] },
+  { key: 'identity', step: 0, fields: ['idType', 'idNumber'] },
+  { key: 'address', step: 1, fields: ['countryAttendance', 'villa', 'city', 'addressCountry'] },
+  { key: 'documents', step: 1, fields: ['hasPassport', 'hasIdDoc'] },
+  { key: 'learning', step: 2, fields: ['experienceLevel', 'preferredStartDate', 'hearAboutUs', 'referralName'] },
+  { key: 'programs', step: 2, fields: ['programs'] },
+  { key: 'account', step: 3, fields: ['organizationSlug', 'paymentMethod', 'emailCode', 'terms', 'password', 'confirmPassword'] },
+]
+const LAST = PAGES.length - 1
+const firstPageOf = (step: number) => Math.max(0, PAGES.findIndex(p => p.step === step))
+/** The page a field is asked on. */
+const pageOfField = (k: string, step: number) => {
+  const i = PAGES.findIndex(p => (p.fields as string[]).includes(k))
+  return i >= 0 ? i : firstPageOf(step)
+}
+/** A step's errors, cut to one page. */
+const errorsOn = (page: number, e: Errors): Errors =>
+  Object.fromEntries(Object.entries(e).filter(([k]) => pageOfField(k, PAGES[page]!.step) === page)) as Errors
+/** The first page holding any of these errors. */
+const firstPageWith = (e: Errors, step: number) => Math.min(...Object.keys(e).map(k => pageOfField(k, step)))
 const opts = (xs: readonly string[]) => xs.map(x => ({ value: x, label: x }))
 
 export default function Register() {
@@ -37,7 +68,8 @@ export default function Register() {
   const mode = 'full' as 'express' | 'full'
   const [codeSent, setCodeSent] = useState<string | null>(null)
   const [sending, setSending] = useState(false)
-  const [step, setStep] = useState(0)
+  const [page, setPage] = useState(0)
+  const pg = PAGES[page]!.key
   const [f, setF] = useState<RegisterForm>(EMPTY_FORM)
   const [files, setFiles] = useState<Files>({ photo: null, passport: null, idDoc: null })
   const [errors, setErrors] = useState<Errors>({})
@@ -62,14 +94,14 @@ export default function Register() {
   const fail = (e: unknown) => {
     const p = problemOf(e)
     if (p.kind === 'refused' && (p.code === 'INVALID_CODE' || p.code === 'CODE_REQUIRED')) {
-      setStep(STEPS.length - 1)
+      setPage(LAST)
       setErrors(x => ({ ...x, emailCode: 'emailCodeWrong' }))
       setBanner({ text: p.message })
     } else if (p.kind === 'refused' && p.code === 'EMAIL_TAKEN') {
       setBanner({ text: t('register.emailTaken'), signIn: true })
     } else if (p.kind === 'refused' && p.code === 'VALIDATION_ERROR') {
       const bad = refusedFields((e as { response?: { data?: { error?: { details?: unknown } } } }).response?.data?.error?.details)
-      if (mode === 'full' && bad[0]) setStep(bad[0].step)
+      if (mode === 'full' && bad[0]) setPage(firstPageOf(bad[0].step))
       setBanner({ text: bad.length ? t('register.checkFields', { fields: bad.map(b => b.label).join(', ') }) : p.message })
     } else if (e instanceof Error && !(e as { isAxiosError?: boolean }).isAxiosError) {
       /* An upload's own sentence (lib/register.ts). */
@@ -88,10 +120,12 @@ export default function Register() {
   }
 
   const next = () => {
-    const e = validateStep(step, f, phoneOk, new Date(), true)
+    const e = errorsOn(page, validateStep(PAGES[page]!.step, f, phoneOk, new Date(), true))
     setErrors(e)
-    if (Object.keys(e).length) { top(); return }
-    setStep(s => s + 1)
+    const n = Object.keys(e).length
+    if (n) { haptic.warning(); setBanner({ text: t('register.fixFields', { count: n }) }); top(); return }
+    setBanner(null)
+    setPage(p => p + 1)
     top()
   }
 
@@ -114,7 +148,7 @@ export default function Register() {
     /* Every step again — something may have changed since it was passed. */
     for (let s = 0; s < STEPS.length; s++) {
       const e = validateStep(s, f, phoneOk, new Date(), true)
-      if (Object.keys(e).length) { setErrors(e); setStep(s); top(); return }
+      if (Object.keys(e).length) { setErrors(e); setPage(firstPageWith(e, s)); top(); return }
     }
     try {
       const passportLabel = t('register.passport')
@@ -180,9 +214,9 @@ export default function Register() {
 
   return (
     <Screen scroll={false}>
-      <ScrollView ref={scroll} contentContainerStyle={{ gap: 16 }} keyboardShouldPersistTaps="handled">
-        <Title>{mode === 'express' ? t('register.expressTitle') : t('register.full')}</Title>
-        <Body muted>{mode === 'express' ? t('register.expressSub') : t('register.stepOf', { n: step + 1, label: t(`register.steps.${STEPS[step]}`) })}</Body>
+      <RevealScrollView ref={scroll} contentContainerStyle={{ gap: 16 }} keyboardShouldPersistTaps="handled">
+        <Title>{t('register.expressTitle')}</Title>
+        <Stepper page={page} />
         {banner && (
           <View style={{ gap: 8 }}>
             <Notice>{banner.text}</Notice>
@@ -191,11 +225,16 @@ export default function Register() {
         )}
 
 
-        {mode === 'full' && step === 0 && <>
-          <FileField label={t('register.photo')} hint={t('register.photoHint')} kind="avatar" value={files.photo} onChange={setFile('photo', 'hasPhoto')} error={err('hasPhoto')} />
+        {mode === 'full' && PAGES[page]!.step === 0 && <Reveal key={`p${page}`} style={{ gap: 16 }}>
+          {pg === 'photo' && <Section icon="camera" title={t('register.sections.photo')}>
+            <FileField label={t('register.photo')} hint={t('register.photoHint')} kind="avatar" value={files.photo} onChange={setFile('photo', 'hasPhoto')} error={err('hasPhoto')} />
+          </Section>}
+          {pg === 'contact' && <Section icon="person" title={t('register.sections.contact')}>
           {name}{email}
           <PhoneField label={t('register.phone')} value={f.phone} onChange={v => set('phone', v)} error={err('phone')} placeholder="50 000 0000" />
           <PhoneField label={t('register.emergency')} value={f.emergencyContact} onChange={v => set('emergencyContact', v)} error={err('emergencyContact')} />
+          </Section>}
+          {pg === 'about' && <Section icon="id-card" title={t('register.sections.about')}>
           <Select label={t('register.gender')} value={f.gender} options={opts(GENDERS)} onChange={v => set('gender', v)} error={err('gender')} />
           <DateField label={t('register.dob')} value={f.dateOfBirth} onChange={v => set('dateOfBirth', v)} error={err('dateOfBirth')}
             max={new Date(new Date().getFullYear() - 10, new Date().getMonth(), new Date().getDate())} />
@@ -209,6 +248,8 @@ export default function Register() {
             <Field label={t('register.occupation')} invalid={!!err('occupation')} value={f.occupation} onChangeText={v => set('occupation', v)} maxLength={120} />
             <FieldError text={err('occupation')} />
           </View>
+          </Section>}
+          {pg === 'identity' && <Section icon="shield-checkmark" title={t('register.sections.identity')}>
           <Select label={t('register.idType')} value={f.idType} options={ID_TYPES.map(x => ({ value: x.value, label: x.label }))}
             onChange={v => { set('idType', v as IdType); set('idNumber', '') }} error={err('idType')} />
           {idMeta && (
@@ -220,9 +261,11 @@ export default function Register() {
               <FieldError text={err('idNumber')} />
             </View>
           )}
-        </>}
+          </Section>}
+        </Reveal>}
 
-        {mode === 'full' && step === 1 && <>
+        {mode === 'full' && PAGES[page]!.step === 1 && <Reveal key={`p${page}`} style={{ gap: 16 }}>
+          {pg === 'address' && <Section icon="home" title={t('register.sections.address')}>
           <Select label={t('register.attendance')} value={f.countryAttendance} options={COUNTRY_OPTIONS} onChange={v => set('countryAttendance', v)} error={err('countryAttendance')} />
           <View style={{ gap: 6 }}>
             <Field label={t('register.villa')} invalid={!!err('villa')} value={f.villa} onChangeText={v => set('villa', v)} maxLength={120} autoComplete="street-address" />
@@ -233,13 +276,17 @@ export default function Register() {
             <FieldError text={err('city')} />
           </View>
           <Select label={t('register.addressCountry')} value={f.addressCountry} options={COUNTRY_OPTIONS} onChange={v => set('addressCountry', v)} error={err('addressCountry')} />
+          </Section>}
+          {pg === 'documents' && <Section icon="document-attach" title={t('register.sections.documents')}>
           <FileField label={t('register.passport')} kind="doc" value={files.passport} onChange={setFile('passport', 'hasPassport')} error={err('hasPassport')} />
           {f.idType === 'Passport'
             ? <Notice tone="info">{t('register.passportIsId')}</Notice>
             : <FileField label={idMeta?.doc ?? 'ID Document Copy'} kind="doc" value={files.idDoc} onChange={setFile('idDoc', 'hasIdDoc')} error={err('hasIdDoc')} />}
-        </>}
+          </Section>}
+        </Reveal>}
 
-        {mode === 'full' && step === 2 && <>
+        {mode === 'full' && PAGES[page]!.step === 2 && <Reveal key={`p${page}`} style={{ gap: 16 }}>
+          {pg === 'learning' && <Section icon="school" title={t('register.sections.learning')}>
           <Select label={t('register.experience')} value={f.experienceLevel} options={opts(EXPERIENCE)} onChange={v => set('experienceLevel', v)} error={err('experienceLevel')} />
           <DateField label={t('register.startDate')} value={f.preferredStartDate} onChange={v => set('preferredStartDate', v)} error={err('preferredStartDate')}
             min={new Date(`${isoDate(new Date())}T00:00:00`)} />
@@ -247,8 +294,9 @@ export default function Register() {
           {f.hearAboutUs === REFERRAL && (
             <Field label={t('register.referral')} value={f.referralName} onChangeText={v => set('referralName', v)} maxLength={120} />
           )}
+          </Section>}
+          {pg === 'programs' && <Section icon="sparkles" title={t('register.programs')} note={f.programs.length ? t('register.chosen', { count: f.programs.length }) : undefined}>
           <View style={{ gap: 10 }}>
-            <Text style={{ fontFamily: fonts.medium, fontSize: 13, color: colors.textSecondary }}>{t('register.programs')}</Text>
             {PROGRAM_GROUPS.map(g => (
               <View key={g.title} style={{ gap: 6 }}>
                 <Text style={{ fontFamily: fonts.semibold, fontSize: 12, letterSpacing: 0.5, color: colors.textMuted }}>{g.title.toUpperCase()}</Text>
@@ -262,34 +310,106 @@ export default function Register() {
             ))}
             <FieldError text={err('programs')} />
           </View>
-        </>}
+          </Section>}
+        </Reveal>}
 
-        {mode === 'full' && step === 3 && <>
+        {mode === 'full' && PAGES[page]!.step === 3 && <Reveal key={`p${page}`} style={{ gap: 16 }}>
+          {pg === 'account' && <Section icon="checkmark-done" title={t('register.sections.review')}>
+            {[
+              [t('register.name'), f.name, 1], [t('register.email'), f.email, 1], [t('register.phone'), f.phone, 1],
+              [t('register.city'), [f.city, f.addressCountry].filter(Boolean).join(', '), 4],
+              [t('register.programs'), PROGRAM_GROUPS.flatMap(g => [...g.items] as { id: string; label: string }[]).filter(p => f.programs.includes(p.id)).map(p => p.label).join(', '), 7],
+            ].map(([label, value, back]) => (
+              <Pressable key={label as string} accessibilityRole="button" accessibilityLabel={`${label}: ${value || '—'}. ${t('register.edit')}`}
+                onPress={() => { haptic.select(); setPage(back as number); top() }}
+                style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 6, opacity: pressed ? 0.6 : 1 })}>
+                <View style={{ flex: 1, gap: 1 }}>
+                  <Text style={{ fontFamily: fonts.medium, fontSize: 12, color: colors.textMuted }}>{label as string}</Text>
+                  <Text numberOfLines={2} style={{ fontFamily: fonts.semibold, fontSize: 15, color: colors.textPrimary }}>{(value as string) || '—'}</Text>
+                </View>
+                <Text style={{ fontFamily: fonts.bold, fontSize: 14, color: colors.primary }}>{t('register.edit')}</Text>
+              </Pressable>
+            ))}
+          </Section>}
+          {pg === 'account' && <Section icon="key" title={t('register.sections.account')}>
           {center}
           <Select label={t('register.payment')} value={f.paymentMethod} options={opts(PAYMENT_METHODS)} onChange={v => set('paymentMethod', v)} error={err('paymentMethod')} />
           <VerifyEmail email={f.email.trim()} sentTo={codeSent} sending={sending} code={f.emailCode}
             onCode={v => set('emailCode', v.replace(/\D/g, '').slice(0, 6))} error={err('emailCode')}
             onSend={() => void sendCode()} />
           {terms}
-        </>}
+          </Section>}
+        </Reveal>}
 
-        {mode === 'full' && (
-          <View style={{ flexDirection: 'row', gap: 12 }}>
-            {step > 0 && <View style={{ flex: 1 }}><Button variant="ghost" title={t('register.back')} disabled={!!busy} onPress={() => { setErrors({}); setStep(s => s - 1); top() }} /></View>}
-            <View style={{ flex: 2 }}>
-              {step < STEPS.length - 1
-                ? <Button title={t('register.next')} onPress={next} />
-                : <Button title={busy ?? t('register.submit')} loading={!!busy} onPress={() => void submitFull()} />}
-            </View>
-          </View>
-        )}
         {!!busy && <Body muted>{busy}</Body>}
+        {page === 0 && <Button variant="ghost" title={t('register.haveAccount')} onPress={() => router.replace('/sign-in')} />}
+      </RevealScrollView>
 
-        <Pressable onPress={() => router.replace('/sign-in')} accessibilityRole="button" style={{ paddingVertical: 8 }}>
-          <Text style={{ fontFamily: fonts.semibold, fontSize: 15, color: colors.primary, textAlign: 'center' }}>{t('register.haveAccount')}</Text>
-        </Pressable>
-      </ScrollView>
+      {/* Back / Continue stay in reach however long the step is. */}
+      <View style={{ flexDirection: 'row', gap: 12, paddingTop: 12, borderTopWidth: 1, borderTopColor: colors.border }}>
+        {page > 0 && <View style={{ flex: 1 }}><Button variant="secondary" title={t('register.back')} disabled={!!busy} onPress={() => { setErrors({}); setBanner(null); setPage(p => p - 1); top() }} /></View>}
+        <View style={{ flex: 2 }}>
+          {page < LAST
+            ? <Button title={t('register.next')} onPress={next} />
+            : <Button title={busy ?? t('register.submit')} loading={!!busy} onPress={() => void submitFull()} />}
+        </View>
+      </View>
     </Screen>
+  )
+}
+
+/** The steps as a row of segments that fill as you go, with the current
+    step's number and name under it. */
+function Stepper({ page }: { page: number }) {
+  const { t } = useTranslation()
+  const { colors, fonts } = useTheme()
+  const p = PAGES[page]!
+  return (
+    <View style={{ gap: 10 }} accessibilityRole="progressbar"
+      accessibilityValue={{ min: 1, max: PAGES.length, now: page + 1, text: `${t(`register.sections.${p.key}`)}, ${t('register.ofSteps', { n: page + 1, total: PAGES.length })}` }}>
+      <View style={{ flexDirection: 'row', gap: 4 }}>
+        {PAGES.map((_, i) => <Segment key={i} filled={i <= page} />)}
+      </View>
+      <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 8 }}>
+        <Text style={{ fontFamily: fonts.bold, fontSize: 12, letterSpacing: 0.8, color: colors.primary }}>{t(`register.steps.${STEPS[p.step]}`).toUpperCase()}</Text>
+        <View style={{ flex: 1 }} />
+        <Text style={{ fontFamily: fonts.medium, fontSize: 13, color: colors.textMuted }}>{t('register.ofSteps', { n: page + 1, total: PAGES.length })}</Text>
+      </View>
+    </View>
+  )
+}
+
+function Segment({ filled }: { filled: boolean }) {
+  const { colors } = useTheme()
+  const reduce = useReduceMotion()
+  const [v] = useState(() => new Animated.Value(filled ? 1 : 0))
+  useEffect(() => {
+    const to = filled ? 1 : 0
+    if (reduce) { v.setValue(to); return }
+    Animated.timing(v, { toValue: to, duration: 420, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start()
+  }, [filled, reduce, v])
+  return (
+    <View style={{ flex: 1, height: 8, borderRadius: 4, backgroundColor: colors.bgMuted, overflow: 'hidden' }}>
+      <Animated.View style={{ width: '100%', height: '100%', backgroundColor: colors.primaryFill, transformOrigin: 'left', transform: [{ scaleX: v }] }} />
+    </View>
+  )
+}
+
+/** A titled card that groups a step's fields. */
+function Section({ icon, title, note, children }: { icon: ComponentProps<typeof Glyph>['name']; title: string; note?: string; children: ReactNode }) {
+  const { colors, fonts, radius } = useTheme()
+  const card: ViewStyle = { gap: 14, padding: 16, borderRadius: radius.lg, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.bgSurface }
+  return (
+    <View style={card}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+        <View style={{ width: 32, height: 32, borderRadius: 10, backgroundColor: colors.primaryLight, alignItems: 'center', justifyContent: 'center' }}>
+          <Glyph name={icon} size={17} color={colors.primary} />
+        </View>
+        <Text accessibilityRole="header" style={{ flex: 1, fontFamily: fonts.display, fontSize: 18, color: colors.heading }}>{title}</Text>
+        {!!note && <Text style={{ fontFamily: fonts.semibold, fontSize: 12, color: colors.primary }}>{note}</Text>}
+      </View>
+      {children}
+    </View>
   )
 }
 

@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { FlatList, RefreshControl, Text, View } from 'react-native'
+import { RefreshControl, Text, View } from 'react-native'
 import { router } from 'expo-router'
 import { useTranslation } from 'react-i18next'
 import { useLearningPaths } from '@/lib/api/catalog'
@@ -7,6 +7,7 @@ import { Card, Glyph, SearchField } from '@/components/ui'
 import { Img } from '@/components/media'
 import { Empty, Failed, Loading } from '@/components/states'
 import { useTheme } from '@/theme'
+import { RevealFlatList } from '@/components/reveal'
 
 /* Learning paths — the website's learning-paths page: a guided order of
    courses towards one goal. */
@@ -25,7 +26,7 @@ export default function Paths() {
   if (paths.error && !paths.data) return <Failed error={paths.error} onRetry={() => void paths.refetch()} />
 
   return (
-    <FlatList
+    <RevealFlatList
       data={rows}
       keyboardShouldPersistTaps="handled"
       keyExtractor={p => p.id}

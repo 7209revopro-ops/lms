@@ -340,3 +340,17 @@ export const chatSendRateLimit = rateLimit({
     sendError(res, 'RATE_LIMITED', 'You are sending messages too quickly. Please wait a moment.', 429)
   },
 })
+
+/* Reel likes, comments and reports — per user, after authentication. Generous
+   for a fast thumb on the like button; a stop for a script. */
+export const reelActionRateLimit = rateLimit({
+  windowMs:         60 * 1000,
+  max:              envInt('RATE_LIMIT_REEL_MAX', 90),
+  standardHeaders:  true,
+  legacyHeaders:    false,
+  keyGenerator:     clientKey,
+  skip:             rateLimitDisabled,
+  handler: (_req, res) => {
+    sendError(res, 'RATE_LIMITED', 'You are going a little fast. Please wait a moment.', 429)
+  },
+})

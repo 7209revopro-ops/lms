@@ -97,13 +97,22 @@
       [
         "expo-image-picker",
         {
-          "photosPermission": "Delta Institutions uses your photos to add a profile photo and copies of your passport or ID when you register.",
+          "photosPermission": "Delta Institutions uses your photos to add a profile photo and copies of your passport or ID when you register, and to choose the videos you post as reels.",
           "cameraPermission": "Delta Institutions uses the camera to take your profile photo and photos of your passport or ID when you register.",
           "microphonePermission": false
         }
       ],
       "expo-image",
-      "expo-sharing"
+      "expo-sharing",
+      [
+        "expo-audio",
+        {
+          "microphonePermission": false,
+          "recordAudioAndroid": false,
+          "enableBackgroundPlayback": false
+        }
+      ],
+      "expo-asset"
     ],
     "experiments": {
       "typedRoutes": true

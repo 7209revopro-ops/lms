@@ -15,6 +15,7 @@ import { Body, Button, Chip, Field, Notice, Screen } from '@/components/ui'
 import { COUNTRY_OPTIONS, Checkbox, DateField, FieldError, FileField, PhoneField, Select } from '@/components/form'
 import { useToast } from '@/components/toast'
 import { useTheme } from '@/theme'
+import { RevealScrollView } from '@/components/reveal'
 
 /* ─────────────────────────────────────────────────────────────
    Complete your registration — the website's Settings → Request, for an
@@ -118,7 +119,7 @@ export default function CompleteRegistration() {
 
   return (
     <Screen scroll={false}>
-      <ScrollView ref={scroll} contentContainerStyle={{ gap: 16, paddingBottom: 24 }} keyboardShouldPersistTaps="handled">
+      <RevealScrollView ref={scroll} contentContainerStyle={{ gap: 16, paddingBottom: 24 }} keyboardShouldPersistTaps="handled">
         <Stepper step={step} />
         {(user.enrollmentStatus === 'rejected' || user.enrollmentStatus === 'cancelled') && (
           <Notice>{reason ? `${t('account.registrationRejected')}: ${reason}` : t('account.registrationRejected')}</Notice>
@@ -206,7 +207,7 @@ export default function CompleteRegistration() {
         </>}
 
         <View style={{ flexDirection: 'row', gap: 12 }}>
-          {step > 0 && <View style={{ flex: 1 }}><Button variant="ghost" title={t('register.back')} disabled={!!busy} onPress={() => { setErrors({}); setStep(s => s - 1); top() }} /></View>}
+          {step > 0 && <View style={{ flex: 1 }}><Button variant="secondary" title={t('register.back')} disabled={!!busy} onPress={() => { setErrors({}); setStep(s => s - 1); top() }} /></View>}
           <View style={{ flex: 2 }}>
             {step < STEP_KEYS.length - 1
               ? <Button title={t('register.next')} onPress={next} />
@@ -214,7 +215,7 @@ export default function CompleteRegistration() {
           </View>
         </View>
         {!!busy && <Body muted>{busy}</Body>}
-      </ScrollView>
+      </RevealScrollView>
     </Screen>
   )
 }

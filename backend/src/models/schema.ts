@@ -4411,3 +4411,102 @@ const DuplicateDismissalSchema = new Schema<IDuplicateDismissal>(
 )
 
 export const DuplicateDismissalModel = mongoose.model<IDuplicateDismissal>('DuplicateDismissal', DuplicateDismissalSchema)
+
+/* ─────────────────────────────────────────────────────
+   REELS — short student videos, one academy's feed.
+   A student posts; the reel stays `pending`, seen only by its author, until
+   an admin of that academy approves it. Approved reels show to the academy's
+   students, newest first. Counts are kept on the reel ($inc on a real
+   insert/delete of the like or comment), so the feed reads one collection.
+   The video itself is a storage key: the feed turns it into a short-lived
+   signed link (R2) or the local /uploads address (development).
+───────────────────────────────────────────────────── */
+export type ReelStatus = 'pending' | 'approved' | 'rejected' | 'removed'
+
+export interface IReel extends Document {
+  id:             string
+  authorId:       Types.ObjectId
+  organizationId?: Types.ObjectId
+  videoKey:       string
+  contentType:    string
+  sizeBytes:      number
+  caption:        string
+  status:         ReelStatus
+  likeCount:      number
+  commentCount:   number
+  reportCount:    number
+  reviewedBy?:    Types.ObjectId
+  reviewedAt?:    Date
+  rejectReason?:  string
+  createdAt:      Date
+  updatedAt:      Date
+}
+
+const ReelSchema = new Schema<IReel>(
+  {
+    authorId:       { type: Schema.Types.ObjectId, ref: 'User', required: true },
+    organizationId: { type: Schema.Types.ObjectId, ref: 'Organization' },
+    videoKey:       { type: String, required: true, maxlength: 512 },
+    contentType:    { type: String, required: true, maxlength: 64 },
+    sizeBytes:      { type: Number, required: true, min: 0 },
+    caption:        { type: String, default: '', maxlength: 300 },
+    status:         { type: String, enum: ['pending', 'approved', 'rejected', 'removed'], default: 'pending', required: true },
+    likeCount:      { type: Number, default: 0, min: 0 },
+    commentCount:   { type: Number, default: 0, min: 0 },
+    reportCount:    { type: Number, default: 0, min: 0 },
+    reviewedBy:     { type: Schema.Types.ObjectId, ref: 'User' },
+    reviewedAt:     { type: Date },
+    rejectReason:   { type: String, maxlength: 300 },
+  },
+  baseSchemaOptions,
+)
+/* The feed: one academy's approved reels, newest first. */
+ReelSchema.index({ organizationId: 1, status: 1, createdAt: -1 })
+/* "Your reels" and the daily posting cap. */
+ReelSchema.index({ authorId: 1, createdAt: -1 })
+
+export const ReelModel = mongoose.model<IReel>('Reel', ReelSchema)
+
+export interface IReelLike extends Document {
+  id: string; reelId: Types.ObjectId; userId: Types.ObjectId; createdAt: Date
+}
+const ReelLikeSchema = new Schema<IReelLike>(
+  {
+    reelId: { type: Schema.Types.ObjectId, ref: 'Reel', required: true },
+    userId: { type: Schema.Types.ObjectId, ref: 'User', required: true },
+  },
+  { ...baseSchemaOptions, timestamps: { createdAt: true, updatedAt: false } },
+)
+/* One like per person per reel: the count only moves on a real insert. */
+ReelLikeSchema.index({ reelId: 1, userId: 1 }, { unique: true })
+ReelLikeSchema.index({ userId: 1, reelId: 1 })
+export const ReelLikeModel = mongoose.model<IReelLike>('ReelLike', ReelLikeSchema)
+
+export interface IReelComment extends Document {
+  id: string; reelId: Types.ObjectId; userId: Types.ObjectId; body: string; createdAt: Date; updatedAt: Date
+}
+const ReelCommentSchema = new Schema<IReelComment>(
+  {
+    reelId: { type: Schema.Types.ObjectId, ref: 'Reel', required: true },
+    userId: { type: Schema.Types.ObjectId, ref: 'User', required: true },
+    body:   { type: String, required: true, maxlength: 500 },
+  },
+  baseSchemaOptions,
+)
+ReelCommentSchema.index({ reelId: 1, createdAt: -1 })
+export const ReelCommentModel = mongoose.model<IReelComment>('ReelComment', ReelCommentSchema)
+
+export interface IReelReport extends Document {
+  id: string; reelId: Types.ObjectId; userId: Types.ObjectId; reason: string; createdAt: Date
+}
+const ReelReportSchema = new Schema<IReelReport>(
+  {
+    reelId: { type: Schema.Types.ObjectId, ref: 'Reel', required: true },
+    userId: { type: Schema.Types.ObjectId, ref: 'User', required: true },
+    reason: { type: String, default: '', maxlength: 300 },
+  },
+  { ...baseSchemaOptions, timestamps: { createdAt: true, updatedAt: false } },
+)
+/* One report per person per reel. */
+ReelReportSchema.index({ reelId: 1, userId: 1 }, { unique: true })
+export const ReelReportModel = mongoose.model<IReelReport>('ReelReport', ReelReportSchema)

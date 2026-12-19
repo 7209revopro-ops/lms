@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { Alert, AppState, Pressable, ScrollView, Text, TextInput, View } from 'react-native'
+import { Alert, AppState, Pressable, Text, TextInput, View } from 'react-native'
 import { Stack, router, useLocalSearchParams, usePreventRemove } from 'expo-router'
 import { addScreenshotListener } from 'expo-screen-capture'
 import { useQueryClient } from '@tanstack/react-query'
@@ -12,6 +12,7 @@ import { useContentGuard } from '@/components/protected'
 import { Badge, Body, Button, Card, Glyph, Notice, Screen, Title } from '@/components/ui'
 import { Empty, Failed, Loading } from '@/components/states'
 import { useTheme } from '@/theme'
+import { RevealScrollView } from '@/components/reveal'
 
 /* ─────────────────────────────────────────────────────────────
    Course exam — the website's exam/[courseId] page. One attempt; the clock
@@ -214,7 +215,7 @@ function Attempt({ examId, session, antiCheat, maxViolations, onDone }: {
       {violations > 0 && antiCheat.tabSwitchSuspend && (
         <View style={{ padding: 12 }}><Notice>{t('exam.warning', { n: violations, max: maxViolations })}</Notice></View>
       )}
-      <ScrollView contentContainerStyle={{ padding: 16, gap: 14, paddingBottom: 40 }} keyboardShouldPersistTaps="handled">
+      <RevealScrollView contentContainerStyle={{ padding: 16, gap: 14, paddingBottom: 40 }} keyboardShouldPersistTaps="handled">
         {questions.map((q, i) => (
           <Card key={q.id} style={{ gap: 12 }}>
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 8 }}>
@@ -243,7 +244,7 @@ function Attempt({ examId, session, antiCheat, maxViolations, onDone }: {
           </Card>
         ))}
         <Button title={t('exam.submit')} loading={submitting} onPress={confirmSubmit} />
-      </ScrollView>
+      </RevealScrollView>
     </View>
   )
 }

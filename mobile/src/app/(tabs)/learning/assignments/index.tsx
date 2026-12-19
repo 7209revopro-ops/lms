@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { FlatList, RefreshControl, Text, View } from 'react-native'
+import { RefreshControl, Text, View } from 'react-native'
 import { router } from 'expo-router'
 import { useTranslation } from 'react-i18next'
 import type { AssignmentStatus, MyAssignment } from '@shared'
@@ -8,6 +8,7 @@ import { fmtWhen } from '@/components/classes'
 import { Button } from '@/components/ui'
 import { Empty, Failed, Loading } from '@/components/states'
 import { useTheme } from '@/theme'
+import { RevealFlatList } from '@/components/reveal'
 
 /* The student's class assignments, newest first, with the mentor's verdict —
    and a revision button on the ones sent back. */
@@ -25,7 +26,7 @@ export default function Assignments() {
   if (mine.error && !mine.data) return <Failed error={mine.error} onRetry={() => void refresh()} />
 
   return (
-    <FlatList
+    <RevealFlatList
       data={mine.data ?? []}
       keyExtractor={a => a.id}
       contentContainerStyle={{ padding: 16, gap: 12 }}

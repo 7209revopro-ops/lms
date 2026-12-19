@@ -3,7 +3,8 @@ import { useTranslation } from 'react-i18next'
 import { GENERAL_MODULE_ID } from '@shared'
 import { moduleIdOf, useCatalog } from '@/lib/catalog'
 import { Empty, Failed, Loading } from '@/components/states'
-import { ModuleHero, SessionsBoard } from '@/components/schedule'
+import { ModuleHero, SessionsBoard, courseHue } from '@/components/schedule'
+import { AccentContext } from '@/theme'
 
 /* A module, as the website's module sheet: its banner and counts, then every
    session still ahead, by day, with the Language / Instructor / Mode filter.
@@ -22,12 +23,14 @@ export default function ModuleSessions() {
 
   const ordered = course.modules.filter(m => m.id !== GENERAL_MODULE_ID)
   const position = module.id === GENERAL_MODULE_ID ? null : (module.number ?? ordered.indexOf(module) + 1)
+  /* The course's own colour is this page's main colour: day tiles, Book a
+     seat, badges, bars. */
   return (
-    <>
+    <AccentContext.Provider value={courseHue(course.id || course.title, module.blocked)}>
       <Stack.Screen options={{ title: course.title }} />
       <SessionsBoard groups={module.groups} bookingMap={bookingMap} blocked={module.blocked} resetKey={module.id}
         refreshing={refreshing} onRefresh={refresh}
-        header={<ModuleHero node={module} position={position} courseTitle={course.title} />} />
-    </>
+        header={<ModuleHero node={module} position={position} courseTitle={course.title} courseKey={course.id || course.title} />} />
+    </AccentContext.Provider>
   )
 }

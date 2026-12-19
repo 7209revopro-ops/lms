@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useState } from 'react'
-import { FlatList, RefreshControl, Text, View } from 'react-native'
+import { RefreshControl, Text, View } from 'react-native'
 import { router, useFocusEffect } from 'expo-router'
 import { useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
@@ -7,10 +7,11 @@ import type { ClassGroup } from '@shared'
 import { journeyKeys, markNewClassesSeen, useJourney, useNewClassCount } from '@/lib/api/engage'
 import { useCatalog } from '@/lib/catalog'
 import { Empty, Failed, Loading } from '@/components/states'
-import { Badge, Card, Glyph, SearchField, Segmented } from '@/components/ui'
-import { Gradient } from '@/components/media'
+import { Glyph, SearchField, Segmented } from '@/components/ui'
+import { Chunky } from '@/components/game'
 import { CourseCard, SessionsBoard } from '@/components/schedule'
 import { useTheme } from '@/theme'
+import { RevealFlatList } from '@/components/reveal'
 
 type View_ = 'courses' | 'sessions'
 
@@ -52,22 +53,34 @@ export default function ScheduleCourses() {
   const header = (
     <View style={{ gap: 12 }}>
       {levels.length > 0 && (
-        <Card padded={false} onPress={() => router.push('/schedule/journey')} accessibilityLabel={`${t('journey.entry')}. ${t('journey.entryBody')}`}>
-          <Gradient colors={[colors.navy, colors.primaryFill]} style={{ padding: 16, flexDirection: 'row', alignItems: 'center', gap: 14 }}>
-            <View style={{ width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.16)' }}>
-              <Glyph name="trail-sign-outline" size={22} color="#fff" />
+        <Chunky face="#0E7C8C" lip="#095863" radius={20} onPress={() => router.push('/schedule/journey')}
+          accessibilityLabel={`${t('journey.entry')}. ${t('journey.entryBody')}`} style={{ padding: 16, gap: 12, overflow: 'hidden' }}>
+          <View pointerEvents="none" style={{ position: 'absolute', right: -34, top: -34, width: 120, height: 120, borderRadius: 60, borderWidth: 16, borderColor: 'rgba(255,255,255,0.1)' }} />
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+            <View style={{ width: 48, height: 48, borderRadius: 16, backgroundColor: '#FCD34D', alignItems: 'center', justifyContent: 'center',
+              borderBottomWidth: 4, borderBottomColor: '#D97706' }}>
+              <Glyph name="trophy" size={24} color="#7C2D12" />
             </View>
-            <View style={{ flex: 1, gap: 3 }}>
-              <Text style={{ fontFamily: fonts.bold, fontSize: 16, color: '#fff' }}>{t('journey.entry')}</Text>
-              <Text style={{ fontFamily: fonts.medium, fontSize: 12, color: 'rgba(255,255,255,0.78)' }}>
-                {`${held}/${levels.length} · ${t('journey.entryBody')}`}
-              </Text>
+            <View style={{ flex: 1, gap: 2 }}>
+              <Text style={{ fontFamily: fonts.display, fontSize: 19, color: '#fff' }}>{t('journey.entry')}</Text>
+              <Text numberOfLines={2} style={{ fontFamily: fonts.medium, fontSize: 13, color: 'rgba(255,255,255,0.85)' }}>{t('journey.entryBody')}</Text>
             </View>
-            <Glyph name="chevron-forward" size={18} color="rgba(255,255,255,0.8)" />
-          </Gradient>
-        </Card>
+            <Glyph name="chevron-forward" size={20} color="#fff" />
+          </View>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+            <View style={{ flex: 1, height: 12, borderRadius: 6, backgroundColor: 'rgba(255,255,255,0.22)', overflow: 'hidden' }}>
+              <View style={{ width: `${levels.length ? Math.round((held / levels.length) * 100) : 0}%`, height: '100%', borderRadius: 6, backgroundColor: '#8ED0A8' }} />
+            </View>
+            <Text style={{ fontFamily: fonts.bold, fontSize: 13, color: '#fff', fontVariant: ['tabular-nums'] }}>{t('schedule.levelsHeld', { held, total: levels.length })}</Text>
+          </View>
+        </Chunky>
       )}
-      {!!fresh.data && <Badge label={t('journey.newClasses', { count: fresh.data })} tone="primary" icon="sparkles" />}
+      {!!fresh.data && (
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12, borderRadius: 16, backgroundColor: '#FFD43B', borderBottomWidth: 4, borderBottomColor: '#E0A800' }}>
+          <Glyph name="sparkles" size={20} color="#7A4A00" />
+          <Text style={{ flex: 1, fontFamily: fonts.bold, fontSize: 15, color: '#3B2A00' }}>{t('journey.newClasses', { count: fresh.data })}</Text>
+        </View>
+      )}
       <SearchField value={search} onChangeText={setSearch} placeholder={t('schedule.search')} />
       <Segmented<View_> value={view} onChange={setView} options={[
         { value: 'courses', label: t('schedule.coursesTab') },
@@ -84,7 +97,7 @@ export default function ScheduleCourses() {
   }
 
   return (
-    <FlatList
+    <RevealFlatList
       data={courses}
       keyExtractor={c => c.id || 'unassigned'}
       contentContainerStyle={{ padding: 16, gap: 14, flexGrow: 1 }}

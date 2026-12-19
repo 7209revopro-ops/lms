@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { ActivityIndicator, FlatList, RefreshControl, ScrollView, Text, View } from 'react-native'
+import { ActivityIndicator, RefreshControl, ScrollView, Text, View } from 'react-native'
 import { router } from 'expo-router'
 import { useTranslation } from 'react-i18next'
 import { COURSE_SORTS, PROGRAMS, type CourseLevel, type CourseSort } from '@shared'
@@ -9,6 +9,7 @@ import { useTheme } from '@/theme'
 import { CourseCard } from './catalog'
 import { Empty, Failed, Loading } from './states'
 import { Chip, SearchField } from './ui'
+import { RevealFlatList } from './reveal'
 
 /* Explore — the website's course catalogue (courses page + search): search,
    programme pills, level, sort, and an endless list. Enrolled courses say so;
@@ -59,7 +60,7 @@ export function ExploreCatalog({ header }: { header?: React.ReactElement }) {
   )
 
   return (
-    <FlatList
+    <RevealFlatList
       data={courses}
       keyExtractor={c => c.id}
       contentContainerStyle={{ padding: 16, gap: 14, flexGrow: 1 }}

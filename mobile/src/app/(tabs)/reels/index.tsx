@@ -1,0 +1,133 @@
+import { useCallback, useMemo, useState } from 'react'
+import { FlatList, Platform, type FlatListProps, Pressable, RefreshControl, ScrollView, Text, View } from 'react-native'
+import { router, useFocusEffect } from 'expo-router'
+import { StatusBar } from 'expo-status-bar'
+import { useSafeAreaInsets } from 'react-native-safe-area-context'
+import { useTranslation } from 'react-i18next'
+import { useReelFeed, useToggleLike } from '@/lib/api/reels'
+import { CommentsSheet, DELTA, ReelItem, ReelSkeleton, ScriptTitle, useFlash, useReelActions } from '@/components/reels'
+import { Gradient } from '@/components/media'
+import { Glyph } from '@/components/ui'
+import { haptic } from '@/lib/haptics'
+import { useTheme } from '@/theme'
+
+/* Reels: the academy's short videos, one to a screen, snapping as you swipe. */
+export default function ReelsFeed() {
+  const { t } = useTranslation()
+
+  const insets = useSafeAreaInsets()
+  const feed = useReelFeed()
+  const like = useToggleLike()
+  const { more } = useReelActions()
+  const [height, setHeight] = useState(0)
+  const [active, setActive] = useState(0)
+  const [focused, setFocused] = useState(true)
+  const [muted, setMuted] = useState(false)
+  const [comments, setComments] = useState<string | null>(null)
+  const reels = useMemo(() => feed.data?.pages.flatMap(p => p.items) ?? [], [feed.data])
+  const [flashNode, flash] = useFlash()
+  const toggleMute = () => setMuted(m => { flash(m ? 'volume-high' : 'volume-mute', m ? t('reels.unmuted') : t('reels.muted')); return !m })
+
+  /* Nothing plays while another tab or page is in front. */
+  /* Each visit writes the name in again. */
+  const [visits, setVisits] = useState(0)
+  useFocusEffect(useCallback(() => { setFocused(true); setVisits(v => v + 1); return () => setFocused(false) }, []))
+
+  /* The one reel mostly on screen plays (FlatList wants this never to change). */
+  const [onViewable] = useState((): NonNullable<FlatListProps<unknown>['onViewableItemsChanged']> => ({ viewableItems }) => {
+    const first = viewableItems[0]
+    if (first?.index != null) setActive(first.index)
+  })
+  /* The floating dock sits over the bottom of the video on iOS. */
+  const bottomGap = Platform.OS === 'ios' ? insets.bottom + 62 : 12
+
+  const glass = { width: 44, height: 44, borderRadius: 22, alignItems: 'center' as const, justifyContent: 'center' as const,
+    backgroundColor: 'rgba(255,255,255,0.16)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.22)' }
+  const header = (
+    <>
+      {/* A shade at the top, so the header reads over any video. */}
+      <View pointerEvents="none" style={{ position: 'absolute', top: 0, left: 0, right: 0, height: insets.top + 110 }}>
+        <Gradient vertical colors={['rgba(0,0,0,0.55)', 'rgba(0,0,0,0)']} style={{ flex: 1 }} />
+      </View>
+      <View pointerEvents="box-none" style={{ position: 'absolute', top: insets.top + 6, left: 16, right: 16, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+        <View style={{ flex: 1 }}>
+          <ScriptTitle text={t('reels.brand')} replay={visits} />
+        </View>
+        <Pressable onPress={() => { haptic.select(); router.push('/reels/mine') }} accessibilityRole="button" accessibilityLabel={t('reels.mine')} hitSlop={8}
+          style={({ pressed }) => [glass, { transform: [{ scale: pressed ? 0.9 : 1 }] }]}>
+          <Glyph name="person-circle-outline" size={24} color="#fff" />
+        </Pressable>
+        {/* Post: Delta's chunky blue button, standing on its lip. */}
+        <Pressable onPress={() => { haptic.tap(); router.push('/reels/new') }} accessibilityRole="button" accessibilityLabel={t('reels.post')}
+          style={({ pressed }) => ({ width: 46, height: 46, borderRadius: 16, alignItems: 'center', justifyContent: 'center', backgroundColor: DELTA.blue,
+            borderBottomWidth: pressed ? 1 : 4, marginTop: pressed ? 3 : 0, borderBottomColor: DELTA.deep })}>
+          <Glyph name="add" size={28} color="#fff" />
+        </Pressable>
+      </View>
+    </>
+  )
+
+  return (
+    <View style={{ flex: 1, backgroundColor: '#000' }} onLayout={e => setHeight(e.nativeEvent.layout.height)}>
+      {focused && <StatusBar style="light" />}
+      {height > 0 && (feed.isLoading ? (
+        <ReelSkeleton bottomGap={bottomGap} />
+      ) : reels.length === 0 ? (
+        <EmptyFeed onPost={() => router.push('/reels/new')} refreshing={feed.isRefetching} onRefresh={() => void feed.refetch()} />
+      ) : (
+        <FlatList
+          data={reels}
+          keyExtractor={r => r.id}
+          renderItem={({ item, index }) => (
+            <ReelItem reel={item} height={height} active={focused && index === active} muted={muted} bottomGap={bottomGap}
+              onToggleMute={toggleMute}
+              onLike={l => like.mutate({ id: item.id, like: l })}
+              onComments={() => setComments(item.id)}
+              onMore={() => more(item)} />
+          )}
+          pagingEnabled
+          snapToInterval={height}
+          snapToAlignment="start"
+          decelerationRate="fast"
+          showsVerticalScrollIndicator={false}
+          getItemLayout={(_, i) => ({ length: height, offset: height * i, index: i })}
+          onViewableItemsChanged={onViewable}
+          viewabilityConfig={{ itemVisiblePercentThreshold: 70 }}
+          windowSize={3}
+          initialNumToRender={2}
+          maxToRenderPerBatch={2}
+          onEndReachedThreshold={2}
+          onEndReached={() => { if (feed.hasNextPage && !feed.isFetchingNextPage) void feed.fetchNextPage() }}
+          refreshControl={<RefreshControl refreshing={feed.isRefetching && !feed.isFetchingNextPage} onRefresh={() => void feed.refetch()} tintColor="#fff" />}
+          contentInsetAdjustmentBehavior="never"
+        />
+      ))}
+      {header}
+      {flashNode}
+      <CommentsSheet reelId={comments} count={reels.find(r => r.id === comments)?.commentCount} onClose={() => setComments(null)} />
+    </View>
+  )
+}
+
+function EmptyFeed({ onPost, refreshing, onRefresh }: { onPost: () => void; refreshing: boolean; onRefresh: () => void }) {
+  const { t } = useTranslation()
+  const { fonts } = useTheme()
+  return (
+    <ScrollView contentContainerStyle={{ flexGrow: 1 }}
+      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor="#fff" />}>
+        <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 12, padding: 32 }}>
+          <View style={{ width: 104, height: 104, borderRadius: 52, alignItems: 'center', justifyContent: 'center', backgroundColor: DELTA.blue,
+            borderBottomWidth: 6, borderBottomColor: DELTA.deep }}>
+            <Glyph name="play" size={46} color="#fff" />
+          </View>
+          <Text style={{ fontFamily: fonts.display, fontSize: 24, color: '#fff', textAlign: 'center' }}>{t('reels.empty')}</Text>
+          <Text style={{ fontFamily: fonts.body, fontSize: 15, lineHeight: 22, color: 'rgba(255,255,255,0.7)', textAlign: 'center' }}>{t('reels.emptyBody')}</Text>
+          <Pressable onPress={onPost} accessibilityRole="button"
+            style={({ pressed }) => ({ marginTop: 8, paddingHorizontal: 28, paddingVertical: 14, borderRadius: 18, backgroundColor: DELTA.blue,
+              borderBottomWidth: pressed ? 1 : 5, marginBottom: pressed ? 4 : 0, borderBottomColor: DELTA.deep })}>
+            <Text style={{ fontFamily: fonts.bold, fontSize: 16, letterSpacing: 0.5, color: '#fff' }}>{t('reels.post').toUpperCase()}</Text>
+          </Pressable>
+        </View>
+    </ScrollView>
+  )
+}

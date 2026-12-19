@@ -1,5 +1,5 @@
 import { useMemo } from 'react'
-import { ScrollView, Text, View } from 'react-native'
+import { Text, View } from 'react-native'
 import { Stack, router, useLocalSearchParams } from 'expo-router'
 import { useTranslation } from 'react-i18next'
 import { useLearningPath } from '@/lib/api/catalog'
@@ -9,6 +9,7 @@ import { CourseRow } from '@/components/catalog'
 import { Img } from '@/components/media'
 import { Failed, Loading } from '@/components/states'
 import { useTheme } from '@/theme'
+import { RevealScrollView } from '@/components/reveal'
 
 /* One learning path: its goal, then the courses in order. Unlike the website
    (which greys out every step after the first prerequisite), steps use the
@@ -27,7 +28,7 @@ export default function PathDetail() {
   const doneCount = p.steps.filter(s => progress.get(s.course.id)?.status === 'completed').length
 
   return (
-    <ScrollView contentContainerStyle={{ paddingBottom: 32 }}>
+    <RevealScrollView contentContainerStyle={{ paddingBottom: 32 }}>
       <Stack.Screen options={{ title: p.title }} />
       <Img cover uri={p.thumbnailUrl} style={{ width: '100%', aspectRatio: 21 / 9 }} placeholderColor={colors.primaryLight} />
       <View style={{ padding: 16, gap: 12 }}>
@@ -61,6 +62,6 @@ export default function PathDetail() {
           })}
         </View>
       </View>
-    </ScrollView>
+    </RevealScrollView>
   )
 }

@@ -1,4 +1,4 @@
-import { useMemo, useState, type ReactNode } from 'react'
+import { useContext, useMemo, useState, type ReactNode } from 'react'
 import {
   Modal, Pressable, RefreshControl, ScrollView, Text, View, type LayoutChangeEvent, type StyleProp, type ViewStyle,
 } from 'react-native'
@@ -6,19 +6,22 @@ import { router } from 'expo-router'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useTranslation } from 'react-i18next'
 import {
-  displayStatus, effProgram, filterGroups, getSlotStatus, groupByDay, moduleFacets, programName, seatsLeft, showFacet,
+  displayStatus, effCourseId, effCourseTitle, effProgram, filterGroups, getSlotStatus, groupByDay, moduleFacets, programName, seatsLeft, showFacet,
   type ClassGroup, type CourseNode, type DayBucket, type JourneyLevel, type LiveClass, type ModuleNode,
   type MyBooking, type SessionMode, type SlotStatus,
 } from '@shared'
 import { useAuth } from '@/lib/auth'
 import { useCatalog } from '@/lib/catalog'
 import { useNow } from '@/hooks/useNow'
-import { Gradient, Img } from './media'
-import { Avatar, Glyph } from './ui'
+import { Gradient } from './media'
+import { Avatar, Glyph, RevealScrollView } from './ui'
 import { ClassAction, StatusPill, fmtTime } from './classes'
 import { Empty } from './states'
 import { haptic } from '@/lib/haptics'
-import { useTheme } from '@/theme'
+import { Chunky } from './game'
+import { AccentContext, useTheme } from '@/theme'
+import { Emblem, courseHue, courseIcon } from './emblem'
+export { Emblem, courseHue, courseIcon } from './emblem'
 
 /* ─────────────────────────────────────────────────────────────
    The Class Schedule, as the website draws it (client class-bookings/
@@ -139,9 +142,7 @@ function whenLabel(ms: number, t: (k: string) => string): string {
 
 export function CourseCard({ node, journey, onPress }: { node: CourseNode; journey?: JourneyLevel; onPress: () => void }) {
   const { t } = useTranslation()
-  const { colors, fonts, radius } = useTheme()
-  const [failed, setFailed] = useState(false)
-  const skin = useMemo(() => skinOf(node.id, node.title, hash(node.id || node.title) % 6, node.program ?? 'delta'), [node.id, node.title, node.program])
+  const { fonts, radius } = useTheme()
   const empty = node.sessionCount === 0
   /* The journey knows how many of ALL the course's modules are open; the
      catalogue only knows the modules that have classes. */
@@ -163,128 +164,123 @@ export function CourseCard({ node, journey, onPress }: { node: CourseNode; journ
   const nextLabel = next === null ? null : whenLabel(next, t)
   const programme = node.program ? programName(node.program) : null
 
+  const pills: { icon: 'layers' | 'calendar' | 'time'; text: string }[] = [
+    { icon: 'layers', text: t('schedule.modulesPill', { open, total }) },
+    ...(!empty ? [{ icon: 'calendar' as const, text: t('schedule.thisWeek', { count: week }) }] : []),
+    ...(nextLabel ? [{ icon: 'time' as const, text: nextLabel }] : []),
+  ]
+  const hue = courseHue(node.id || node.title, empty)
+  const icon = courseIcon(`${node.title} ${node.program ?? ''}`)
+
+  /* A course as a bright card with a drawn emblem: no photo, so every course
+     looks finished, whatever pictures it has. Its colour is its own, the same
+     every time. The whole card is the button. */
   return (
-    <Pressable onPress={onPress} accessibilityRole="button"
+    <Chunky onPress={onPress} face={hue.face} lip={hue.lip} radius={radius.xl}
       accessibilityLabel={[node.title, `${open} / ${total} ${t('schedule.modulesOpen')}`, nextLabel && t('schedule.nextClass', { when: nextLabel })].filter(Boolean).join(', ')}
-      style={({ pressed }) => ({
-        borderRadius: radius.xl, overflow: 'hidden', backgroundColor: colors.bgSurface, borderWidth: 1, borderColor: colors.border,
-        transform: [{ scale: pressed ? 0.985 : 1 }],
-      })}>
-      <ModuleArt skin={skin} style={{ aspectRatio: 16 / 7 }}>
-        {node.thumbnailUrl && !failed && (
-          <Img uri={node.thumbnailUrl} style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }} onError={() => setFailed(true)} />
-        )}
-        <View style={{ position: 'absolute', left: 12, right: 12, top: 12, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' }}>
-          <View style={{ borderRadius: 999, paddingHorizontal: 10, paddingVertical: 4, backgroundColor: 'rgba(255,255,255,0.95)' }}>
-            <Text style={{ fontFamily: fonts.bold, fontSize: 12, color: '#0C447C' }}>
-              {empty ? t('schedule.noSessions') : week ? t('schedule.thisWeek', { count: week }) : t('schedule.sessionCount', { count: node.sessionCount })}
-            </Text>
-          </View>
-          {journey ? (
-            <View style={{ borderRadius: 999, paddingHorizontal: 10, paddingVertical: 4, backgroundColor: '#0ECC8E' }}>
-              <Text style={{ fontFamily: fonts.bold, fontSize: 12, color: '#04342C' }}>{t('schedule.level', { n: journey.level })}</Text>
-            </View>
-          ) : null}
-        </View>
-      </ModuleArt>
+      style={{ overflow: 'hidden', padding: 18, gap: 14 }}>
+      <Emblem icon={icon} color={hue.face} />
 
-      <View style={{ padding: 16, gap: 12 }}>
-        <View style={{ gap: 3 }}>
-          <Text numberOfLines={2} style={{ fontFamily: fonts.display, fontSize: 18, lineHeight: 23, color: colors.textPrimary }}>{node.title}</Text>
-          <Text style={{ fontFamily: fonts.medium, fontSize: 13, color: colors.textSecondary }}>
-            {[t('schedule.modules', { count: total }), programme].filter(Boolean).join(' · ')}
+      <View style={{ flexDirection: 'row', gap: 6, flexWrap: 'wrap', paddingRight: 110 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 5, backgroundColor: 'rgba(255,255,255,0.22)' }}>
+          {!empty && week > 0 && <View style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: '#8ED0A8' }} />}
+          <Text style={{ fontFamily: fonts.bold, fontSize: 12, color: '#fff' }}>
+            {empty ? t('schedule.noSessions') : week ? t('schedule.liveThisWeek') : t('schedule.sessionCount', { count: node.sessionCount })}
           </Text>
         </View>
-
-        <View style={{ gap: 6 }}>
-          <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-            <Text style={{ fontFamily: fonts.semibold, fontSize: 13, color: colors.textSecondary }}>{t('schedule.modulesOpen')}</Text>
-            <Text style={{ fontFamily: fonts.bold, fontSize: 13, color: colors.textPrimary }}>{`${open}/${total}`}</Text>
+        {journey ? (
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 5, backgroundColor: '#FCD34D' }}>
+            <Glyph name="trophy" size={12} color="#7C2D12" />
+            <Text style={{ fontFamily: fonts.bold, fontSize: 12, color: '#7C2D12' }}>{t('schedule.level', { n: journey.level })}</Text>
           </View>
-          <View style={{ height: 7, borderRadius: 4, backgroundColor: colors.bgMuted, overflow: 'hidden' }}>
-            <View style={{ width: `${total ? Math.round((open / total) * 100) : 0}%`, height: '100%', borderRadius: 4, backgroundColor: colors.primaryFill }} />
-          </View>
-        </View>
-
-        {nextLabel && (
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, borderRadius: radius.md, paddingHorizontal: 12, paddingVertical: 10, backgroundColor: colors.primaryLight }}>
-            <Glyph name="time-outline" size={16} color={colors.primary} />
-            <Text style={{ flex: 1, fontFamily: fonts.semibold, fontSize: 13, color: colors.textPrimary }}>{t('schedule.nextClass', { when: nextLabel })}</Text>
-          </View>
-        )}
-
-        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, borderRadius: radius.md, paddingVertical: 13,
-          backgroundColor: empty ? colors.bgMuted : colors.primaryFill }}>
-          <Text style={{ fontFamily: fonts.bold, fontSize: 15, color: empty ? colors.textMuted : '#FFFFFF' }}>
-            {empty ? t('schedule.nothingScheduled') : t('schedule.viewModules')}
-          </Text>
-          {!empty && <Glyph name="chevron-forward" size={16} color="#FFFFFF" />}
-        </View>
+        ) : null}
       </View>
-    </Pressable>
+
+      <View style={{ gap: 3, paddingRight: 110 }}>
+        {!!programme && <Text style={{ fontFamily: fonts.bold, fontSize: 12, letterSpacing: 1, color: 'rgba(255,255,255,0.8)' }}>{programme.toUpperCase()}</Text>}
+        <Text numberOfLines={3} style={{ fontFamily: fonts.display, fontSize: 24, lineHeight: 28, color: '#fff' }}>{node.title}</Text>
+      </View>
+
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+        {pills.map(p => (
+          <View key={p.icon} style={{ flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 10, paddingVertical: 6, borderRadius: 999, backgroundColor: 'rgba(255,255,255,0.18)' }}>
+            <Glyph name={p.icon} size={13} color="#fff" />
+            <Text style={{ fontFamily: fonts.semibold, fontSize: 12, color: '#fff' }}>{p.text}</Text>
+          </View>
+        ))}
+      </View>
+
+      {/* Drawn as a chunky white button (the whole card is what is pressed). */}
+      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, borderRadius: radius.lg, paddingVertical: 13,
+        backgroundColor: '#fff', borderBottomWidth: 4, borderBottomColor: 'rgba(0,0,0,0.15)' }}>
+        <Text style={{ fontFamily: fonts.bold, fontSize: 15, letterSpacing: 0.6, color: hue.face }}>
+          {(empty ? t('schedule.nothingScheduled') : t('schedule.viewClasses')).toUpperCase()}
+        </Text>
+        {!empty && <Glyph name="arrow-forward" size={17} color={hue.face} />}
+      </View>
+    </Chunky>
   )
 }
 
 /* ── Level 2: a module ──────────────────────────────────────────── */
 
-export function ModuleCard({ node, position, courseTitle, onPress }: { node: ModuleNode; position: number | null; courseTitle: string; onPress: () => void }) {
+export function ModuleCard({ node, position, courseKey, onPress }: { node: ModuleNode; position: number | null; courseTitle: string; courseKey: string; onPress: () => void }) {
   const { t } = useTranslation()
   const { colors, fonts, radius } = useTheme()
-  const skin = useMemo(() => skinOf(node.id, node.title, position, courseTitle), [node.id, node.title, position, courseTitle])
   const locked = node.blocked
   const empty = node.sessionCount === 0
+  const hue = courseHue(courseKey, locked)
   return (
-    <Pressable onPress={onPress} accessibilityRole="button"
+    <Chunky onPress={onPress} face={colors.bgSurface} lip={colors.border} radius={radius.lg}
       accessibilityLabel={`${node.title}, ${t('schedule.sessionCount', { count: node.sessionCount })}${locked ? `, ${t('schedule.locked')}` : ''}`}
-      style={({ pressed }) => ({
-        flexDirection: 'row', alignItems: 'center', gap: 14, padding: 14, borderRadius: radius.lg,
-        backgroundColor: colors.bgSurface, borderWidth: 1, borderColor: colors.border, transform: [{ scale: pressed ? 0.985 : 1 }],
-      })}>
-      <ModuleArt skin={skin} muted={locked} style={{ width: 58, height: 58, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center' }}>
-        <Text style={{ fontFamily: fonts.bold, fontSize: 8.5, letterSpacing: 1.2, color: 'rgba(255,255,255,0.85)' }}>
-          {position !== null ? t('schedule.moduleShort') : t('schedule.tileMore')}
-        </Text>
-        <Text style={{ fontFamily: fonts.display, fontSize: 22, lineHeight: 25, color: '#FFFFFF' }}>{position !== null ? pad2(position) : '·'}</Text>
-      </ModuleArt>
+      style={{ flexDirection: 'row', alignItems: 'center', gap: 14, padding: 14 }}>
+      {/* The module's number on a round medal, standing on its own lip. */}
+      <View style={{ width: 62, height: 62, borderRadius: 31, backgroundColor: hue.face, alignItems: 'center', justifyContent: 'center',
+        borderBottomWidth: 5, borderBottomColor: hue.lip }}>
+        {locked ? <Glyph name="lock-closed" size={24} color="#fff" />
+          : position !== null ? (
+            <>
+              <Text style={{ fontFamily: fonts.bold, fontSize: 9, letterSpacing: 1, color: 'rgba(255,255,255,0.85)' }}>{t('schedule.moduleShort')}</Text>
+              <Text style={{ fontFamily: fonts.display, fontSize: 22, lineHeight: 25, color: '#fff' }}>{pad2(position)}</Text>
+            </>
+          ) : <Glyph name="calendar" size={24} color="#fff" />}
+      </View>
 
-      <View style={{ flex: 1, gap: 5 }}>
-        <Text numberOfLines={2} style={{ fontFamily: fonts.bold, fontSize: 16, lineHeight: 21, color: colors.textPrimary }}>{node.title}</Text>
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 12, rowGap: 3 }}>
-          {locked && (
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3 }}>
-              <Glyph name="lock-closed" size={12} color={colors.warningInk} />
-              <Text style={{ fontFamily: fonts.bold, fontSize: 12, color: colors.warningInk }}>{t('schedule.locked')}</Text>
-            </View>
-          )}
-          <Meta icon="calendar-outline" text={empty ? t('schedule.nothingScheduled') : t('schedule.sessionCount', { count: node.sessionCount })} />
-          {node.languages.length > 0 && <Meta icon="globe-outline" text={node.languages.join(', ')} />}
+      <View style={{ flex: 1, gap: 7 }}>
+        <Text numberOfLines={2} style={{ fontFamily: fonts.bold, fontSize: 17, lineHeight: 22, color: colors.textPrimary }}>{node.title}</Text>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+          {locked && <Pill icon="lock-closed" text={t('schedule.locked')} tint={colors.warningInk} />}
+          <Pill icon="calendar" text={empty ? t('schedule.nothingScheduled') : t('schedule.sessionCount', { count: node.sessionCount })} tint={hue.face} />
+          {node.languages.length > 0 && <Pill icon="globe" text={node.languages.join(', ')} tint={hue.face} />}
         </View>
       </View>
 
-      <View style={{ width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center',
-        backgroundColor: locked || empty ? colors.bgMuted : colors.primaryFill }}>
-        <Glyph name={locked ? 'lock-closed' : 'chevron-forward'} size={16} color={locked || empty ? colors.textMuted : '#FFFFFF'} />
+      <View style={{ width: 42, height: 42, borderRadius: 21, alignItems: 'center', justifyContent: 'center',
+        backgroundColor: locked || empty ? colors.bgMuted : hue.face, borderBottomWidth: 4, borderBottomColor: locked || empty ? colors.border : hue.lip }}>
+        <Glyph name={locked ? 'lock-closed' : 'arrow-forward'} size={18} color={locked || empty ? colors.textMuted : '#fff'} />
       </View>
-    </Pressable>
+    </Chunky>
   )
 }
 
-function Meta({ icon, text }: { icon: 'calendar-outline' | 'globe-outline' | 'time-outline' | 'location-outline' | 'videocam-outline'; text: string }) {
+/** A small fact on a soft tile: an icon in the course colour and its words. */
+function Pill({ icon, text, tint }: { icon: 'calendar' | 'globe' | 'lock-closed'; text: string; tint: string }) {
   const { colors, fonts } = useTheme()
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, flexShrink: 1 }}>
-      <Glyph name={icon} size={12} color={colors.textMuted} />
-      <Text numberOfLines={1} style={{ fontFamily: fonts.medium, fontSize: 12, color: colors.textSecondary, flexShrink: 1 }}>{text}</Text>
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 9, paddingVertical: 5, borderRadius: 999, backgroundColor: colors.bgMuted }}>
+      <Glyph name={icon} size={12} color={tint} />
+      <Text style={{ fontFamily: fonts.semibold, fontSize: 12, color: colors.textSecondary }}>{text}</Text>
     </View>
   )
 }
 
+
 /* ── Level 3: the module's header ───────────────────────────────── */
 
-export function ModuleHero({ node, position, courseTitle }: { node: ModuleNode; position: number | null; courseTitle: string }) {
+export function ModuleHero({ node, position, courseTitle, courseKey }: { node: ModuleNode; position: number | null; courseTitle: string; courseKey: string }) {
   const { t } = useTranslation()
   const { colors, fonts, radius } = useTheme()
-  const skin = useMemo(() => skinOf(node.id, node.title, position, courseTitle), [node.id, node.title, position, courseTitle])
+  const hue = courseHue(courseKey, node.blocked)
   const now = useNow()
   const soonest = useMemo(() => {
     let best: LiveClass | undefined
@@ -296,41 +292,40 @@ export function ModuleHero({ node, position, courseTitle }: { node: ModuleNode; 
   }, [node.groups, now])
 
   return (
-    <View style={{ borderRadius: radius.xl, overflow: 'hidden', backgroundColor: colors.bgSurface, borderWidth: 1, borderColor: colors.border }}>
-      <ModuleArt skin={skin} muted={node.blocked} style={{ height: 136 }}>
-        <Gradient colors={['rgba(2,6,16,0)', 'rgba(2,6,16,0.55)']} style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: 100 }} />
-        <View style={{ position: 'absolute', left: 16, right: 16, bottom: 14, flexDirection: 'row', alignItems: 'flex-end', gap: 14 }}>
-          <View>
-            <Text style={{ fontFamily: fonts.bold, fontSize: 10, letterSpacing: 1.8, color: 'rgba(255,255,255,0.75)' }}>
-              {position !== null ? t('schedule.moduleShort') : t('schedule.tileSessions')}
-            </Text>
-            {position !== null ? (
-              <Text style={{ fontFamily: fonts.display, fontSize: 46, lineHeight: 50, color: 'rgba(255,255,255,0.96)' }}>{pad2(position)}</Text>
-            ) : (
-              <View style={{ marginTop: 6, width: 44, height: 44, borderRadius: 14, alignItems: 'center', justifyContent: 'center',
-                backgroundColor: 'rgba(255,255,255,0.12)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.22)' }}>
-                <Glyph name="calendar-outline" size={22} color="rgba(255,255,255,0.92)" />
-              </View>
-            )}
-          </View>
-          <Text numberOfLines={2} style={{ flex: 1, fontFamily: fonts.display, fontSize: 19, lineHeight: 24, color: '#FFFFFF', marginBottom: 4 }}>{node.title}</Text>
-        </View>
+    <View style={{ borderRadius: radius.xl, overflow: 'hidden', backgroundColor: colors.bgSurface, borderBottomWidth: 6, borderBottomColor: colors.border }}>
+      <View style={{ backgroundColor: hue.face, borderBottomWidth: 5, borderBottomColor: hue.lip, padding: 18, minHeight: 150, justifyContent: 'flex-end', overflow: 'hidden' }}>
+        <Emblem icon={courseIcon(courseTitle)} color={hue.face} />
         {node.blocked && (
-          <View style={{ position: 'absolute', right: 12, top: 12, flexDirection: 'row', alignItems: 'center', gap: 4, borderRadius: 999,
-            paddingHorizontal: 9, paddingVertical: 3, backgroundColor: 'rgba(15,23,42,0.55)' }}>
-            <Glyph name="lock-closed" size={10} color="#FFFFFF" />
-            <Text style={{ fontFamily: fonts.bold, fontSize: 11, color: '#FFFFFF' }}>{t('schedule.locked')}</Text>
+          <View style={{ position: 'absolute', left: 16, top: 16, flexDirection: 'row', alignItems: 'center', gap: 4, borderRadius: 999,
+            paddingHorizontal: 10, paddingVertical: 5, backgroundColor: 'rgba(0,0,0,0.25)' }}>
+            <Glyph name="lock-closed" size={11} color="#fff" />
+            <Text style={{ fontFamily: fonts.bold, fontSize: 12, color: '#fff' }}>{t('schedule.locked')}</Text>
           </View>
         )}
-      </ModuleArt>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14, paddingRight: 100 }}>
+          <View style={{ width: 66, height: 66, borderRadius: 33, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center',
+            borderBottomWidth: 5, borderBottomColor: 'rgba(0,0,0,0.16)' }}>
+            {position !== null ? (
+              <>
+                <Text style={{ fontFamily: fonts.bold, fontSize: 9, letterSpacing: 1, color: hue.face }}>{t('schedule.moduleShort')}</Text>
+                <Text style={{ fontFamily: fonts.display, fontSize: 26, lineHeight: 28, color: hue.face }}>{pad2(position)}</Text>
+              </>
+            ) : <Glyph name="calendar" size={28} color={hue.face} />}
+          </View>
+          <View style={{ flex: 1, gap: 2 }}>
+            <Text numberOfLines={1} style={{ fontFamily: fonts.bold, fontSize: 12, letterSpacing: 1, color: 'rgba(255,255,255,0.8)' }}>{courseTitle.toUpperCase()}</Text>
+            <Text numberOfLines={2} style={{ fontFamily: fonts.display, fontSize: 22, lineHeight: 26, color: '#fff' }}>{node.title}</Text>
+          </View>
+        </View>
+      </View>
 
       <View style={{ padding: 14, gap: 12 }}>
-        {!!node.description && <Text style={{ fontFamily: fonts.body, fontSize: 13, lineHeight: 19, color: colors.textSecondary }}>{node.description}</Text>}
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-          <Stat accent icon="calendar-outline" value={String(node.sessionCount)} label={t('schedule.statSessions', { count: node.sessionCount })} />
-          <Stat icon="globe-outline" value={String(node.languages.length)} label={t('schedule.statLanguages', { count: node.languages.length })} />
-          <Stat icon="layers-outline" value={String(node.groups.length)} label={t('schedule.statSlots', { count: node.groups.length })} />
-          <Stat icon="time-outline"
+        {!!node.description && <Text style={{ fontFamily: fonts.body, fontSize: 14, lineHeight: 20, color: colors.textSecondary }}>{node.description}</Text>}
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
+          <Stat tint={hue.face} icon="calendar" value={String(node.sessionCount)} label={t('schedule.statSessions', { count: node.sessionCount })} />
+          <Stat tint={hue.face} icon="globe" value={String(node.languages.length)} label={t('schedule.statLanguages', { count: node.languages.length })} />
+          <Stat tint={hue.face} icon="layers" value={String(node.groups.length)} label={t('schedule.statSlots', { count: node.groups.length })} />
+          <Stat tint={hue.face} icon="time"
             value={soonest ? new Date(soonest.scheduledStart).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : '—'}
             label={soonest ? t('schedule.statNext', { time: fmtTime(soonest.scheduledStart) }) : t('schedule.nothingAhead')} />
         </View>
@@ -345,17 +340,17 @@ export function ModuleHero({ node, position, courseTitle }: { node: ModuleNode; 
   )
 }
 
-function Stat({ icon, value, label, accent }: { icon: 'calendar-outline' | 'globe-outline' | 'layers-outline' | 'time-outline'; value: string; label: string; accent?: boolean }) {
+function Stat({ icon, value, label, tint }: { icon: 'calendar' | 'globe' | 'layers' | 'time'; value: string; label: string; tint: string }) {
   const { colors, fonts, radius } = useTheme()
   return (
-    <View style={{ flexBasis: '47%', flexGrow: 1, flexDirection: 'row', alignItems: 'center', gap: 10, padding: 10, borderRadius: radius.md,
-      backgroundColor: accent ? colors.primaryLight : colors.bgMuted }}>
-      <View style={{ width: 30, height: 30, borderRadius: 9, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.bgSurface }}>
-        <Glyph name={icon} size={15} color={colors.primary} />
+    <View style={{ flexBasis: '46%', flexGrow: 1, flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12, borderRadius: radius.md,
+      backgroundColor: colors.bgMuted, borderBottomWidth: 3, borderBottomColor: colors.border }}>
+      <View style={{ width: 36, height: 36, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: `${tint}1F` }}>
+        <Glyph name={icon} size={18} color={tint} />
       </View>
       <View style={{ flex: 1 }}>
-        <Text numberOfLines={1} style={{ fontFamily: fonts.display, fontSize: 16, color: colors.textPrimary }}>{value}</Text>
-        <Text numberOfLines={1} style={{ fontFamily: fonts.medium, fontSize: 11, color: colors.textMuted }}>{label}</Text>
+        <Text numberOfLines={1} style={{ fontFamily: fonts.display, fontSize: 18, color: colors.heading }}>{value}</Text>
+        <Text numberOfLines={1} style={{ fontFamily: fonts.semibold, fontSize: 11, color: colors.textSecondary }}>{label}</Text>
       </View>
     </View>
   )
@@ -480,7 +475,7 @@ export function SessionsBoard({ groups, bookingMap, blocked = false, header, ref
 
   return (
     <>
-      <ScrollView stickyHeaderIndices={buckets.length > 0 ? [1] : undefined}
+      <RevealScrollView stickyHeaderIndices={buckets.length > 0 ? [1] : undefined}
         contentContainerStyle={{ paddingBottom: 32, flexGrow: 1 }} keyboardShouldPersistTaps="handled"
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primary} />}>
         <View style={{ paddingHorizontal: 16, paddingTop: 16, gap: 16 }}>
@@ -501,8 +496,9 @@ export function SessionsBoard({ groups, bookingMap, blocked = false, header, ref
               {hasFilters && (
                 <Pressable onPress={() => setSheet(true)} accessibilityRole="button"
                   accessibilityLabel={`${t('schedule.filter')}${activeFilters ? `, ${activeFilters}` : ''}`}
-                  style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, height: 36, borderRadius: 18, borderWidth: 1,
-                    borderColor: filtering ? colors.primary : colors.border, backgroundColor: filtering ? colors.primaryLight : colors.bgSurface }}>
+                  style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 14, height: 44, borderRadius: 16,
+                    borderBottomWidth: pressed ? 1 : 4, marginTop: pressed ? 3 : 0, borderBottomColor: filtering ? `${colors.primaryFill}55` : colors.border,
+                    backgroundColor: filtering ? colors.primaryLight : colors.bgSurface })}>
                   <Glyph name="options-outline" size={16} color={colors.primary} />
                   <Text style={{ fontFamily: fonts.bold, fontSize: 13, color: colors.primary }}>{t('schedule.filter')}</Text>
                   {filtering && (
@@ -516,23 +512,23 @@ export function SessionsBoard({ groups, bookingMap, blocked = false, header, ref
           </View>
         ) : <View />}
 
-        <View style={{ paddingHorizontal: 16, gap: 22, paddingTop: 4 }}>
-          {buckets.length === 0 ? (
+        {/* Each day's heading and each class are blocks of their own, so each
+            comes up as it scrolls into view. */}
+        {buckets.length === 0 ? (
+          <View style={{ paddingHorizontal: 16, paddingTop: 4 }}>
             <Empty icon={filtering ? 'funnel-outline' : 'calendar-outline'}
               title={filtering ? t('schedule.noMatch') : t('schedule.nothingYet')}
               body={filtering ? t('schedule.noMatchBody') : t('schedule.nothingYetBody')}
               action={filtering ? { label: t('schedule.clear'), onPress: clear } : undefined} />
-          ) : shownBuckets.map(bucket => (
-            <View key={bucket.key} style={{ gap: 10 }}>
-              <DayHead bucket={bucket} />
-              {bucket.items.map(lc => {
-                const s = rows.get(lc.id)
-                return s ? <SessionCard key={lc.id} s={s} blocked={blocked} pendingReg={pendingReg} now={now} /> : null
-              })}
-            </View>
-          ))}
-        </View>
-      </ScrollView>
+          </View>
+        ) : shownBuckets.flatMap((bucket, b) => [
+          <View key={bucket.key} style={{ paddingHorizontal: 16, marginTop: b === 0 ? 4 : 22 }}><DayHead bucket={bucket} /></View>,
+          ...bucket.items.flatMap(lc => {
+            const s = rows.get(lc.id)
+            return s ? [<View key={lc.id} style={{ paddingHorizontal: 16, marginTop: 10 }}><SessionCard s={s} blocked={blocked} pendingReg={pendingReg} now={now} /></View>] : []
+          }),
+        ])}
+      </RevealScrollView>
 
       <FilterSheet visible={sheet} onClose={() => setSheet(false)} shown={shown}
         onClear={clear}>
@@ -557,14 +553,16 @@ export function SessionsBoard({ groups, bookingMap, blocked = false, header, ref
   )
 }
 
+/** A section heading in the display face, its count as a quiet pill. */
 function SectionHead({ label, note }: { label: string; note?: string }) {
-  const { colors, fonts } = useTheme()
+  const { colors, fonts, type } = useTheme()
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-      <Glyph name="calendar" size={14} color={colors.primary} />
-      <Text accessibilityRole="header" style={{ fontFamily: fonts.bold, fontSize: 15, color: colors.textPrimary }}>{label}</Text>
-      {!!note && <Text style={{ fontFamily: fonts.bold, fontSize: 11, letterSpacing: 1, color: colors.textMuted }}>{note.toUpperCase()}</Text>}
-      <View style={{ flex: 1, height: 1, backgroundColor: colors.border }} />
+      <Text accessibilityRole="header" style={{ flex: 1, fontFamily: fonts.display, fontSize: type.section - 2, color: colors.heading }}>{label}</Text>
+      {!!note && (
+        <Text style={{ fontFamily: fonts.semibold, fontSize: 12, paddingHorizontal: 8, paddingVertical: 3, borderRadius: 999, overflow: 'hidden',
+          color: colors.textSecondary, backgroundColor: colors.bgMuted }}>{note}</Text>
+      )}
     </View>
   )
 }
@@ -574,7 +572,7 @@ function SectionHead({ label, note }: { label: string; note?: string }) {
 function DayChip({ label, dateKey, live, count, active, onPress }: {
   label: string; dateKey?: string; live?: boolean; count: number; active: boolean; onPress: () => void
 }) {
-  const { colors, fonts, radius } = useTheme()
+  const { colors, accent, fonts, radius } = useTheme()
   let top = '', big = label
   if (dateKey) {
     /* Formatted at noon UTC from the key's own parts, as groupByDay does,
@@ -587,9 +585,10 @@ function DayChip({ label, dateKey, live, count, active, onPress }: {
   const ink = active ? '#FFFFFF' : colors.textPrimary
   return (
     <Pressable onPress={onPress} accessibilityRole="tab" accessibilityState={{ selected: active }} accessibilityLabel={`${label}, ${count}`}
-      style={({ pressed }) => ({ minWidth: 56, height: 64, paddingHorizontal: dateKey ? 0 : 14, borderRadius: radius.md + 2, borderWidth: 1,
+      style={({ pressed }) => ({ minWidth: 56, height: 68, paddingHorizontal: dateKey ? 0 : 14, borderRadius: radius.md + 2,
         alignItems: 'center', justifyContent: 'center', gap: 1,
-        borderColor: active ? colors.navy : colors.border, backgroundColor: active ? colors.navy : pressed ? colors.bgMuted : colors.bgSurface })}>
+        borderBottomWidth: pressed ? 1 : 4, marginTop: pressed ? 3 : 0, borderBottomColor: active ? (accent ? accent.lip : '#0A1A33') : colors.border,
+        backgroundColor: active ? (accent ? accent.face : colors.navy) : colors.bgSurface })}>
       {dateKey
         ? <>
             <Text style={{ fontFamily: fonts.semibold, fontSize: 12, color: active ? 'rgba(255,255,255,0.75)' : colors.textSecondary }}>{top}</Text>
@@ -628,7 +627,21 @@ function DayHead({ bucket }: { bucket: DayBucket }) {
 }
 
 /** One dated session, and the one thing to do with it. */
-function SessionCard({ s, blocked, pendingReg, now }: { s: Dated; blocked: boolean; pendingReg: boolean; now: number }) {
+/** A class in its course's colour: its Book button, badge and lip. In the
+    list of every session it also names its course; on a course's own pages
+    (already in that colour) it need not. */
+function SessionCard(props: { s: Dated; blocked: boolean; pendingReg: boolean; now: number }) {
+  const inCourse = useContext(AccentContext) !== null
+  const lc = props.s.lc
+  if (inCourse) return <SessionCardBody {...props} />
+  return (
+    <AccentContext.Provider value={courseHue(effCourseId(lc) || effCourseTitle(lc) || '')}>
+      <SessionCardBody {...props} course={effCourseTitle(lc) ?? null} />
+    </AccentContext.Provider>
+  )
+}
+
+function SessionCardBody({ s, blocked, pendingReg, now, course }: { s: Dated; blocked: boolean; pendingReg: boolean; now: number; course?: string | null }) {
   const { t } = useTranslation()
   const { colors, fonts, radius } = useTheme()
   const { lc, group, booking, status } = s
@@ -657,9 +670,20 @@ function SessionCard({ s, blocked, pendingReg, now }: { s: Dated; blocked: boole
     <Pressable onPress={() => router.push(`/class/${lc.id}`)} accessible={false}
       style={({ pressed }) => ({
         backgroundColor: colors.bgSurface, borderRadius: radius.lg, padding: 14, gap: 10,
-        borderWidth: live ? 1.5 : 1, borderColor: live ? colors.danger : colors.border,
+        borderBottomWidth: 5, borderBottomColor: live ? colors.danger : `${colors.primaryFill}40`,
         opacity: barred ? 0.85 : 1, transform: [{ scale: pressed ? 0.985 : 1 }],
       })}>
+      {!!course && (
+        /* The course, as a tag: its medal and its name, in its colour. */
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, alignSelf: 'flex-start', maxWidth: '100%',
+          paddingLeft: 4, paddingRight: 12, paddingVertical: 4, borderRadius: 999, backgroundColor: colors.primaryLight }}>
+          <View style={{ width: 26, height: 26, borderRadius: 13, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.primaryFill,
+            borderBottomWidth: 2, borderBottomColor: colors.primaryPressed }}>
+            <Glyph name={courseIcon(`${course} ${lc.title}`)} size={14} color="#fff" />
+          </View>
+          <Text numberOfLines={1} style={{ flexShrink: 1, fontFamily: fonts.bold, fontSize: 12, letterSpacing: 0.4, color: colors.primary }}>{course.toUpperCase()}</Text>
+        </View>
+      )}
       <View style={{ flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: 8 }}>
         <View style={{ flex: 1 }}>
           <Text style={{ fontFamily: fonts.display, color: colors.textPrimary }}>

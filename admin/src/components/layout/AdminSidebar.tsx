@@ -9,7 +9,7 @@ import {
   Tag, Star, Settings, ChevronLeft, ChevronRight, LogOut, X,
   ShoppingBag, Ticket, Map, ClipboardList, Video, CalendarDays, Repeat, BarChart3, ShieldCheck, UserCog, LifeBuoy,
   ClipboardCheck, Film, MonitorSmartphone, FileCheck2, Megaphone, Mail, UserX, Award, MessageCircle, MessagesSquare, Send, ListChecks, DoorOpen, GitMerge,
-  WalletCards, Gauge, CalendarClock, CalendarCheck, Coins, Gem, ExternalLink,
+  WalletCards, Gauge, CalendarClock, CalendarCheck, Coins, Gem, ExternalLink, Clapperboard,
 } from 'lucide-react'
 import { useStaffUnread } from '@/lib/api/chat'
 import { useUIStore } from '@/store/ui.store'
@@ -48,6 +48,8 @@ const adminNavItems = [
   { label: 'Bookings',       href: '/bookings',          icon: CalendarDays },
   { label: 'Assignments',    href: '/assignments',       icon: ClipboardCheck },
   { label: 'Support',        href: '/support',           icon: LifeBuoy },
+  /* Reels students post from the app (2026-12-18): approve before the academy sees them. */
+  { label: 'Reels',          href: '/reels',             icon: Clapperboard },
   { label: 'Exams',          href: '/exams',             icon: FileCheck2 },
   { label: 'Students',       href: '/students',          icon: Users },
   { label: 'Devices',        href: '/devices',           icon: MonitorSmartphone },
@@ -93,6 +95,7 @@ const scopedAdminNavItems = [
   { label: 'Bookings',         href: '/bookings',               icon: CalendarDays },
   { label: 'Assignments',      href: '/assignments',            icon: ClipboardCheck },
   { label: 'Support',          href: '/support',                icon: LifeBuoy },
+  { label: 'Reels',            href: '/reels',                  icon: Clapperboard },
   { label: 'Exams',            href: '/exams',                  icon: FileCheck2 },
 ]
 

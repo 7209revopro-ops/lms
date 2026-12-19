@@ -1,13 +1,18 @@
 import { useCallback, useMemo, useRef } from 'react'
-import { KeyboardAvoidingView, Pressable, ScrollView, Text, View } from 'react-native'
+import { KeyboardAvoidingView, Platform, Pressable, Text, View } from 'react-native'
+import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { Stack, router, useLocalSearchParams } from 'expo-router'
 import { useHeaderHeight } from 'expo-router/react-navigation'
 import Ionicons from '@expo/vector-icons/Ionicons'
 import { useTranslation } from 'react-i18next'
 import { lessonGate, lessonSequence, type LessonGate, type LessonOutline } from '@shared'
 import { useCourse, useCourseProgress, useMarkComplete } from '@/lib/api/learning'
+import { useStreak } from '@/lib/api/engage'
 import { useAuth } from '@/lib/auth'
 import { errorText } from '@/lib/errors'
+import { haptic } from '@/lib/haptics'
+import { XP } from '@/lib/gamify'
+import { useCelebrate } from '@/components/celebrate'
 import { ArticleView, LessonVideo, type PlayerHandle } from '@/components/lesson'
 import { LessonExtras } from '@/components/lessonExtras'
 import { QuizPlayer } from '@/components/QuizPlayer'
@@ -15,6 +20,7 @@ import { useContentGuard } from '@/components/protected'
 import { Button, Notice, Glyph } from '@/components/ui'
 import { Empty, Failed, Loading } from '@/components/states'
 import { useTheme } from '@/theme'
+import { RevealScrollView } from '@/components/reveal'
 
 /* One lesson: the video, article or quiz; Mark complete (& next);
    Previous / Next across modules; and the student's private note.
@@ -26,6 +32,11 @@ export default function Lesson() {
   const { state } = useAuth()
   const headerHeight = useHeaderHeight()
   useContentGuard()
+  const celebrate = useCelebrate()
+  const streak = useStreak()
+  /* Clear of iOS's floating tab bar (its height is in the bottom inset). */
+  const insets = useSafeAreaInsets()
+  const bottomInset = Platform.OS === 'ios' ? insets.bottom : 0
   /* The playing video, for bookmarks (set by LessonVideo once it has a player). */
   const playerRef = useRef<PlayerHandle | null>(null)
   const onPlayer = useCallback((h: PlayerHandle | null) => { playerRef.current = h }, [])
@@ -56,7 +67,7 @@ export default function Lesson() {
     <>
       <Stack.Screen options={{ title: course.data.course.title }} />
       <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding" keyboardVerticalOffset={headerHeight}>
-        <ScrollView contentContainerStyle={{ paddingBottom: 24 }} keyboardShouldPersistTaps="handled">
+        <RevealScrollView contentContainerStyle={{ paddingBottom: 24 }} keyboardShouldPersistTaps="handled">
           {gate !== 'open'
             ? <Locked gate={gate} />
             : lesson.type === 'video'
@@ -81,7 +92,22 @@ export default function Lesson() {
               </View>
             ) : (
               <Button title={next ? t('lesson.completeNext') : t('lesson.complete')} loading={complete.isPending}
-                onPress={() => complete.mutate(lesson.id, { onSuccess: () => { if (next) go(next) } })} />
+                onPress={() => complete.mutate(lesson.id, {
+                  onSuccess: r => {
+                    /* The results page: XP for the lesson (and the course bonus on the
+                       last one), the streak, the course so far; Continue moves on. */
+                    const finished = r?.status === 'completed'
+                    celebrate({ complete: {
+                      xp: XP.lesson + (finished ? XP.course : 0),
+                      streak: Math.max(1, streak.data?.currentStreak ?? 0),
+                      percent: Math.round(r?.progressPercent ?? 0),
+                      courseDone: finished,
+                      onContinue: () => { if (next) go(next) },
+                    } })
+                    void streak.refetch()
+                  },
+                  onError: () => haptic.warning(),
+                })} />
             ))}
             {complete.error && <Notice>{`${t('lesson.completeFailed')}: ${errorText(complete.error)}`}</Notice>}
 
@@ -99,10 +125,10 @@ export default function Lesson() {
 
             {canTrack && <LessonExtras key={lesson.id} lessonId={lesson.id} isVideo={lesson.type === 'video'} player={() => playerRef.current} />}
           </View>
-        </ScrollView>
+        </RevealScrollView>
 
         {/* Previous / Next stay in reach while the lesson scrolls. */}
-        <View style={{ flexDirection: 'row', gap: 10, paddingHorizontal: 16, paddingTop: 10, paddingBottom: 12,
+        <View style={{ flexDirection: 'row', gap: 10, paddingHorizontal: 16, paddingTop: 10, paddingBottom: 12 + bottomInset,
           backgroundColor: colors.bgSurface, borderTopWidth: 1, borderTopColor: colors.border }}>
           <NavButton label={t('lesson.previous')} icon="chevron-back" onPress={prev ? () => go(prev) : undefined} />
           <NavButton label={next ? next.title : t('lesson.next')} a11y={t('lesson.next')} icon="chevron-forward" trailing primary

@@ -1,7 +1,8 @@
 import { useMemo, useState } from 'react'
-import { Alert, KeyboardAvoidingView, Pressable, RefreshControl, ScrollView, Text, View } from 'react-native'
+import { Alert, KeyboardAvoidingView, Platform, Pressable, RefreshControl, Text, View } from 'react-native'
 import { Stack, router, useLocalSearchParams } from 'expo-router'
 import { useHeaderHeight } from 'expo-router/react-navigation'
+import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useTranslation } from 'react-i18next'
 import {
   durationLabel, lessonGate, lessonSequence, outlineOf, problemOf, resumeLesson,
@@ -17,13 +18,15 @@ import { useAuth } from '@/lib/auth'
 import { errorText } from '@/lib/errors'
 import { canSaveFiles, downloadAndShare } from '@/lib/files'
 import { haptic } from '@/lib/haptics'
-import { Avatar, Badge, Button, Card, Field, Glyph, IconButton, Notice, ProgressBar, Segmented } from '@/components/ui'
+import { Avatar, Badge, Button, Card, Chip, Field, Glyph, IconButton, Notice, ProgressBar, Reveal, Segmented } from '@/components/ui'
+import { LessonPath, type PathModule } from '@/components/path'
 import { CourseRow, StarInput, Stars } from '@/components/catalog'
 import { Img } from '@/components/media'
 import { CourseLiveClasses } from '@/components/schedule'
 import { Empty, Failed, Loading } from '@/components/states'
 import { useToast } from '@/components/toast'
 import { useTheme } from '@/theme'
+import { RevealScrollView } from '@/components/reveal'
 
 const TYPE_ICON = { video: 'play-circle-outline', article: 'document-text-outline', quiz: 'help-circle-outline' } as const
 type Tab = 'curriculum' | 'about' | 'reviews'
@@ -45,6 +48,10 @@ export default function CoursePage() {
 
   const course = useCourse(slug)
   const headerHeight = useHeaderHeight()
+  /* On iOS the system tab bar floats over the screen; its height is in the
+     bottom inset, so the action bar sits above it. Android's bar takes its own space. */
+  const insets = useSafeAreaInsets()
+  const bottomInset = Platform.OS === 'ios' ? insets.bottom : 0
   /* /progress refuses students who are not approved; they browse the outline. */
   const progress = useCourseProgress(slug, approved)
   const enroll = useEnrollFree(slug ?? '')
@@ -87,14 +94,14 @@ export default function CoursePage() {
       <Stack.Screen options={{ title: '', headerRight: () => <FavoriteHeart course={c} /> }} />
       {/* The review comment and its Post button must stay above the keyboard. */}
       <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding" keyboardVerticalOffset={headerHeight}>
-      <ScrollView keyboardShouldPersistTaps="handled"
-        contentContainerStyle={{ paddingBottom: action ? 104 : 32 }}
+      <RevealScrollView keyboardShouldPersistTaps="handled"
+        contentContainerStyle={{ paddingBottom: (action ? 104 : 32) + bottomInset }}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void refresh()} tintColor={colors.primary} />}>
         <Hero course={c} lessons={seq.length} />
 
         <View style={{ padding: 16, gap: 16 }}>
           {pending && <Notice tone="info">{t('learning.pendingBody')}</Notice>}
-          {enrolled && <EnrolledPanel progress={progress.data!} title={c.title} total={seq.length} />}
+          {enrolled && <Reveal index={0}><EnrolledPanel progress={progress.data!} title={c.title} total={seq.length} /></Reveal>}
           {!enrolled && approved && !c.isFree && <Notice tone="info">{t('catalog.paidNotice')}</Notice>}
           {enrolled && <ExamCard courseId={c.id} slug={slug!} />}
           {enrolled && <CourseLiveClasses courseId={c.id} />}
@@ -110,11 +117,11 @@ export default function CoursePage() {
           {tab === 'about' && <About course={c} slug={slug!} />}
           {tab === 'reviews' && <Reviews course={c} slug={slug!} canWrite={enrolled} />}
         </View>
-      </ScrollView>
+      </RevealScrollView>
       </KeyboardAvoidingView>
 
       {action && (
-        <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: 16, paddingTop: 12, paddingBottom: 12,
+        <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: 16, paddingTop: 12, paddingBottom: 12 + bottomInset,
           backgroundColor: colors.bgSurface, borderTopWidth: 1, borderTopColor: colors.border }}>
           {action}
         </View>
@@ -255,13 +262,42 @@ function Curriculum({ detail, progress, enrollmentStatus, onOpen, resumeId }: {
   const { colors, fonts, radius } = useTheme()
   const modules = useMemo(() => outlineOf(detail), [detail])
   const done = useMemo(() => new Set(progress?.completedLessons ?? []), [progress])
+  /* The path by default, as a game; the list for scanning titles and times. */
+  const [view, setView] = useState<'path' | 'list'>('path')
   if (!modules.length) return <Empty icon="list-outline" title={t('lesson.notFound')} />
+
+  const toggle = (
+    <View style={{ flexDirection: 'row', justifyContent: 'flex-end', gap: 8 }}>
+      <Chip label={t('path.viewPath')} active={view === 'path'} onPress={() => { haptic.select(); setView('path') }} />
+      <Chip label={t('path.viewList')} active={view === 'list'} onPress={() => { haptic.select(); setView('list') }} />
+    </View>
+  )
+
+  if (view === 'path') {
+    /* The lesson to do next: the one to resume, else the first open one not done. */
+    const all = modules.flatMap(m => m.lessons)
+    const current = progress?.isEnrolled
+      ? (resumeId && !done.has(resumeId) ? resumeId : all.find(l => !done.has(l.id) && lessonGate(l, progress, enrollmentStatus as never) === 'open')?.id)
+      : undefined
+    const pathModules: PathModule[] = modules.map(m => ({
+      id: m.section.id,
+      title: m.section.title || t('learning.untitledModule'),
+      lessons: m.lessons.map(l => ({
+        lesson: l,
+        state: done.has(l.id) ? 'done' : l.id === current ? 'current'
+          : lessonGate(l, progress, enrollmentStatus as never) === 'open' ? 'open' : 'locked',
+      })),
+    }))
+    return <View style={{ gap: 14 }}>{toggle}<LessonPath modules={pathModules} onOpen={onOpen} /></View>
+  }
+
   return (
     <View style={{ gap: 18 }}>
+      {toggle}
       {modules.map((m, mi) => {
         const finished = m.lessons.filter(l => done.has(l.id)).length
         return (
-          <View key={m.section.id || `_${mi}`} style={{ gap: 8 }}>
+          <Reveal key={m.section.id || `_${mi}`} index={mi} style={{ gap: 8 }}>
             <View style={{ flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: 8 }}>
               <Text accessibilityRole="header" style={{ flex: 1, fontFamily: fonts.display, fontSize: 17, color: colors.heading }}>
                 {m.section.title || t('learning.untitledModule')}
@@ -298,7 +334,7 @@ function Curriculum({ detail, progress, enrollmentStatus, onOpen, resumeId }: {
                 )
               })}
             </View>
-          </View>
+          </Reveal>
         )
       })}
     </View>

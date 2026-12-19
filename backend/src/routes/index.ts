@@ -42,6 +42,7 @@ import documentRoutes    from './documents.routes.ts'
 import classAssignmentRoutes from './classAssignments.routes.ts'
 import instructorReviewRoutes from './instructorReviews.routes.ts'
 import chatRoutes from './chat.routes.ts'
+import reelRoutes, { reelAdminRoutes } from './reels.routes.ts'
 import appRoutes from './app.routes.ts'
 import pushRoutes from './push.routes.ts'
 import portalRoutes        from './portal.routes.ts'
@@ -97,6 +98,7 @@ router.use('/categories',  categoryRoutes)
 router.use('/enrollments', enrollmentRoutes)
 router.use('/lessons',     lessonRoutes)
 router.use('/reviews',     reviewRoutes)
+router.use('/admin/reels',   reelAdminRoutes)   // before /admin: its own session check
 router.use('/admin',         adminRoutes)
 router.use('/public/checkout', guestCheckoutRoutes)    // buying a course on /explore with no account
 router.use('/public/programs', programPublicRoutes)   // a programme's shareable link (no sign-in)
@@ -149,6 +151,7 @@ router.use('/documents',       documentRoutes)
 router.use('/class-assignments', classAssignmentRoutes)
 router.use('/instructor-reviews', instructorReviewRoutes)
 router.use('/chat', chatRoutes)
+router.use('/reels', reelRoutes)
 router.use('/app', appRoutes)
 router.use('/push-tokens', pushRoutes)
 

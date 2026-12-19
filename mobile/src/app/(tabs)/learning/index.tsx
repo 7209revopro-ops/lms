@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { FlatList, Pressable, RefreshControl, ScrollView, Text, View } from 'react-native'
+import { Pressable, RefreshControl, ScrollView, Text, View } from 'react-native'
 import { router } from 'expo-router'
 import { useTranslation } from 'react-i18next'
 import { bucketOf, type LearningBucket, type MyEnrollment } from '@shared'
@@ -10,6 +10,7 @@ import { Img } from '@/components/media'
 import { ExploreCatalog } from '@/components/explore'
 import { Empty, Failed, Loading } from '@/components/states'
 import { useTheme } from '@/theme'
+import { RevealFlatList } from '@/components/reveal'
 
 type Filter = 'all' | LearningBucket
 type View_ = 'mine' | 'explore'
@@ -72,7 +73,7 @@ function MyCourses({ header, onExplore }: { header: React.ReactElement; onExplor
   )
 
   return (
-    <FlatList
+    <RevealFlatList
       data={enrollments.isLoading || (enrollments.error && !enrollments.data) ? [] : rows}
       keyExtractor={e => e.id}
       contentContainerStyle={{ padding: 16, gap: 12, flexGrow: 1 }}

@@ -39,14 +39,24 @@ export function Empty({ title, body, icon, action, compact }: {
   const { colors, fonts } = useTheme()
   return (
     <View style={{ paddingVertical: compact ? 8 : 40, paddingHorizontal: 16, gap: compact ? 4 : 8, alignItems: 'center' }}>
-      {icon && (
-        <View style={{ width: compact ? 48 : 64, height: compact ? 48 : 64, borderRadius: 32, marginBottom: compact ? 4 : 6, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.primaryLight }}>
-          <Glyph name={icon} size={compact ? 22 : 28} color={colors.primary} />
+      {/* A medal: soft rings round a white coin standing on its lip. */}
+      {icon && (compact ? (
+        <View style={{ width: 52, height: 52, borderRadius: 26, marginBottom: 4, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.primaryLight }}>
+          <Glyph name={icon} size={24} color={colors.primary} />
         </View>
-      )}
-      <Text style={{ fontFamily: fonts.semibold, fontSize: 16, color: colors.textPrimary, textAlign: 'center' }}>{title}</Text>
+      ) : (
+        <View style={{ width: 128, height: 128, borderRadius: 64, marginBottom: 8, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.primaryLight }}>
+          <View style={{ width: 84, height: 84, borderRadius: 42, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.bgSurface,
+            borderWidth: 2, borderColor: colors.border, borderBottomWidth: 6, transform: [{ rotate: '-8deg' }] }}>
+            <Glyph name={icon} size={38} color={colors.primary} />
+          </View>
+          <View style={{ position: 'absolute', right: 14, top: 18, width: 10, height: 10, borderRadius: 5, backgroundColor: '#FCD34D' }} />
+          <View style={{ position: 'absolute', left: 16, bottom: 22, width: 7, height: 7, borderRadius: 4, backgroundColor: colors.accentFrom }} />
+        </View>
+      ))}
+      <Text style={{ fontFamily: compact ? fonts.semibold : fonts.display, fontSize: compact ? 16 : 20, color: colors.heading, textAlign: 'center' }}>{title}</Text>
       {body && <Text style={{ fontFamily: fonts.body, fontSize: 14, lineHeight: 20, color: colors.textMuted, textAlign: 'center' }}>{body}</Text>}
-      {action && <View style={{ marginTop: 8, alignSelf: 'stretch' }}><Button variant="ghost" title={action.label} onPress={action.onPress} /></View>}
+      {action && <View style={{ marginTop: 12, alignSelf: 'stretch' }}><Button variant={compact ? 'ghost' : 'primary'} title={action.label} onPress={action.onPress} /></View>}
     </View>
   )
 }

@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Alert, Pressable, RefreshControl, ScrollView, Text, View } from 'react-native'
+import { Alert, Pressable, RefreshControl, Text, View } from 'react-native'
 import { router } from 'expo-router'
 import { useTranslation } from 'react-i18next'
 import { levelHeld, unlockRequest, type JourneyLevel } from '@shared'
@@ -11,6 +11,7 @@ import { Img } from '@/components/media'
 import { Empty, Failed, Loading } from '@/components/states'
 import { useToast } from '@/components/toast'
 import { useTheme } from '@/theme'
+import { RevealScrollView } from '@/components/reveal'
 
 /* Your journey — the website's Class Schedule journey (2026-10-21): each
    programme's courses as levels. A level you hold opens its classes; one you
@@ -27,7 +28,7 @@ export default function JourneyScreen() {
   const programmes = (j.data?.programmes ?? []).filter(p => p.levels.length)
 
   return (
-    <ScrollView contentContainerStyle={{ padding: 16, gap: 22, flexGrow: 1 }}
+    <RevealScrollView contentContainerStyle={{ padding: 16, gap: 22, flexGrow: 1 }}
       refreshControl={<RefreshControl refreshing={j.isRefetching} onRefresh={() => void j.refetch()} tintColor={colors.primary} />}>
       {!programmes.length && <Empty icon="trail-sign-outline" title={t('journey.none')} body={t('journey.noneBody')} />}
       {programmes.map(p => (
@@ -44,7 +45,7 @@ export default function JourneyScreen() {
           )}
         </View>
       ))}
-    </ScrollView>
+    </RevealScrollView>
   )
 }
 

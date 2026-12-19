@@ -9,6 +9,7 @@ import * as Notifications from 'expo-notifications'
 import { useFonts } from 'expo-font'
 import { DMSans_400Regular, DMSans_500Medium, DMSans_600SemiBold, DMSans_700Bold } from '@expo-google-fonts/dm-sans'
 import { BricolageGrotesque_700Bold } from '@expo-google-fonts/bricolage-grotesque'
+import { DancingScript_700Bold } from '@expo-google-fonts/dancing-script'
 import * as Sentry from '@sentry/react-native'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context'
@@ -17,15 +18,21 @@ import { AuthProvider, useAuth } from '@/lib/auth'
 import { useAppGate } from '@/lib/appConfig'
 import { registerForPush, screenForNotification } from '@/lib/push'
 import { restoreThemePref } from '@/lib/themePref'
+import { restoreSoundPref } from '@/lib/sound'
 import { env } from '@/lib/env'
 import { appVersion } from '@/lib/device'
 import { Body, Button, Screen, Title } from '@/components/ui'
 import { ToastProvider } from '@/components/toast'
+import { CelebrateProvider } from '@/components/celebrate'
+import { Intro, useIntroSeen } from '@/components/intro'
+import { LaunchSplash } from '@/components/launch'
 import { useTheme } from '@/theme'
+import { useStackTransitions } from '@/lib/transitions'
 
 void SplashScreen.preventAutoHideAsync()
 /* The student's light / dark choice, back before the first screen draws. */
 void restoreThemePref()
+void restoreSoundPref()
 
 /* A link that opens the app straight on a class, the bookings or the
    notifications (a Join button, a push) still has the tabs under it, so Back
@@ -93,6 +100,8 @@ function RootNavigator() {
   const { colors, scheme } = useTheme()
   const insets = useSafeAreaInsets()
   const { t } = useTranslation()
+  const [introSeen, introDone] = useIntroSeen()
+  const transitions = useStackTransitions()
 
   useEffect(() => {
     if (state.status !== 'booting') void SplashScreen.hideAsync()
@@ -106,6 +115,9 @@ function RootNavigator() {
   if (state.status === 'unreachable') return <UnreachableScreen />
 
   const signedIn = state.status === 'signedIn'
+  /* First run, signed out: the intro, once, before sign-in. */
+  if (!signedIn && introSeen === null) return null
+  if (!signedIn && !introSeen) return <><StatusBar style={scheme === 'dark' ? 'light' : 'dark'} /><Intro onDone={introDone} /></>
   const detail = {
     headerShown: true,
     headerBackTitle: 'Back',
@@ -120,7 +132,7 @@ function RootNavigator() {
     <>
       <StatusBar style={scheme === 'dark' ? 'light' : 'dark'} />
       <PushBridge signedIn={signedIn} />
-      <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bgPage } }}>
+      <Stack screenOptions={{ ...transitions, headerShown: false, contentStyle: { backgroundColor: colors.bgPage } }}>
         <Stack.Protected guard={signedIn}>
           <Stack.Screen name="(tabs)" />
           {/* Pushed over the tabs, with a native header and back button. */}
@@ -142,9 +154,15 @@ function RootNavigator() {
   )
 }
 
+/* The opening animation, over everything, once the app knows who is signed in. */
+function Launch() {
+  const { state } = useAuth()
+  return <LaunchSplash ready={state.status !== 'booting'} />
+}
+
 function RootLayout() {
   const [fontsLoaded] = useFonts({
-    DMSans_400Regular, DMSans_500Medium, DMSans_600SemiBold, DMSans_700Bold, BricolageGrotesque_700Bold,
+    DMSans_400Regular, DMSans_500Medium, DMSans_600SemiBold, DMSans_700Bold, BricolageGrotesque_700Bold, DancingScript_700Bold,
   })
   if (!fontsLoaded) return null
   return (
@@ -152,7 +170,10 @@ function RootLayout() {
       <QueryClientProvider client={queryClient}>
         <AuthProvider>
           <ToastProvider>
-            <RootNavigator />
+            <CelebrateProvider>
+              <RootNavigator />
+              <Launch />
+            </CelebrateProvider>
           </ToastProvider>
         </AuthProvider>
       </QueryClientProvider>
