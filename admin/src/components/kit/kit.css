@@ -1,0 +1,43 @@
+/* The admin's design tokens (2026-12 redesign). Everything redesigned sits
+   inside <KitRoot> (.kit) and takes its colours from here, through the `k-*`
+   Tailwind colours. Pages not yet redesigned are untouched: nothing below
+   applies outside .kit. Guide: docs/admin-design.md. */
+.kit {
+  color-scheme: light;
+  --k-page: #f5f6f8;   --k-card: #ffffff;   --k-raise: #f0f2f5;
+  --k-line: #e1e5eb;   --k-strong: #8a93a3;
+  --k-ink: #12151f;    --k-ink2: #454d5e;   --k-mute: #626b7c;
+  --k-blue: #0057b8;   --k-link: #0057b8;   --k-tint: #e6f0fb;
+  --k-green: #0a6b4a;  --k-green-bg: #e1f4eb;
+  --k-amber: #7d4e00;  --k-amber-bg: #fdf0d5;
+  --k-red: #b02318;    --k-red-bg: #fce9e7;  --k-red-fill: #b42318;
+  --k-shade: rgba(15, 20, 32, 0.42);
+  --k-shadow: 0 12px 40px rgba(15, 20, 32, 0.16);
+  color: var(--k-ink);
+  font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
+  font-size: 14px;
+  line-height: 1.5;
+}
+.kit[data-theme='dark'] {
+  color-scheme: dark;
+  --k-page: #0e1118;   --k-card: #161a23;   --k-raise: #1f2530;
+  --k-line: #2a313f;   --k-strong: #6f7a8e;
+  --k-ink: #eceef3;    --k-ink2: #bcc3d1;   --k-mute: #98a1b3;
+  --k-blue: #0b63c5;   --k-link: #82b7f7;   --k-tint: #17304e;
+  --k-green: #6fdcb0;  --k-green-bg: #12362a;
+  --k-amber: #f5c469;  --k-amber-bg: #3b2c10;
+  --k-red: #ff9c92;    --k-red-bg: #451d1a;
+  --k-shade: rgba(0, 0, 0, 0.6);
+  --k-shadow: 0 12px 40px rgba(0, 0, 0, 0.5);
+}
+.kit :focus-visible { outline: 2px solid var(--k-link); outline-offset: 1px; }
+.kit ::selection { background: var(--k-tint); color: var(--k-ink); }
+.kit ::-webkit-scrollbar { width: 10px; height: 10px; }
+.kit ::-webkit-scrollbar-thumb { background: var(--k-line); border: 2px solid var(--k-card); }
+.kit ::-webkit-scrollbar-thumb:hover { background: var(--k-strong); }
+/* globals.css forces dark native date pickers for the old pages. */
+.kit input[type] { color-scheme: inherit; }
+.kit input[type='checkbox'] { accent-color: var(--k-blue); }
+.kit dialog, .kit [popover] { color: inherit; border: 0; padding: 0; background: var(--k-card); }
+.kit dialog::backdrop { background: var(--k-shade); }
+.kit [popover] { position: fixed; inset: auto; margin: 0; border: 1px solid var(--k-line); border-radius: 12px; box-shadow: var(--k-shadow); }

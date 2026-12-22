@@ -31,6 +31,13 @@ const config: Config = {
         success:   { DEFAULT: '#0ECC8E', light: '#E6FAF4' },
         warning:   { DEFAULT: '#F59E0B', light: '#FEF3C7' },
         danger:    { DEFAULT: '#EF4444', light: '#FEE2E2' },
+        /* The redesign's colours, light and dark — values in components/kit/kit.css. */
+        k: {
+          page: 'var(--k-page)', card: 'var(--k-card)', raise: 'var(--k-raise)', line: 'var(--k-line)', strong: 'var(--k-strong)',
+          ink: 'var(--k-ink)', ink2: 'var(--k-ink2)', mute: 'var(--k-mute)', blue: 'var(--k-blue)', link: 'var(--k-link)', tint: 'var(--k-tint)',
+          green: 'var(--k-green)', 'green-bg': 'var(--k-green-bg)', amber: 'var(--k-amber)', 'amber-bg': 'var(--k-amber-bg)',
+          red: 'var(--k-red)', 'red-bg': 'var(--k-red-bg)', 'red-fill': 'var(--k-red-fill)',
+        },
         surface:   '#FFFFFF',
         page:      '#F4F5F8',
         border:    '#E4E7ED',
