@@ -117,6 +117,7 @@
     "test:programinstructors": "bun src/tests/programinstructors.suite.ts",
     "test:chat": "bun src/tests/chat.suite.ts",
     "test:reels": "bun src/tests/reels.suite.ts",
+    "test:classnotices": "bun --no-env-file src/tests/classnotices.suite.ts",
     "test:hybridclass": "bun --no-env-file src/tests/hybridclass.suite.ts",
     "test:mobileauth": "bun --no-env-file src/tests/mobileauth.suite.ts",
     "test:mobilelearning": "bun --no-env-file src/tests/mobilelearning.suite.ts",

@@ -59,7 +59,11 @@ export function appPathFor(urlOrPath: string): string | null {
       const conv = p.query.get('c')
       return conv && ID.test(conv) ? `/messages?c=${enc(conv)}` : '/messages'
     }
-    case 'class-bookings': return '/schedule'
+    case 'class-bookings': {
+      /* "You haven't booked this one": straight to the class it names. */
+      const cls = p.query.get('class')
+      return cls && ID.test(cls) ? `/class/${enc(cls)}` : '/schedule'
+    }
     case 'my-bookings': return '/bookings'
     case 'live-classes':
       /* /live-classes/:id and /live-classes/:id/watch — the class screen has the

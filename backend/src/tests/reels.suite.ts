@@ -84,7 +84,7 @@ const code = (r: { body: any }) => r.body?.error?.code
 const MP4 = Buffer.concat([Buffer.from([0, 0, 0, 0x18]), Buffer.from('ftypmp42'), Buffer.alloc(64, 1)])
 const form = (bytes: Buffer, type = 'video/mp4', caption = 'My first reel') => {
   const f = new FormData()
-  f.append('video', new Blob([bytes], { type }), type === 'video/quicktime' ? 'clip.mov' : 'clip.mp4')
+  f.append('video', new Blob([new Uint8Array(bytes)], { type }), type === 'video/quicktime' ? 'clip.mov' : 'clip.mp4')
   f.append('caption', caption)
   return f
 }

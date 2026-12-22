@@ -43,6 +43,9 @@ export default function ClassDetail() {
   /* A failed load is not "this class is gone" — say so, with a retry (the
      class-schedule silent-error lesson). */
   if (!lc && classes.error) return <><Stack.Screen options={{ title: '' }} /><Failed error={classes.error} onRetry={() => void classes.refetch()} /></>
+  /* Tapped from "new class scheduled", it can be newer than the list on this
+     phone: wait for the fresh list before saying it is gone. */
+  if (!lc && classes.isFetching) return <><Stack.Screen options={{ title: '' }} /><Loading /></>
   if (!lc) return <><Stack.Screen options={{ title: '' }} /><Empty icon="calendar-clear-outline" title={t('classes.gone')} /></>
 
   /* Same-slot rule: another seat held in this class's weekly group. */

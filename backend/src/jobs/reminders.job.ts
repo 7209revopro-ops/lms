@@ -484,6 +484,145 @@ export async function runTodaysClassesWhatsApp(academySlug: string, now = new Da
   }
 }
 
+/* ── Today's classes they have NOT booked (bell + push) ─────────────
+   At 8 AM in each academy, every student with a class today that they could
+   still book, and never have, gets ONE notice listing them. Everything else
+   in this file is about seats already held; this is the only one that tells a
+   student about a class they would otherwise miss.
+
+   Only what they can act on: the booking route's own rules decide — academy,
+   enrolment and module (entitlementFrom), the cut-off (isBookingOpen), a free
+   seat, an approved account with its registration done. Never nagged about:
+     · a class they have any booking for, cancelled included — they chose;
+     · a class whose twin (in person / online) they hold;
+     · another slot of a class they already hold a seat in (same course,
+       module and title): the app offers one seat per series.
+
+   Once per student per day: the claim is a MutexModel row, which expires on
+   its own, so a re-run or a second instance sends nothing twice. */
+export async function runTodaysUnbookedNotice(academySlug: string, now = new Date()): Promise<number> {
+  let sent = 0
+  try {
+    const { ClassBookingModel, EnrollmentModel, LiveClassModel, MutexModel, UserModel } = await import('@/models/schema.ts')
+    const { zoneForAcademy } = await import('@/utils/academyClock.ts')
+    const { zoneDateKey, zoneDayBounds } = await import('@/utils/zoneDay.ts')
+    const { doorsFor, entitlementFrom } = await import('@/services/classEntitlement.service.ts')
+    const { bookingClosesAt, isBookingOpen } = await import('@/utils/liveStatus.ts')
+    await warmSlugs()
+    const zone = zoneForAcademy(academySlug)
+    const day  = zoneDateKey(now, zone)
+    const { start, end } = zoneDayBounds(day, zone)
+
+    type Cls = {
+      _id: unknown; title: string; scheduledStart: Date; isOnline?: boolean; hybridPairId?: unknown
+      bookedCount?: number; sessionCapacity?: number
+      organizationId?: unknown; courseId?: unknown; sectionId?: unknown
+      guestCohorts?: Array<{ organizationId?: unknown; courseId?: unknown; sectionId?: unknown }>
+    }
+    const classes = (await LiveClassModel.find({
+      scheduledStart: { $gte: now, $lt: end },
+      status: { $nin: ['cancelled', 'ended'] },
+    }).select('title scheduledStart isOnline hybridPairId bookedCount sessionCapacity organizationId courseId sectionId guestCohorts')
+      .sort({ scheduledStart: 1 }).lean() as unknown as Cls[])
+      .filter(c => isBookingOpen(c.scheduledStart, now.getTime(), c.isOnline) && (c.bookedCount ?? 0) < (c.sessionCapacity ?? 0))
+    if (!classes.length) return 0
+
+    /* Who is enrolled on any course one of these classes is open to. */
+    const courseIds = [...new Set(classes.flatMap(c => doorsFor(c).map(d => d.courseId)).filter((x): x is string => !!x))]
+    const enrolments = await EnrollmentModel.find({ courseId: { $in: courseIds }, status: { $ne: 'dropped' } })
+      .select('userId courseId blockedLessons').lean() as Array<{ _id: unknown; userId: unknown; courseId: unknown; blockedLessons?: unknown[] }>
+    const indexOf = new Map<string, Map<string, { id: string; blockedLessons: string[] }>>()
+    for (const e of enrolments) {
+      const k = String(e.userId)
+      const idx = indexOf.get(k) ?? new Map<string, { id: string; blockedLessons: string[] }>()
+      idx.set(String(e.courseId), { id: String(e._id), blockedLessons: (e.blockedLessons ?? []).map(String) })
+      indexOf.set(k, idx)
+    }
+    const students = (await UserModel.find({
+      _id: { $in: [...indexOf.keys()] }, role: 'student', isActive: { $ne: false },
+      enrollmentStatus: { $nin: ['pending', 'rejected', 'cancelled'] }, registrationDue: { $ne: true },
+    }).select('organizationId').lean() as Array<{ _id: unknown; organizationId?: unknown }>)
+      /* No academy on the account → the default one (Dubai), like every clock here. */
+      .filter(u => (orgSlugFor(u.organizationId) ?? 'dubai') === academySlug)
+    if (!students.length) return 0
+
+    /* Every seat they have from today on, and every row for today's classes. */
+    const seriesOf = (c: { title: string; courseId?: unknown; sectionId?: unknown }) =>
+      `${String(c.courseId ?? '')}|${String(c.sectionId ?? '')}|${c.title.trim().toLowerCase()}`
+    const rows = await ClassBookingModel.find({ userId: { $in: students.map(u => u._id) } })
+      .select('userId liveClassId status')
+      .populate({ path: 'liveClassId', select: 'title courseId sectionId hybridPairId scheduledStart status', match: { scheduledStart: { $gte: start } } })
+      .lean() as unknown as Array<{ userId: unknown; status: string; liveClassId: (Cls & { status: string }) | null }>
+    const mine = new Map<string, { ids: Set<string>; pairs: Set<string>; series: Set<string> }>()
+    for (const b of rows) {
+      const c = b.liveClassId
+      if (!c) continue
+      const k = String(b.userId)
+      const m = mine.get(k) ?? { ids: new Set<string>(), pairs: new Set<string>(), series: new Set<string>() }
+      m.ids.add(String(c._id))
+      if ((b.status === 'booked' || b.status === 'attended') && c.status !== 'cancelled') {
+        if (c.hybridPairId) m.pairs.add(String(c.hybridPairId))
+        m.series.add(seriesOf(c))
+      }
+      mine.set(k, m)
+    }
+
+    for (const u of students) {
+      const userId = String(u._id)
+      const held   = mine.get(userId)
+      const org    = u.organizationId ? String(u.organizationId) : null
+      const open   = classes.filter(c =>
+        !held?.ids.has(String(c._id))
+        && !(c.hybridPairId && held?.pairs.has(String(c.hybridPairId)))
+        && !held?.series.has(seriesOf(c))
+        && doorsFor(c).some(d => d.courseId)
+        && entitlementFrom(c, indexOf.get(userId)!, org).ok)
+      if (!open.length) continue
+
+      const key = `unbooked-today:${userId}:${day}`
+      try {
+        await MutexModel.create({ key, expiresAt: new Date(end.getTime() + 24 * 60 * 60_000) })
+      } catch (err) {
+        if ((err as { code?: number }).code === 11000) continue   // already told today
+        throw err
+      }
+
+      /* Two slots of one class today are one class with two times. */
+      const bySeries = new Map<string, Cls[]>()
+      for (const c of open) bySeries.set(seriesOf(c), [...(bySeries.get(seriesOf(c)) ?? []), c])
+      const list = [...bySeries.values()]
+      const times = (cs: Cls[]) => [...new Set(cs.map(c => fmtTime(new Date(c.scheduledStart), academySlug)))].join(' or ')
+      const first = open[0]!
+      const more  = list.length - 5
+      try {
+        await notifSvc.create(userId, open.length === 1
+          ? {
+              kind:  'class-reminder',
+              title: `Not booked yet: ${first.title} today at ${fmtTime(new Date(first.scheduledStart), academySlug)}`,
+              body:  `Seats are open until ${fmtTime(bookingClosesAt(first.scheduledStart, first.isOnline), academySlug)}. Tap to see the class and book.`,
+              /* The app opens the class itself; the website, its schedule. */
+              link:  `${SCHEDULE_LINK}&class=${String(first._id)}`,
+            }
+          : {
+              kind:  'class-reminder',
+              title: list.length === 1 ? `Not booked yet: ${first.title} today` : `${list.length} classes today you haven't booked`,
+              body:  [...list.slice(0, 5).map(cs => `${times(cs)} · ${cs[0]!.title}`), ...(more > 0 ? [`+ ${more} more`] : [])].join('\n'),
+              link:  SCHEDULE_LINK,
+            })
+        sent++
+      } catch (err) {
+        /* Not told after all — let a re-run try again. */
+        await MutexModel.deleteOne({ key }).catch(() => {})
+        logger.error({ err, userId }, '[Reminders] unbooked-today notice failed')
+      }
+    }
+    if (sent) logger.info(`[Reminders] Today's unbooked classes (${academySlug}): ${sent} students told`)
+  } catch (err) {
+    logger.error({ err, academySlug }, '[Reminders] unbooked-today job error')
+  }
+  return sent
+}
+
 /* ── Pre-session job (30 min) ────────────────────────── */
 export async function runPreSessionReminders(): Promise<void> {
   try {
@@ -1471,6 +1610,10 @@ export function startReminderJobs(): void {
   // clock is Dubai's, so Bangalore's 8 AM (IST) is 6:30 here.
   cron.schedule('0 8 * * *', exclusive('todays-classes-dubai', () => runTodaysClassesWhatsApp('dubai')))
   cron.schedule('30 6 * * *', exclusive('todays-classes-bangalore', () => runTodaysClassesWhatsApp('bangalore')))
+
+  // The same 8 AM: classes today they could still book and have not (bell + push).
+  cron.schedule('0 8 * * *', exclusive('unbooked-today-dubai', () => runTodaysUnbookedNotice('dubai').then(() => undefined)))
+  cron.schedule('30 6 * * *', exclusive('unbooked-today-bangalore', () => runTodaysUnbookedNotice('bangalore').then(() => undefined)))
 
   // Every 5 min — pre-session reminders (25–35 min window, NO link).
   // Must run at the window's resolution; an hourly job would miss most sessions
