@@ -1,10 +1,11 @@
 import { useState } from 'react'
+import { Image, View } from 'react-native'
 import { router, useLocalSearchParams } from 'expo-router'
 import { useTranslation } from 'react-i18next'
 import { requestPasswordReset } from '@/lib/api/account'
 import { errorText } from '@/lib/errors'
-import { Body, Button, Field, Notice, Screen, Title } from '@/components/ui'
-import { Empty } from '@/components/states'
+import { Button, Field, Notice, Screen } from '@/components/ui'
+import { Hero } from '@/components/hero'
 
 /* Forgot password — asks the server to email a reset link. The link opens
    the website's reset page (it carries a one-hour token); the student then
@@ -32,10 +33,18 @@ export default function Forgot() {
     }
   }
 
+  const logo = (
+    <View style={{ alignItems: 'flex-start', marginTop: 24 }}>
+      <Image source={require('../../../assets/icon.png')} style={{ width: 56, height: 56, borderRadius: 14 }} accessibilityIgnoresInvertColors />
+    </View>
+  )
+
   if (sentTo) {
     return (
       <Screen>
-        <Empty icon="mail-open-outline" title={t('forgot.title')} body={t('forgot.sent', { email: sentTo })} />
+        {logo}
+        {/* A new key so the medal springs in again for the good news. */}
+        <Hero key="sent" icon="mail-open" face="#0E7C8C" lip="#095863" title={t('forgot.title')} body={t('forgot.sent', { email: sentTo })} />
         <Button title={t('forgot.back')} onPress={() => router.back()} />
       </Screen>
     )
@@ -43,8 +52,8 @@ export default function Forgot() {
 
   return (
     <Screen>
-      <Title>{t('forgot.title')}</Title>
-      <Body>{t('forgot.body')}</Body>
+      {logo}
+      <Hero key="ask" icon="key" face="#0057B8" lip="#003D80" title={t('forgot.title')} body={t('forgot.body')} />
       <Field label={t('auth.email')} value={email} onChangeText={setEmail} autoFocus={!email}
         autoCapitalize="none" autoComplete="email" keyboardType="email-address" textContentType="emailAddress"
         returnKeyType="send" onSubmitEditing={() => void send()} invalid={!!error} />

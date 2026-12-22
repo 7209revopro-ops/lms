@@ -1,9 +1,12 @@
 import { useState } from 'react'
+import { Image, View } from 'react-native'
 import { router } from 'expo-router'
 import { useTranslation } from 'react-i18next'
 import { useAuth } from '@/lib/auth'
 import { handleSignInError } from '@/lib/authErrors'
-import { Body, Button, Field, Notice, Screen, Title } from '@/components/ui'
+import { Button, Field, Notice, Reveal, Screen } from '@/components/ui'
+import { Hero } from '@/components/hero'
+import { CodeBoxes } from '@/components/codeBoxes'
 
 /* Passwordless sign-in: many students joined through sales and never set a
    password — the email code is their way in. */
@@ -33,19 +36,21 @@ export default function CodeSignIn() {
 
   return (
     <Screen>
-      <Title>{t('auth.codeTitle')}</Title>
-      <Body>{t('auth.codeSubtitle')}</Body>
+      <View style={{ alignItems: 'flex-start', marginTop: 24 }}>
+        <Image source={require('../../../assets/icon.png')} style={{ width: 56, height: 56, borderRadius: 14 }} accessibilityIgnoresInvertColors />
+      </View>
+      <Hero icon={sent ? 'mail-open' : 'mail'} face="#0057B8" lip="#003D80" title={t('auth.codeTitle')} body={t('auth.codeSubtitle')} />
       <Field label={t('auth.email')} value={email} onChangeText={v => { setEmail(v); setSent(false) }}
         autoCapitalize="none" autoComplete="email" keyboardType="email-address" textContentType="emailAddress"
         editable={!busy} />
       {sent && (
-        <>
+        <Reveal style={{ gap: 16 }}>
           <Notice tone="info">{t('auth.codeSent', { email: email.trim() })}</Notice>
           {/* Digits only, so a pasted "123 456" still works. */}
-          <Field label={t('auth.code')} value={code} onChangeText={v => setCode(v.replace(/\D/g, '').slice(0, 6))}
+          <CodeBoxes label={t('auth.code')} value={code} onChangeText={v => setCode(v.replace(/\D/g, '').slice(0, 6))}
             keyboardType="number-pad" autoComplete="one-time-code" textContentType="oneTimeCode"
             returnKeyType="go" onSubmitEditing={() => void verify()} />
-        </>
+        </Reveal>
       )}
       {error && <Notice>{error}</Notice>}
       {sent
