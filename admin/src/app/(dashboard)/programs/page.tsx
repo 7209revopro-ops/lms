@@ -1,17 +1,20 @@
 'use client'
 
 import { useMemo, useState } from 'react'
-import { CalendarClock, Plus, Repeat, Square, UserMinus, UserPlus, X } from 'lucide-react'
-import { PageHeader } from '@/components/ui/PageHeader'
-import Spinner from '@/components/ui/Spinner'
+import { CalendarClock, Check, Copy, Plus, Square, UserMinus, UserPlus, X } from 'lucide-react'
 import { useCurrentUser } from '@/lib/api/user'
 import { useMentorCalendar } from '@/lib/api/mentorCalendar'
 import { useQueryState } from '@/lib/useQueryState'
+import { isoToDatetimeLocal } from '@/lib/timezone'
 import {
-  usePrograms, useCreateProgram, useChangeProgramStudents, useRescheduleProgram, useStopProgram, useProgramStudentSearch,
+  PROGRAMS_KEY, useCreateProgram, useChangeProgramStudents, useRescheduleProgram, useStopProgram, useProgramStudentSearch,
   useProgramAudiences, fetchProgramGroup, useProgramGuests,
   type Program, type ProgramPerson,
 } from '@/lib/api/programs'
+import { AREA } from '@/components/ui/pageParts'
+import { DataGrid, KButton, KDialog, KEmpty, KField, KIconButton, KInput, KMenu, KNotice, KPageHeader, KSearch, KSegment, KSelect, KStatus, ask, useServerRows, type GridColumn } from '@/components/kit'
+import { useToast } from '@/store/ui.store'
+import { cn } from '@/lib/utils'
 
 /* Programs (CS Portal's user, 2026-10-09): a live class that repeats weekly or monthly until an end date, for
    the students picked for it and nobody else. Each date becomes an ordinary class with a seat booked for every student,
@@ -20,7 +23,6 @@ import {
 const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
 const LANGUAGES = ['English', 'Hindi', 'Hindi/English', 'Malayalam', 'Tamil', 'Arabic', 'Urdu']
 const TZ = 'Asia/Dubai'
-const field = 'w-full rounded-lg border border-white/10 bg-transparent px-3 py-2 text-sm outline-none'
 const errText = (e: unknown) => (e as any)?.response?.data?.error?.message || (e as Error)?.message || 'Something went wrong'
 const when = (iso: string) => new Date(iso).toLocaleString('en-GB', { timeZone: TZ, weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
 const repeatText = (p: Pick<Program, 'repeat' | 'weekdays' | 'monthDay' | 'time' | 'startDate'>) =>
@@ -28,116 +30,152 @@ const repeatText = (p: Pick<Program, 'repeat' | 'weekdays' | 'monthDay' | 'time'
     ? `Every ${p.weekdays.map(d => DAYS[d]).join(', ')} at ${p.time}`
     : `Monthly on day ${p.monthDay ?? Number(p.startDate.slice(8))} at ${p.time}`
 
+const toCome = (p: Program) => p.classes.filter(c => c.status === 'scheduled' && new Date(c.startsAt).getTime() > Date.now())
+/* The Google Meet link to show (2026-11-27: "show the google meet link also there"): the next class's, else — all
+   held — the latest one that had a link. Each class of a weekly program can have its own room. */
+const meetUrlOf = (p: Program) => toCome(p).find(c => c.meetUrl)?.meetUrl
+  || [...p.classes].sort((a, b) => +new Date(b.startsAt) - +new Date(a.startsAt)).find(c => c.meetUrl && c.status !== 'cancelled')?.meetUrl
+  || ''
+const placeOf = (p: Program) => (p.isOnline ? (p.meetingMode === 'app' ? 'In-app stream' : p.meetingMode === 'link' ? 'Own Meet link' : 'Google Meet') : p.location)
+
 export default function ProgramsPage() {
-  const { data, isLoading, error } = usePrograms()
-  const [creating, setCreating] = useState(false)
-  const [open, setOpen] = useState<string | null>(null)
+  const toast = useToast()
+  const stop = useStopProgram()
+  /* `n` makes each opening a fresh form; the old one keeps its words while it leaves the screen. */
+  const [form, setForm] = useState<{ n: number; open: boolean; program?: Program }>({ n: 0, open: false })
+  const openForm = (program?: Program) => { setOpen(false); setForm(f => ({ n: f.n + 1, open: true, program })) }
+  const [openId, setOpenId] = useState(''), [open, setOpen] = useState(false)
   const [showStopped, setShowStopped] = useQueryState('stopped', false)   // in the address bar (lib/useQueryState.ts)
-  const list = (data ?? []).filter(p => showStopped || p.status === 'active')
+  const server = useServerRows<Program>({ id: 'programs', queryKey: PROGRAMS_KEY, url: '/admin/programs', params: showStopped ? {} : { status: 'active' } })
+  const shown = server.rows.find(p => p.id === openId)
+
+  const copy = async (url: string, what: string) => { try { await navigator.clipboard.writeText(url); toast.success(`${what} copied`) } catch { toast.error('Could not copy the link', url) } }
+  const stopIt = async (p: Program) => {
+    if (!await ask(`Stop "${p.title}"? Every class still to come is cancelled; past ones stay.`, 'Stop program')) return
+    setOpen(false)
+    try { await stop.mutateAsync(p.id); toast.success('Program stopped') } catch (e) { toast.error('Could not stop the program', errText(e)) }
+  }
+
+  const columns: GridColumn<Program>[] = [
+    { id: 'title', header: 'Program', main: true, width: 240, value: p => p.title, cell: p => <span title={p.title}>{p.title}</span> },
+    { id: 'repeats', header: 'Repeats', width: 230, value: repeatText },
+    { id: 'next', header: 'Next class', type: 'date', width: 180, value: p => (p.nextClassAt ? isoToDatetimeLocal(p.nextClassAt, TZ) : ''), text: p => (p.nextClassAt ? when(p.nextClassAt) : '') },
+    { id: 'mentor', header: 'Mentor', width: 170, value: p => p.mentor?.name },
+    { id: 'students', header: 'Students', type: 'number', width: 110, value: p => p.students.length },
+    { id: 'coming', header: 'To come', type: 'number', width: 105, value: p => toCome(p).length },
+    { id: 'until', header: 'Until', type: 'date', width: 120, value: p => p.endDate },
+    { id: 'status', header: 'Status', width: 110, value: p => (p.status === 'active' ? 'Active' : 'Stopped'), cell: p => <KStatus tone={p.status === 'active' ? 'green' : 'grey'}>{p.status === 'active' ? 'Active' : 'Stopped'}</KStatus> },
+    { id: 'length', header: 'Minutes', type: 'number', width: 105, value: p => p.durationMins },
+    { id: 'place', header: 'Where', width: 150, value: placeOf },
+    { id: 'co', header: 'Co-mentors', width: 170, value: p => p.coMentors?.map(m => m.name).join(', ') },
+    { id: 'language', header: 'Language', width: 120, value: p => p.language },
+    { id: 'from', header: 'Made in', width: 190, value: p => (p.source === 'portal' ? `CS Portal${p.createdByName ? ` by ${p.createdByName}` : ''}` : 'LMS') },
+    {
+      id: 'actions', header: 'Actions', noFilter: true, width: 110, value: () => '',
+      cell: p => {
+        const meet = meetUrlOf(p)
+        return (
+          <span className="flex items-center gap-1" onClick={e => e.stopPropagation()}>
+            {p.joinUrl && <KIconButton label={`Copy the link of ${p.title}`} onClick={() => void copy(p.joinUrl!, 'Link')}><Copy size={15} /></KIconButton>}
+            <KMenu label={`More actions for ${p.title}`} items={[
+              !!meet && { label: 'Copy the Meet link', icon: <Copy size={16} />, onSelect: () => void copy(meet, 'Meet link') },
+              p.status === 'active' && { label: 'Change time or dates', icon: <CalendarClock size={16} />, onSelect: () => openForm(p) },
+              p.status === 'active' && { label: 'Stop program', icon: <Square size={16} />, danger: true, onSelect: () => void stopIt(p) },
+            ]} />
+          </span>
+        )
+      },
+    },
+  ]
 
   return (
-    <div className="space-y-6">
-      <PageHeader title="Programs" subtitle="A class that repeats weekly or monthly for the students you pick — only they see it and get its reminders." />
-      <div className="flex flex-wrap items-center gap-2">
-        <button type="button" onClick={() => setCreating(true)} className="flex items-center gap-1.5 rounded-lg bg-blue-600 px-3 py-2 text-sm font-medium text-white hover:bg-blue-500"><Plus className="h-4 w-4" />New program</button>
-        <label className="ml-auto flex items-center gap-2 text-sm opacity-80"><input type="checkbox" checked={showStopped} onChange={e => setShowStopped(e.target.checked)} />Show stopped</label>
-      </div>
-      {isLoading && <div className="flex justify-center py-12"><Spinner /></div>}
-      {error && <p className="text-sm text-rose-400">{errText(error)}</p>}
-      {list.map(p => <ProgramCard key={p.id} p={p} open={open === p.id} onToggle={() => setOpen(open === p.id ? null : p.id)} />)}
-      {!isLoading && !list.length && <p className="text-sm opacity-60">No programs yet.</p>}
-      {creating && <ProgramDialog onClose={() => setCreating(false)} />}
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-5">
+      <KPageHeader title="Programs" note="A class that repeats weekly or monthly for the students you pick. Only they see it and get its reminders.">
+        <KButton tone="main" icon={<Plus size={16} />} onClick={() => openForm()}>New program</KButton>
+      </KPageHeader>
+      <label className="flex min-h-10 w-fit cursor-pointer items-center gap-2 max-md:min-h-11"><input type="checkbox" className="h-4 w-4" checked={showStopped} onChange={e => setShowStopped(e.target.checked)} />Show stopped programs</label>
+      <DataGrid id="programs" label="Programs" server={server} columns={columns} rowId={p => p.id} onOpen={p => { setOpenId(p.id); setOpen(true) }}
+        exportName="programs"
+        empty={<KEmpty title={showStopped ? 'No programs yet' : 'No active programs'} body={showStopped ? 'Make one for a class that repeats.' : 'Make one for a class that repeats, or show the stopped ones.'} />} />
+
+      <KDialog side open={open && !!shown} onClose={() => setOpen(false)} title={shown?.title ?? ''}
+        footer={shown?.status === 'active' ? <><KButton tone="danger" icon={<Square size={14} />} busy={stop.isPending} onClick={() => void stopIt(shown)}>Stop program</KButton><KButton icon={<CalendarClock size={16} />} onClick={() => openForm(shown)}>Change time or dates</KButton></> : undefined}>
+        {shown && <ProgramDetails key={shown.id} p={shown} />}
+      </KDialog>
+      {form.n > 0 && <ProgramDialog key={form.n} open={form.open} program={form.program} onClose={() => setForm(f => ({ ...f, open: false }))} />}
     </div>
   )
 }
 
-function ProgramCard({ p, open, onToggle }: { p: Program; open: boolean; onToggle: () => void }) {
-  const stop = useStopProgram()
+const Heading = ({ children }: { children: React.ReactNode }) => <h3 className="mb-2 font-bold">{children}</h3>
+
+function ProgramDetails({ p }: { p: Program }) {
   const change = useChangeProgramStudents()
-  const [editing, setEditing] = useState(false)
   const [err, setErr] = useState('')
-  const upcoming = p.classes.filter(c => c.status === 'scheduled' && new Date(c.startsAt).getTime() > Date.now())
-  /* The Google Meet link to show (2026-11-27: "show the google meet link also there"): the next class's, else — all
-     held — the latest one that had a link. Each class of a weekly program can have its own room. */
-  const meetUrl = upcoming.find(c => c.meetUrl)?.meetUrl
-    || [...p.classes].sort((a, b) => +new Date(b.startsAt) - +new Date(a.startsAt)).find(c => c.meetUrl && c.status !== 'cancelled')?.meetUrl
-    || ''
+  const meetUrl = meetUrlOf(p), active = p.status === 'active'
   const remove = async (s: ProgramPerson) => {
-    if (!confirm(`Take ${s.name} off "${p.title}"? Their seats on the classes still to come are freed.`)) return
+    if (!await ask(`Take ${s.name} off "${p.title}"? Their seats on the classes still to come are freed.`, 'Take off')) return
     try { setErr(''); await change.mutateAsync({ id: p.id, remove: [s.id] }) } catch (e) { setErr(errText(e)) }
   }
+  const add = async (s: ProgramPerson) => { try { setErr(''); await change.mutateAsync({ id: p.id, add: [s.id] }) } catch (e) { setErr(errText(e)) } }
   return (
-    <div className="rounded-2xl border border-white/10 p-4">
-      <button type="button" onClick={onToggle} className="flex w-full flex-wrap items-start justify-between gap-2 text-left">
-        <div>
-          <p className="font-semibold">{p.title}{p.status === 'stopped' && <span className="ml-2 rounded bg-white/10 px-1.5 text-xs">stopped</span>}{p.source === 'portal' && <span className="ml-2 text-xs opacity-60">from the portal{p.createdByName ? ` · ${p.createdByName}` : ''}</span>}</p>
-          <p className="mt-0.5 flex items-center gap-1.5 text-xs opacity-70"><Repeat className="h-3.5 w-3.5" />{repeatText(p)} · {p.durationMins} min · until {p.endDate} · {p.isOnline ? (p.meetingMode === 'app' ? 'in-app stream' : p.meetingMode === 'link' ? 'own Meet link' : 'Google Meet') : p.location}{p.language && p.language !== 'English' ? ` · ${p.language}` : ''}</p>
-        </div>
-        <div className="text-right text-xs opacity-80">
-          <p>{p.mentor?.name ?? '—'}{p.coMentors?.length ? <span className="opacity-70"> + {p.coMentors.map(m => m.name).join(', ')}</span> : null}</p>
-          <p>{p.students.length} student{p.students.length === 1 ? '' : 's'} · {upcoming.length} to come</p>
-          {p.nextClassAt && <p className="flex items-center justify-end gap-1"><CalendarClock className="h-3.5 w-3.5" />{when(p.nextClassAt)}</p>}
-        </div>
-      </button>
-      {p.joinUrl && <ProgramLink url={p.joinUrl} />}
-      {meetUrl && <ProgramLink url={meetUrl} label="Meet" />}
-      {open && (
-        <div className="mt-4 space-y-4 border-t border-white/5 pt-4">
-          <Guests id={p.id} />
-          <div>
-            <p className="mb-2 text-xs font-medium uppercase opacity-60">Students</p>
-            <div className="flex flex-wrap gap-2">
-              {p.students.map(s => (
-                <span key={s.id} className="flex items-center gap-1 rounded-full bg-white/5 px-2.5 py-1 text-xs" title={s.email}>{s.name}
-                  {p.status === 'active' && <button type="button" onClick={() => void remove(s)} aria-label={`Take ${s.name} off`} className="opacity-60 hover:opacity-100"><UserMinus className="h-3 w-3" /></button>}
-                </span>
-              ))}
-            </div>
-            {p.status === 'active' && <AddStudents onAdd={async ids => { try { setErr(''); await change.mutateAsync({ id: p.id, add: ids }) } catch (e) { setErr(errText(e)) } }} exclude={p.students.map(s => s.id)} />}
-          </div>
-          <div>
-            <p className="mb-2 text-xs font-medium uppercase opacity-60">Classes</p>
-            <div className="flex flex-wrap gap-1.5 text-[11px]">
-              {p.classes.map(c => <span key={c.id} className={`rounded px-1.5 py-0.5 ${c.status === 'cancelled' ? 'bg-white/5 line-through opacity-40' : new Date(c.startsAt).getTime() < Date.now() ? 'bg-white/5 opacity-60' : 'bg-blue-500/10 text-blue-300'}`}>{when(c.startsAt)}</span>)}
-            </div>
-          </div>
-          {err && <p className="text-sm text-rose-400">{err}</p>}
-          {p.status === 'active' && (
-            <div className="flex flex-wrap gap-2">
-              <button type="button" onClick={() => setEditing(true)} className="rounded-lg border border-white/10 px-3 py-1.5 text-xs hover:bg-white/5">Change time or dates</button>
-              <button type="button" disabled={stop.isPending} onClick={async () => { if (confirm(`Stop "${p.title}"? Every class still to come is cancelled; past ones stay.`)) { try { setErr(''); await stop.mutateAsync(p.id) } catch (e) { setErr(errText(e)) } } }} className="flex items-center gap-1 rounded-lg border border-rose-500/30 px-3 py-1.5 text-xs text-rose-300 hover:bg-rose-500/10"><Square className="h-3 w-3" />Stop program</button>
-            </div>
-          )}
-        </div>
-      )}
-      {editing && <ProgramDialog program={p} onClose={() => setEditing(false)} />}
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-6">
+      <div className="grid gap-3">
+        <p className="text-k-ink2">{repeatText(p)}, {p.durationMins} minutes, until {p.endDate}. {p.mentor?.name ?? 'No mentor'}{p.coMentors?.length ? ` with ${p.coMentors.map(m => m.name).join(', ')}` : ''}. {placeOf(p)}.</p>
+        {p.joinUrl && <ProgramLink url={p.joinUrl} />}
+        {meetUrl && <ProgramLink url={meetUrl} label="Meet" />}
+      </div>
+      {err && <KNotice tone="red">{err}</KNotice>}
+      <section>
+        <Heading>Students <span className="font-normal text-k-mute">{p.students.length}</span></Heading>
+        {active && <div className="mb-2"><StudentSearch label="Add a student by name or email" exclude={p.students.map(s => s.id)} onPick={add} /></div>}
+        <ul className="divide-y divide-k-line">
+          {p.students.map(s => (
+            <li key={s.id} className="flex min-h-11 items-center gap-2"><span className="min-w-0 flex-1 truncate" title={s.email}>{s.name} <span className="text-[13px] text-k-mute">{s.email}</span></span>
+              {active && <KIconButton label={`Take ${s.name} off`} disabled={change.isPending} onClick={() => void remove(s)} className="max-md:h-11 max-md:w-11"><UserMinus size={15} /></KIconButton>}
+            </li>
+          ))}
+        </ul>
+      </section>
+      <section>
+        <Heading>Classes <span className="font-normal text-k-mute">{toCome(p).length} to come</span></Heading>
+        <ul className="flex flex-wrap gap-1.5 text-[13px]">
+          {p.classes.map(c => { const off = c.status === 'cancelled', past = new Date(c.startsAt).getTime() < Date.now(); return <li key={c.id} className={cn('rounded-[8px] px-2 py-1', off ? 'bg-k-raise text-k-mute line-through' : past ? 'bg-k-raise text-k-mute' : 'bg-k-tint text-k-link')}>{when(c.startsAt)}{off && <span className="sr-only"> cancelled</span>}</li> })}
+        </ul>
+      </section>
+      <Guests id={p.id} />
     </div>
   )
 }
 
-function AddStudents({ onAdd, exclude }: { onAdd: (ids: string[]) => Promise<void> | void; exclude: string[] }) {
+/** Type two letters of a student's name or email, then press one to pick them. */
+function StudentSearch({ label, exclude, onPick }: { label: string; exclude: string[]; onPick: (s: ProgramPerson) => Promise<void> | void }) {
   const [q, setQ] = useState('')
   const { data, isFetching } = useProgramStudentSearch(q)
   const hits = (data ?? []).filter(s => !exclude.includes(s.id))
   return (
-    <div className="mt-2">
-      <input value={q} onChange={e => setQ(e.target.value)} placeholder="Add a student — name or email…" className={field} />
+    <div>
+      <KSearch label={label} value={q} onChange={setQ} />
       {q.trim().length >= 2 && (
-        <div className="mt-1 max-h-48 overflow-auto rounded-lg border border-white/10">
-          {isFetching && <p className="px-3 py-2 text-xs opacity-60">Searching…</p>}
-          {!isFetching && !hits.length && <p className="px-3 py-2 text-xs opacity-60">No student found</p>}
-          {hits.map(s => (
-            <button key={s.id} type="button" onClick={async () => { await onAdd([s.id]); setQ('') }} className="flex w-full items-center justify-between px-3 py-2 text-left text-sm hover:bg-white/5">
-              <span>{s.name} <span className="text-xs opacity-60">{s.email}</span></span><UserPlus className="h-3.5 w-3.5 opacity-70" />
-            </button>
-          ))}
+        <div className="mt-1.5 max-h-48 overflow-auto rounded-[10px] border border-k-line">
+          {!hits.length ? <p className="px-3 py-2.5 text-k-mute">{isFetching ? 'Searching' : 'No student found'}</p>
+            : hits.map(s => (
+              <button key={s.id} type="button" onClick={async () => { await onPick(s); setQ('') }} className="flex min-h-11 w-full items-center justify-between gap-2 px-3 py-1.5 text-left hover:bg-k-raise">
+                <span className="min-w-0 truncate">{s.name} <span className="text-[13px] text-k-mute">{s.email}</span></span><UserPlus size={15} aria-hidden className="flex-none text-k-link" />
+              </button>
+            ))}
         </div>
       )}
     </div>
   )
 }
 
-function ProgramDialog({ program, onClose }: { program?: Program; onClose: () => void }) {
+const Person = ({ name, title, onRemove }: { name: string; title?: string; onRemove: () => void }) => (
+  <span title={title} className="flex items-center rounded-full bg-k-raise pl-3 text-[13px]">{name}<button type="button" onClick={onRemove} aria-label={`Remove ${name}`} className="grid h-8 w-8 place-items-center rounded-full text-k-mute hover:text-k-ink max-md:h-11 max-md:w-11"><X size={13} /></button></span>
+)
+
+function ProgramDialog({ program, open, onClose }: { program?: Program; open: boolean; onClose: () => void }) {
+  const toast = useToast()
   const { data: me } = useCurrentUser()
   const isInstructor = (me as any)?.role === 'instructor'
   const today = new Date().toLocaleDateString('en-CA', { timeZone: TZ })
@@ -147,13 +185,14 @@ function ProgramDialog({ program, onClose }: { program?: Program; onClose: () =>
   const { data: cal, isLoading: mentorsLoading } = useMentorCalendar(range[0], range[1])
   const create = useCreateProgram()
   const reschedule = useRescheduleProgram()
-  const [f, setF] = useState({
+  const [start] = useState({
     title: program?.title ?? '', description: program?.description ?? '', repeat: program?.repeat ?? 'weekly' as 'weekly' | 'monthly',
     weekdays: program?.weekdays ?? [] as number[], monthDay: program?.monthDay ?? '' as number | '',
     startDate: program?.startDate ?? today, endDate: program?.endDate ?? '', time: program?.time ?? '19:00', durationMins: program?.durationMins ?? 60,
     isOnline: program?.isOnline ?? true, location: program?.location ?? '', instructorId: program?.mentor?.id ?? '',
     coMentorIds: [] as string[], meetingMode: 'auto' as 'auto' | 'link' | 'app', meetingUrl: '', language: program?.language ?? 'English',
   })
+  const [f, setF] = useState(start)
   const [students, setStudents] = useState<ProgramPerson[]>([])
   const [err, setErr] = useState('')
   const set = (k: string, v: unknown) => setF(x => ({ ...x, [k]: v }))
@@ -172,100 +211,80 @@ function ProgramDialog({ program, onClose }: { program?: Program; onClose: () =>
           ...(f.coMentorIds.length ? { coInstructorIds: f.coMentorIds.filter(id => id !== f.instructorId) } : {}),
           ...(f.isOnline ? { meetingMode: f.meetingMode, ...(f.meetingMode === 'link' ? { meetingUrl: f.meetingUrl.trim() } : {}) } : {}),
         })
-        if (made.missing?.length) alert(`Not added — not students on the LMS: ${made.missing.join(', ')}`)
+        if (made.missing?.length) toast.error('Some people were not added', `Not students on the LMS: ${made.missing.join(', ')}`)
       }
       onClose()
     } catch (e) { setErr(errText(e)) }
   }
+  /* A press outside the box must not lose what was typed. */
+  const leave = async () => { if ((!students.length && JSON.stringify(f) === JSON.stringify(start)) || await ask('Leave without saving? What you typed will be lost.', 'Leave', 'Keep editing')) onClose() }
+  const cannot = f.title.trim().length < 3 || !f.endDate || (f.repeat === 'weekly' && !f.weekdays.length) || (!program && !students.length) || (!f.isOnline && f.location.trim().length < 2)
+    || (!program && f.isOnline && f.meetingMode === 'link' && !/^https:\/\/meet\.google\.com\/[a-z]{3}-[a-z]{4}-[a-z]{3}/i.test(f.meetingUrl.trim())) || (!program && !isInstructor && !f.instructorId)
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4" onClick={onClose}>
-      <div className="max-h-[92vh] w-full max-w-lg space-y-3 overflow-auto rounded-2xl border border-white/10 bg-[#0d1117] p-5" onClick={e => e.stopPropagation()}>
-        <div className="flex items-center justify-between"><p className="text-lg font-semibold">{program ? 'Change program' : 'New program'}</p><button type="button" onClick={onClose} aria-label="Close"><X className="h-4 w-4" /></button></div>
-        {program && <p className="text-xs text-amber-300/90">The classes still to come are cancelled and made again with the new settings; the students are told as for any moved class.</p>}
-        <input className={field} placeholder="Title — e.g. Weekly trade review" value={f.title} onChange={e => set('title', e.target.value)} />
-        <textarea className={field} rows={2} placeholder="What it is (optional)" value={f.description} onChange={e => set('description', e.target.value)} />
+    <KDialog open={open} onClose={() => void leave()} title={program ? 'Change program' : 'New program'}
+      footer={<><KButton onClick={onClose}>Cancel</KButton><KButton tone="main" busy={busy} disabled={cannot} onClick={() => void submit()}>{busy ? 'Saving' : program ? 'Save' : 'Create program'}</KButton></>}>
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-4">
+        {program && <KNotice tone="amber">The classes still to come are cancelled and made again with the new settings. The students are told as for any moved class.</KNotice>}
+        <KField label="Title"><KInput placeholder="Weekly trade review" value={f.title} onChange={e => set('title', e.target.value)} /></KField>
+        <KField label="What it is" hint="Optional"><textarea className={AREA} rows={2} value={f.description} onChange={e => set('description', e.target.value)} /></KField>
         {!program && (
-          <select className={field} value={f.instructorId} onChange={e => set('instructorId', e.target.value)}>
-            <option value="">{mentorsLoading ? 'Loading mentors…' : isInstructor ? 'Mentor: me' : 'Pick the mentor…'}</option>
-            {mentors.map(m => <option key={m.id} value={m.id}>{m.name}</option>)}
-          </select>
+          <KField label="Mentor">
+            <KSelect value={f.instructorId} onChange={e => set('instructorId', e.target.value)}>
+              <option value="">{mentorsLoading ? 'Loading mentors' : isInstructor ? 'Me' : 'Pick the mentor'}</option>
+              {mentors.map(m => <option key={m.id} value={m.id}>{m.name}</option>)}
+            </KSelect>
+          </KField>
         )}
         {!program && (
-          <div>
-            <p className="mb-1 text-xs opacity-80">Co-mentors (optional) — Meet co-hosts on every class, see it in their schedule, get the 10-minute WhatsApp</p>
-            <div className="mb-1 flex flex-wrap gap-1.5">
-              {f.coMentorIds.map(id => {
-                const m = mentors.find(x => x.id === id)
-                return <span key={id} className="flex items-center gap-1 rounded-full bg-white/5 px-2.5 py-1 text-xs">{m?.name ?? id}<button type="button" onClick={() => set('coMentorIds', f.coMentorIds.filter(x => x !== id))} aria-label={`Remove ${m?.name ?? 'co-mentor'}`}><X className="h-3 w-3" /></button></span>
-              })}
+          <div className="grid gap-2">
+            <KField label="Co-mentors" hint="Optional. They co-host every class in Meet, see it in their schedule and get the WhatsApp 10 minutes before.">
+              <KSelect value="" onChange={e => { const v = e.target.value; if (v && !f.coMentorIds.includes(v)) set('coMentorIds', [...f.coMentorIds, v]) }}>
+                <option value="">{mentorsLoading ? 'Loading mentors' : 'Add a co-mentor'}</option>
+                {mentors.filter(m => m.id !== f.instructorId && !f.coMentorIds.includes(m.id)).map(m => <option key={m.id} value={m.id}>{m.name}</option>)}
+              </KSelect>
+            </KField>
+            {f.coMentorIds.length > 0 && <div className="flex flex-wrap gap-1.5">{f.coMentorIds.map(id => <Person key={id} name={mentors.find(x => x.id === id)?.name ?? id} onRemove={() => set('coMentorIds', f.coMentorIds.filter(x => x !== id))} />)}</div>}
+          </div>
+        )}
+        <div className="grid justify-items-start gap-3">
+          <KSegment label="Repeats" value={f.repeat} onChange={v => set('repeat', v)} options={[['weekly', 'Weekly'], ['monthly', 'Monthly']]} />
+          {f.repeat === 'weekly' ? (
+            <div role="group" aria-label="Days" className="flex flex-wrap gap-1.5">
+              {DAYS.map((d, i) => { const on = f.weekdays.includes(i); return <KButton key={d} aria-pressed={on} onClick={() => set('weekdays', on ? f.weekdays.filter(x => x !== i) : [...f.weekdays, i].sort())} className={cn('min-w-12 px-2.5 max-md:min-h-11', on && 'border-k-link bg-k-tint text-k-link hover:bg-k-tint')}>{d}</KButton> })}
             </div>
-            <select className={field} value="" onChange={e => { const v = e.target.value; if (v && !f.coMentorIds.includes(v)) set('coMentorIds', [...f.coMentorIds, v]) }}>
-              <option value="">{mentorsLoading ? 'Loading mentors…' : 'Add a co-mentor…'}</option>
-              {mentors.filter(m => m.id !== f.instructorId && !f.coMentorIds.includes(m.id)).map(m => <option key={m.id} value={m.id}>{m.name}</option>)}
-            </select>
-          </div>
-        )}
-        <div className="flex gap-2">
-          {(['weekly', 'monthly'] as const).map(r => <button key={r} type="button" onClick={() => set('repeat', r)} className={`flex-1 rounded-lg px-3 py-2 text-sm ${f.repeat === r ? 'bg-blue-600 text-white' : 'border border-white/10'}`}>{r === 'weekly' ? 'Weekly' : 'Monthly'}</button>)}
+          ) : (
+            <KField label="Day of the month" hint="A shorter month takes its last day.">
+              <KInput type="number" min={1} max={31} placeholder={`${Number(f.startDate.slice(8)) || 1}`} value={f.monthDay} onChange={e => set('monthDay', e.target.value === '' ? '' : Number(e.target.value))} />
+            </KField>
+          )}
         </div>
-        {f.repeat === 'weekly' ? (
-          <div className="flex flex-wrap gap-1.5">
-            {DAYS.map((d, i) => <button key={d} type="button" onClick={() => set('weekdays', f.weekdays.includes(i) ? f.weekdays.filter(x => x !== i) : [...f.weekdays, i].sort())} className={`rounded-lg px-2.5 py-1.5 text-xs ${f.weekdays.includes(i) ? 'bg-blue-600 text-white' : 'border border-white/10'}`}>{d}</button>)}
-          </div>
-        ) : (
-          <label className="block text-xs opacity-80">Day of the month (a shorter month takes its last day)
-            <input type="number" min={1} max={31} className={`${field} mt-1`} placeholder={`${Number(f.startDate.slice(8)) || 1}`} value={f.monthDay} onChange={e => set('monthDay', e.target.value === '' ? '' : Number(e.target.value))} />
-          </label>
-        )}
-        <div className="grid grid-cols-2 gap-2">
-          <label className="text-xs opacity-80">From<input type="date" className={`${field} mt-1`} value={f.startDate} onChange={e => set('startDate', e.target.value)} /></label>
-          <label className="text-xs opacity-80">Until<input type="date" className={`${field} mt-1`} value={f.endDate} onChange={e => set('endDate', e.target.value)} /></label>
-          <label className="text-xs opacity-80">Time (Dubai)<input type="time" className={`${field} mt-1`} value={f.time} onChange={e => set('time', e.target.value)} /></label>
-          <label className="text-xs opacity-80">Length<select className={`${field} mt-1`} value={f.durationMins} onChange={e => set('durationMins', Number(e.target.value))}>{[30, 45, 60, 90, 120].map(n => <option key={n} value={n}>{n} min</option>)}</select></label>
-          {!program && <label className="col-span-2 text-xs opacity-80">Language<select className={`${field} mt-1`} value={f.language} onChange={e => set('language', e.target.value)}>{LANGUAGES.map(l => <option key={l} value={l}>{l}</option>)}</select></label>}
+        <div className="grid grid-cols-2 gap-3">
+          <KField label="From"><KInput type="date" value={f.startDate} onChange={e => set('startDate', e.target.value)} /></KField>
+          <KField label="Until"><KInput type="date" value={f.endDate} onChange={e => set('endDate', e.target.value)} /></KField>
+          <KField label="Time in Dubai"><KInput type="time" value={f.time} onChange={e => set('time', e.target.value)} /></KField>
+          <KField label="Length"><KSelect value={f.durationMins} onChange={e => set('durationMins', Number(e.target.value))}>{[30, 45, 60, 90, 120].map(n => <option key={n} value={n}>{n} min</option>)}</KSelect></KField>
+          {!program && <KField label="Language"><KSelect value={f.language} onChange={e => set('language', e.target.value)}>{LANGUAGES.map(l => <option key={l} value={l}>{l}</option>)}</KSelect></KField>}
         </div>
-        <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={!f.isOnline} onChange={e => set('isOnline', !e.target.checked)} />In person (no Meet link)</label>
-        {!f.isOnline && <input className={field} placeholder="Where — room or office" value={f.location} onChange={e => set('location', e.target.value)} />}
+        <label className="flex min-h-10 w-fit cursor-pointer items-center gap-2.5 max-md:min-h-11"><input type="checkbox" className="h-4 w-4" checked={!f.isOnline} onChange={e => set('isOnline', !e.target.checked)} />In person, with no Meet link</label>
+        {!f.isOnline && <KField label="Where"><KInput placeholder="Room or office" value={f.location} onChange={e => set('location', e.target.value)} /></KField>}
         {!program && f.isOnline && (
-          <div className="space-y-2">
-            <p className="text-xs opacity-80">How it meets</p>
-            <div className="grid grid-cols-3 gap-2">
+          <fieldset className="grid gap-2">
+            <legend className="mb-1.5 text-[13px] font-semibold">How it meets</legend>
+            <div className="grid gap-2 sm:grid-cols-3">
               {([['auto', 'Google Meet', 'A room made for each class'], ['link', 'Paste a Meet link', 'Your own link, every class'], ['app', 'In-app stream', 'Live in the LMS']] as const).map(([v, label, hint]) => (
-                <button key={v} type="button" onClick={() => set('meetingMode', v)}
-                  className={`rounded-lg px-2 py-2 text-left text-xs ${f.meetingMode === v ? 'bg-blue-600 text-white' : 'border border-white/10'}`}>
-                  <span className="block text-sm font-medium">{label}</span><span className="opacity-75">{hint}</span>
+                <button key={v} type="button" aria-pressed={f.meetingMode === v} onClick={() => set('meetingMode', v)} className={cn('rounded-[10px] border px-3 py-2 text-left', f.meetingMode === v ? 'border-k-link bg-k-tint' : 'border-k-line hover:bg-k-raise')}>
+                  <span className={cn('block font-semibold', f.meetingMode === v && 'text-k-link')}>{label}</span><span className="text-[13px] text-k-mute">{hint}</span>
                 </button>
               ))}
             </div>
-            {f.meetingMode === 'link' && <input className={field} placeholder="https://meet.google.com/abc-defg-hij" value={f.meetingUrl} onChange={e => set('meetingUrl', e.target.value)} />}
-            {f.meetingMode === 'link' && f.coMentorIds.length > 0 && <p className="text-[11px] text-amber-300/90">With your own link, co-mentors are not made co-hosts automatically — add them in Meet yourself.</p>}
-          </div>
+            {f.meetingMode === 'link' && <KInput aria-label="Meet link" placeholder="https://meet.google.com/abc-defg-hij" value={f.meetingUrl} onChange={e => set('meetingUrl', e.target.value)} />}
+            {f.meetingMode === 'link' && f.coMentorIds.length > 0 && <p className="text-[13px] text-k-amber">With your own link, co-mentors are not made co-hosts automatically. Add them in Meet yourself.</p>}
+          </fieldset>
         )}
         {!program && <PickStudents students={students} setStudents={setStudents} />}
-        {err && <p className="text-sm text-rose-400">{err}</p>}
-        <div className="flex justify-end gap-2">
-          <button type="button" onClick={onClose} className="rounded-lg border border-white/10 px-4 py-2 text-sm">Cancel</button>
-          <button type="button" disabled={busy || f.title.trim().length < 3 || !f.endDate || (f.repeat === 'weekly' && !f.weekdays.length) || (!program && !students.length) || (!f.isOnline && f.location.trim().length < 2) || (!program && f.isOnline && f.meetingMode === 'link' && !/^https:\/\/meet\.google\.com\/[a-z]{3}-[a-z]{4}-[a-z]{3}/i.test(f.meetingUrl.trim())) || (!program && !isInstructor && !f.instructorId)} onClick={submit} className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white disabled:opacity-50">{busy ? 'Saving…' : program ? 'Save' : 'Create program'}</button>
-        </div>
+        {err && <KNotice tone="red">{err}</KNotice>}
       </div>
-    </div>
-  )
-}
-
-function AddStudentsLocal({ onPick }: { onPick: (s: ProgramPerson) => void }) {
-  const [q, setQ] = useState('')
-  const { data, isFetching } = useProgramStudentSearch(q)
-  return (
-    <div>
-      <input value={q} onChange={e => setQ(e.target.value)} placeholder="Find a student — name or email…" className={field} />
-      {q.trim().length >= 2 && (
-        <div className="mt-1 max-h-40 overflow-auto rounded-lg border border-white/10">
-          {isFetching && <p className="px-3 py-2 text-xs opacity-60">Searching…</p>}
-          {!isFetching && !(data ?? []).length && <p className="px-3 py-2 text-xs opacity-60">No student found</p>}
-          {(data ?? []).map(s => <button key={s.id} type="button" onClick={() => { onPick(s); setQ('') }} className="flex w-full items-center justify-between px-3 py-2 text-left text-sm hover:bg-white/5"><span>{s.name} <span className="text-xs opacity-60">{s.email}</span></span><UserPlus className="h-3.5 w-3.5 opacity-70" /></button>)}
-        </div>
-      )}
-    </div>
+    </KDialog>
   )
 }
 
@@ -292,42 +311,38 @@ function PickStudents({ students, setStudents }: { students: ProgramPerson[]; se
   }, [aud])
   const shown = showAll ? students : students.slice(0, 24)
   return (
-    <div className="space-y-2">
-      <div className="flex items-center justify-between">
-        <p className="text-xs opacity-80">Students — only they see it</p>
-        {students.length > 0 && <button type="button" onClick={() => setStudents(() => [])} className="text-xs opacity-60 hover:opacity-100">Clear all</button>}
+    <section className="grid grid-cols-[minmax(0,1fr)] gap-2.5 border-t border-k-line pt-4">
+      <div className="flex min-h-8 items-center justify-between gap-2">
+        <h3 className="font-bold">Students{students.length > 0 && <span className="font-normal text-k-mute"> {students.length} picked</span>}</h3>
+        {students.length > 0 && <KButton small tone="quiet" onClick={() => setStudents(() => [])}>Clear all</KButton>}
       </div>
-      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-        <select className={field} value="" disabled={!!loading} onChange={e => { const t = e.target.value; if (t) void pick(t, { team: t }) }}>
-          <option value="">{loading && !loading.startsWith('cs:') && loading !== 'all' ? 'Adding…' : 'Add a whole team…'}</option>
-          {(aud?.teams ?? []).map(t => <option key={t.team} value={t.team}>{t.team} — {t.count}</option>)}
-        </select>
-        <select className={field} value="" disabled={!!loading} onChange={e => { const v = e.target.value; if (!v) return; const [team, name] = JSON.parse(v); void pick(`cs:${name}`, { cs: name, ...(team ? { team } : {}) }) }}>
-          <option value="">{loading.startsWith('cs:') ? 'Adding…' : "Add a CS's students…"}</option>
+      <StudentSearch label="Find a student by name or email" exclude={students.map(s => s.id)} onPick={s => addMany([s])} />
+      <div className="grid gap-2.5 sm:grid-cols-2">
+        <KSelect aria-label="Add a whole team" value="" disabled={!!loading} onChange={e => { const t = e.target.value; if (t) void pick(t, { team: t }) }}>
+          <option value="">{loading && !loading.startsWith('cs:') && loading !== 'all' ? 'Adding' : 'Add a whole team'}</option>
+          {(aud?.teams ?? []).map(t => <option key={t.team} value={t.team}>{t.team} ({t.count})</option>)}
+        </KSelect>
+        <KSelect aria-label="Add the students of a CS" value="" disabled={!!loading} onChange={e => { const v = e.target.value; if (!v) return; const [team, name] = JSON.parse(v); void pick(`cs:${name}`, { cs: name, ...(team ? { team } : {}) }) }}>
+          <option value="">{loading.startsWith('cs:') ? 'Adding' : 'Add the students of a CS'}</option>
           {csByTeam.map(([team, list]) => (
             <optgroup key={team} label={team}>
-              {list.map(c => <option key={`${team}|${c.name}`} value={JSON.stringify([c.team, c.name])}>{c.name} — {c.count}</option>)}
+              {list.map(c => <option key={`${team}|${c.name}`} value={JSON.stringify([c.team, c.name])}>{c.name} ({c.count})</option>)}
             </optgroup>
           ))}
-        </select>
+        </KSelect>
       </div>
-      <button type="button" disabled={!!loading || !aud?.total} onClick={() => void pick('all', { all: true })}
-        className="w-full rounded-lg border border-white/10 px-3 py-2 text-left text-sm hover:bg-white/5 disabled:opacity-50">
-        {loading === 'all' ? 'Adding…' : `Add all students${aud ? ` — ${aud.total}` : ''}`}
-      </button>
-      <AddStudentsLocal onPick={s => addMany([s])} />
+      <KButton busy={loading === 'all'} disabled={!!loading || !aud?.total} onClick={() => void pick('all', { all: true })} className="w-fit">{loading === 'all' ? 'Adding' : `Add all students${aud ? ` (${aud.total})` : ''}`}</KButton>
       {students.length > 0 && (
-        <div>
-          <p className="mb-1 text-xs opacity-70">{students.length} student{students.length === 1 ? '' : 's'}</p>
-          <div className="flex max-h-40 flex-wrap gap-1.5 overflow-auto">
-            {shown.map(s => <span key={s.id} className="flex items-center gap-1 rounded-full bg-white/5 px-2.5 py-1 text-xs" title={s.email}>{s.name}<button type="button" onClick={() => setStudents(xs => xs.filter(x => x.id !== s.id))} aria-label={`Remove ${s.name}`}><X className="h-3 w-3" /></button></span>)}
-            {students.length > shown.length && <button type="button" onClick={() => setShowAll(true)} className="rounded-full px-2.5 py-1 text-xs text-blue-300">+{students.length - shown.length} more</button>}
+        <>
+          <div className="flex max-h-44 flex-wrap gap-1.5 overflow-auto">
+            {shown.map(s => <Person key={s.id} name={s.name} title={s.email} onRemove={() => setStudents(xs => xs.filter(x => x.id !== s.id))} />)}
+            {students.length > shown.length && <KButton small tone="quiet" onClick={() => setShowAll(true)}>Show {students.length - shown.length} more</KButton>}
           </div>
-          <p className="mt-1 text-[11px] opacity-60">When you create it, each student is told in the app, by email and on WhatsApp, with the days and time.</p>
-        </div>
+          <p className="text-[13px] text-k-mute">Only they see it. When you create it, each one is told in the app, by email and on WhatsApp, with the days and time.</p>
+        </>
       )}
-      {err && <p className="text-xs text-rose-400">{err}</p>}
-    </div>
+      {err && <KNotice tone="red">{err}</KNotice>}
+    </section>
   )
 }
 
@@ -336,38 +351,27 @@ function PickStudents({ students, setStudents }: { students: ProgramPerson[]; se
 function ProgramLink({ url, label = 'Link' }: { url: string; label?: string }) {
   const [copied, setCopied] = useState(false)
   return (
-    <div className={`${label === 'Link' ? 'mt-3' : 'mt-2'} flex items-center gap-2 rounded-lg bg-white/[0.03] px-3 py-2 text-xs`} onClick={e => e.stopPropagation()}>
-      <span className="w-8 shrink-0 opacity-60">{label}</span>
-      <span className="min-w-0 flex-1 truncate font-mono opacity-90" title={url}>{url}</span>
-      <button type="button" onClick={() => { void navigator.clipboard?.writeText(url); setCopied(true); setTimeout(() => setCopied(false), 1500) }}
-        className="rounded-md bg-blue-600 px-2.5 py-1 font-semibold text-white">{copied ? 'Copied' : 'Copy'}</button>
+    <div className="flex items-center gap-2 rounded-[10px] border border-k-line py-1 pl-3 pr-1">
+      <span className="w-9 flex-none text-[13px] text-k-mute">{label}</span>
+      <span className="min-w-0 flex-1 truncate" title={url}>{url}</span>
+      <KButton small tone="quiet" icon={copied ? <Check size={14} /> : <Copy size={14} />} className="max-md:min-h-11"
+        onClick={() => { void navigator.clipboard?.writeText(url); setCopied(true); setTimeout(() => setCopied(false), 1500) }}>{copied ? 'Copied' : 'Copy'}</KButton>
     </div>
   )
 }
 
 /* Who filled in the link's form — people without an LMS account. */
 function Guests({ id }: { id: string }) {
-  const { data, isLoading } = useProgramGuests(id, true)
+  const { data, isLoading, isError } = useProgramGuests(id, true)
   const list = data ?? []
   return (
-    <div>
-      <p className="mb-2 text-xs font-medium uppercase opacity-60">Guests from the link{list.length ? ` · ${list.length}` : ''}</p>
-      {isLoading ? <p className="text-xs opacity-50">Loading…</p> : !list.length ? <p className="text-xs opacity-50">Nobody has filled in the form yet.</p> : (
-        <div className="max-h-48 overflow-auto rounded-lg border border-white/5">
-          <table className="w-full text-xs">
-            <tbody>
-              {list.map(g => (
-                <tr key={g.id} className="border-b border-white/5 last:border-0">
-                  <td className="px-2.5 py-1.5">{g.name}</td>
-                  <td className="px-2.5 py-1.5 opacity-70">{g.email}</td>
-                  <td className="px-2.5 py-1.5 opacity-70">{g.phone}</td>
-                  <td className="px-2.5 py-1.5 text-right opacity-60">{g.joins ? `joined ${g.joins}×` : 'not joined yet'}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+    <section>
+      <Heading>Guests from the link{list.length > 0 && <span className="font-normal text-k-mute"> {list.length}</span>}</Heading>
+      {isLoading ? <p className="text-k-mute">Loading</p> : isError ? <p className="text-k-red">The guests could not be loaded.</p> : !list.length ? <p className="text-k-mute">Nobody has filled in the form yet.</p> : (
+        <ul className="max-h-60 divide-y divide-k-line overflow-auto">
+          {list.map(g => <li key={g.id} className="flex items-baseline gap-3 py-2"><span className="min-w-0 flex-1 break-words"><b>{g.name}</b><br /><span className="text-[13px] text-k-mute">{[g.email, g.phone].filter(Boolean).join(', ')}</span></span><span className="flex-none text-[13px] text-k-mute">{g.joins ? `Joined ${g.joins} time${g.joins === 1 ? '' : 's'}` : 'Not joined yet'}</span></li>)}
+        </ul>
       )}
-    </div>
+    </section>
   )
 }

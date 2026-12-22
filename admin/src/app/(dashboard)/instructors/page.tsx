@@ -2,8 +2,7 @@
 
 import { useState } from 'react'
 import { UserPlus } from 'lucide-react'
-import { motion } from 'framer-motion'
-import { PageHeader } from '@/components/ui/PageHeader'
+import { KButton, KPageHeader } from '@/components/kit'
 import { UserTable } from '@/components/users/UserTable'
 import { AddInstructorModal } from '@/components/instructors/AddInstructorModal'
 import { useCurrentUser } from '@/lib/api/user'
@@ -28,26 +27,10 @@ export default function InstructorsPage() {
   }
 
   return (
-    <div>
-      <div className="flex items-start justify-between gap-4">
-        <PageHeader
-          title="Instructors"
-          subtitle="Course authors and educators"
-          badge={{ label: 'Users', color: '#A78BFA' }}
-        />
-        {canCreate && (
-          <motion.button
-            onClick={() => setModalOpen(true)}
-            whileHover={{ y: -1, boxShadow: '0 6px 20px rgba(0,87,184,0.28)' }}
-            whileTap={{ scale: 0.97 }}
-            className="mt-1 flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold text-white flex-shrink-0"
-            style={{ background: 'linear-gradient(135deg, #0057b8, #003d80)' }}
-          >
-            <UserPlus size={15} />
-            Add Instructor
-          </motion.button>
-        )}
-      </div>
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-5">
+      <KPageHeader title="Instructors" note={'Course authors and educators.'}>
+        {canCreate && <KButton tone="main" icon={<UserPlus size={16} />} onClick={() => setModalOpen(true)}>Add instructor</KButton>}
+      </KPageHeader>
 
       <UserTable role="instructor" label="Instructors" />
 

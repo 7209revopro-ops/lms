@@ -302,9 +302,9 @@ export default function StudioPage({ params }: { params: Promise<{ id: string }>
   if (!live) {
     return (
       <div className="mx-auto max-w-md py-20 text-center">
-        <AlertCircle size={32} className="mx-auto mb-4" style={{ color: '#EF4444' }} />
-        <p className="font-bold text-white">Live class not found</p>
-        <Link href="/live-classes" className="mt-4 inline-block text-sm" style={{ color: '#0057b8' }}>
+        <AlertCircle size={32} className="mx-auto mb-4" style={{ color: 'var(--k-red)' }} />
+        <p className="font-bold text-k-ink">Live class not found</p>
+        <Link href="/live-classes" className="mt-4 inline-block text-sm" style={{ color: 'var(--k-link)' }}>
           ← Back to live classes
         </Link>
       </div>
@@ -326,7 +326,7 @@ export default function StudioPage({ params }: { params: Promise<{ id: string }>
     return (
       <div className="mx-auto max-w-6xl">
         <Link href="/live-classes" className="mb-4 inline-flex items-center gap-1.5 text-xs font-semibold"
-          style={{ color: 'rgba(255,255,255,0.45)' }}>
+          style={{ color: 'var(--k-mute)' }}>
           ← Back to live classes
         </Link>
         <ClassEntryPanel liveClassId={id} title={live.title} instructorId={live.instructorId} />
@@ -340,24 +340,24 @@ export default function StudioPage({ params }: { params: Promise<{ id: string }>
       <div className="mx-auto max-w-xl py-20 text-center">
         <motion.div initial={{ opacity: 0, scale: 0.9 }} animate={{ opacity: 1, scale: 1 }}>
           <div className="mx-auto mb-6 flex h-20 w-20 items-center justify-center rounded-3xl"
-            style={{ background: 'rgba(34,197,94,0.12)', border: '1px solid rgba(34,197,94,0.25)' }}>
-            <CheckCircle2 size={36} style={{ color: '#22C55E' }} />
+            style={{ background: 'var(--k-green-bg)', border: '1px solid var(--k-green-line)' }}>
+            <CheckCircle2 size={36} style={{ color: 'var(--k-green)' }} />
           </div>
-          <h1 className="text-2xl font-bold text-white" style={{ fontFamily: 'Bricolage Grotesque, sans-serif' }}>
+          <h1 className="text-2xl font-bold text-k-ink" style={{ }}>
             Stream ended
           </h1>
-          <p className="mt-1 text-sm" style={{ color: 'rgba(255,255,255,0.45)' }}>
+          <p className="mt-1 text-sm" style={{ color: 'var(--k-mute)' }}>
             Recording will be available in ~5 minutes.
           </p>
           <div className="mt-8 flex justify-center gap-3">
             <Link href={`/live-classes/${id}/monitor`}
               className="rounded-xl px-5 py-2.5 text-sm font-semibold"
-              style={{ background: 'rgba(255,255,255,0.07)', color: 'white' }}>
+              style={{ background: 'var(--k-raise)', color: 'var(--k-ink)' }}>
               View monitor
             </Link>
             <Link href={live.course?.id ? `/courses/${live.course.id}/edit` : '/courses'}
               className="rounded-xl px-5 py-2.5 text-sm font-semibold text-white"
-              style={{ background: 'linear-gradient(135deg, #0057b8, #003d80)' }}>
+              style={{ background: 'var(--k-blue)' }}>
               ← Back to course
             </Link>
           </div>
@@ -381,17 +381,17 @@ export default function StudioPage({ params }: { params: Promise<{ id: string }>
       {/* Back nav */}
       <Link href={courseHref}
         className="mb-5 inline-flex items-center gap-1.5 text-sm font-semibold transition-opacity hover:opacity-70"
-        style={{ color: 'rgba(255,255,255,0.4)' }}>
+        style={{ color: 'var(--k-mute)' }}>
         <ChevronLeft size={14} />Back to course
       </Link>
 
       {/* Header */}
       <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-xl font-bold text-white" style={{ fontFamily: 'Bricolage Grotesque, sans-serif' }}>
+          <h1 className="text-xl font-bold text-k-ink" style={{ }}>
             Browser Studio
           </h1>
-          <p className="mt-0.5 text-sm" style={{ color: 'rgba(255,255,255,0.4)' }}>{live.title}</p>
+          <p className="mt-0.5 text-sm" style={{ color: 'var(--k-mute)' }}>{live.title}</p>
         </div>
 
         <div className="flex items-center gap-2">
@@ -400,13 +400,13 @@ export default function StudioPage({ params }: { params: Promise<{ id: string }>
               animate={{ opacity: [1, 0.4, 1] }}
               transition={{ duration: 1.4, repeat: Infinity }}
               className="flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-bold text-white"
-              style={{ background: '#EF4444' }}>
+              style={{ background: 'var(--k-red-fill)' }}>
               <span className="h-2 w-2 rounded-full bg-white" />LIVE
             </motion.div>
           )}
           <Link href={`/live-classes/${id}/monitor`}
-            className="flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold transition-colors hover:bg-white/10"
-            style={{ color: 'rgba(255,255,255,0.5)' }}>
+            className="flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold transition-colors hover:bg-k-raise"
+            style={{ color: 'var(--k-mute)' }}>
             <Monitor size={12} />Monitor
           </Link>
         </div>
@@ -452,8 +452,8 @@ export default function StudioPage({ params }: { params: Promise<{ id: string }>
                 <motion.div
                   animate={{ opacity: [1, 0.6, 1] }}
                   transition={{ duration: 1.4, repeat: Infinity }}
-                  className="flex items-center gap-1.5 rounded-lg px-2 py-1 text-[10px] font-bold text-white"
-                  style={{ background: 'rgba(239,68,68,0.85)' }}>
+                  className="flex items-center gap-1.5 rounded-lg px-2 py-1 text-xs font-bold text-white"
+                  style={{ background: 'var(--k-red-fill)' }}>
                   <span className="h-1.5 w-1.5 rounded-full bg-white" />LIVE
                 </motion.div>
               </div>
@@ -461,7 +461,7 @@ export default function StudioPage({ params }: { params: Promise<{ id: string }>
 
             {/* Stats overlay */}
             {isLiveState && stats && (
-              <div className="absolute bottom-3 right-3 rounded-xl px-3 py-2 text-[10px] font-mono"
+              <div className="absolute bottom-3 right-3 rounded-xl px-3 py-2 text-xs font-mono"
                 style={{ background: 'rgba(0,0,0,0.75)', color: 'rgba(255,255,255,0.8)' }}>
                 <div className="flex gap-3">
                   <span>{stats.videoBitrate}k</span>
@@ -479,7 +479,7 @@ export default function StudioPage({ params }: { params: Promise<{ id: string }>
           {error && (
             <motion.p initial={{ opacity: 0 }} animate={{ opacity: 1 }}
               className="mt-3 flex items-start gap-2 rounded-xl px-3 py-2.5 text-sm"
-              style={{ background: 'rgba(239,68,68,0.10)', color: '#F87171', border: '1px solid rgba(239,68,68,0.25)' }}>
+              style={{ background: 'var(--k-red-bg)', color: 'var(--k-red)', border: '1px solid var(--k-red-line)' }}>
               <AlertCircle size={14} className="mt-0.5 flex-shrink-0" />{error}
             </motion.p>
           )}
@@ -512,8 +512,8 @@ export default function StudioPage({ params }: { params: Promise<{ id: string }>
 
           {/* Connection status card */}
           <div className="rounded-2xl p-4 space-y-3"
-            style={{ background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.07)' }}>
-            <p className="text-xs font-semibold uppercase tracking-widest" style={{ color: 'rgba(255,255,255,0.3)' }}>
+            style={{ background: 'var(--k-card)', border: '1px solid var(--k-line)' }}>
+            <p className="text-xs font-semibold uppercase tracking-widest" style={{ color: 'var(--k-mute)' }}>
               Connection
             </p>
 
@@ -521,16 +521,16 @@ export default function StudioPage({ params }: { params: Promise<{ id: string }>
 
             {/* Quality metrics */}
             {isLiveState && stats && (
-              <div className="space-y-1.5 pt-2" style={{ borderTop: '1px solid rgba(255,255,255,0.06)' }}>
+              <div className="space-y-1.5 pt-2" style={{ borderTop: '1px solid var(--k-line)' }}>
                 <StatRow label="Video" value={`${stats.videoBitrate} kbps`}
-                  color={stats.videoBitrate > 500 ? '#22C55E' : stats.videoBitrate > 150 ? '#F59E0B' : '#EF4444'} />
-                <StatRow label="Audio" value={`${stats.audioBitrate} kbps`} color="rgba(255,255,255,0.7)" />
+                  color={stats.videoBitrate > 500 ? 'var(--k-green)' : stats.videoBitrate > 150 ? 'var(--k-amber)' : 'var(--k-red)'} />
+                <StatRow label="Audio" value={`${stats.audioBitrate} kbps`} color="var(--k-ink2)" />
                 <StatRow label="Frame rate" value={`${stats.frameRate} fps`}
-                  color={stats.frameRate >= 25 ? '#22C55E' : '#F59E0B'} />
-                <StatRow label="Resolution" value={stats.resolution} color="rgba(255,255,255,0.7)" />
+                  color={stats.frameRate >= 25 ? 'var(--k-green)' : 'var(--k-amber)'} />
+                <StatRow label="Resolution" value={stats.resolution} color="var(--k-ink2)" />
                 {stats.packetLoss > 0 && (
                   <StatRow label="Packet loss" value={`${stats.packetLoss}%`}
-                    color={stats.packetLoss < 2 ? '#22C55E' : stats.packetLoss < 5 ? '#F59E0B' : '#EF4444'} />
+                    color={stats.packetLoss < 2 ? 'var(--k-green)' : stats.packetLoss < 5 ? 'var(--k-amber)' : 'var(--k-red)'} />
                 )}
               </div>
             )}
@@ -544,7 +544,7 @@ export default function StudioPage({ params }: { params: Promise<{ id: string }>
                 onClick={goLive}
                 disabled={isBusy || state === 'loading-devices' || state === 'error'}
                 className="flex w-full items-center justify-center gap-2.5 rounded-2xl py-4 text-sm font-bold text-white disabled:opacity-50 transition-all hover:brightness-110"
-                style={{ background: 'linear-gradient(135deg, #EF4444, #DC2626)', boxShadow: '0 4px 20px rgba(239,68,68,0.3)' }}>
+                style={{ background: 'var(--k-red-fill)', boxShadow: 'none' }}>
                 {isBusy
                   ? <><Spinner size={16} />{busyLabel[state]}</>
                   : <><Radio size={16} />Go Live Now</>}
@@ -554,22 +554,22 @@ export default function StudioPage({ params }: { params: Promise<{ id: string }>
                 initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
                 onClick={stopStream}
                 disabled={endMutation.isPending}
-                className="flex w-full items-center justify-center gap-2.5 rounded-2xl py-4 text-sm font-bold text-white disabled:opacity-50 transition-all"
-                style={{ background: 'rgba(239,68,68,0.15)', border: '1px solid rgba(239,68,68,0.35)', color: '#F87171' }}>
+                className="flex w-full items-center justify-center gap-2.5 rounded-2xl py-4 text-sm font-bold text-k-ink disabled:opacity-50 transition-all"
+                style={{ background: 'var(--k-red-bg)', border: '1px solid var(--k-red-line)', color: 'var(--k-red)' }}>
                 <Square size={16} />Stop Streaming
               </motion.button>
             )}
           </AnimatePresence>
 
           {/* Info box */}
-          <div className="rounded-xl px-3 py-2.5 text-[11px] space-y-1"
-            style={{ background: 'rgba(255,255,255,0.025)', border: '1px solid rgba(255,255,255,0.06)', color: 'rgba(255,255,255,0.4)' }}>
+          <div className="rounded-xl px-3 py-2.5 text-xs space-y-1"
+            style={{ background: 'var(--k-card)', border: '1px solid var(--k-line)', color: 'var(--k-mute)' }}>
             <p className="flex items-start gap-1.5">
-              <Activity size={10} className="mt-0.5 flex-shrink-0" style={{ color: '#0057b8' }} />
+              <Activity size={10} className="mt-0.5 flex-shrink-0" style={{ color: 'var(--k-link)' }} />
               Streams directly from your browser using WebRTC (WHIP). No software needed.
             </p>
             <p className="flex items-start gap-1.5">
-              <BarChart2 size={10} className="mt-0.5 flex-shrink-0" style={{ color: '#818CF8' }} />
+              <BarChart2 size={10} className="mt-0.5 flex-shrink-0" style={{ color: 'var(--k-link)' }} />
               For 1 000+ viewers, OBS on a wired connection gives higher quality. Browser streaming works great for small sessions.
             </p>
           </div>
@@ -592,14 +592,14 @@ function DeviceSelect({
 }) {
   return (
     <div className="flex items-center gap-2 rounded-xl px-3 py-2"
-      style={{ background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.07)' }}>
-      <span style={{ color: 'rgba(255,255,255,0.4)' }}>{icon}</span>
+      style={{ background: 'var(--k-card)', border: '1px solid var(--k-line)' }}>
+      <span style={{ color: 'var(--k-mute)' }}>{icon}</span>
       <select
         value={value}
         onChange={e => onChange(e.target.value)}
         disabled={disabled || devices.length === 0}
-        className="flex-1 bg-transparent text-xs text-white outline-none disabled:opacity-50"
-        style={{ color: 'rgba(255,255,255,0.85)' }}>
+        className="flex-1 bg-transparent text-xs text-k-ink outline-none disabled:opacity-50"
+        style={{ color: 'var(--k-ink)' }}>
         {devices.length === 0
           ? <option>No {label.toLowerCase()} found</option>
           : devices.map(d => (
@@ -608,7 +608,7 @@ function DeviceSelect({
               </option>
             ))}
       </select>
-      <Settings2 size={11} style={{ color: 'rgba(255,255,255,0.2)' }} />
+      <Settings2 size={11} style={{ color: 'var(--k-mute)' }} />
     </div>
   )
 }
@@ -616,15 +616,15 @@ function DeviceSelect({
 /* ── Connection status indicator ─────────────────────── */
 function ConnectionStatus({ state }: { state: StudioState }) {
   const cfg: Record<StudioState, { icon: React.ReactNode; label: string; color: string }> = {
-    'loading-devices': { icon: <Spinner size={13} />, label: 'Loading devices…', color: 'rgba(255,255,255,0.4)' },
-    ready:             { icon: <WifiOff size={13} />, label: 'Ready — not streaming', color: 'rgba(255,255,255,0.5)' },
-    starting:          { icon: <Spinner size={13} />, label: 'Enabling Mux stream…', color: '#F59E0B' },
-    connecting:        { icon: <Spinner size={13} />, label: 'Negotiating WHIP…', color: '#F59E0B' },
-    live:              { icon: <Wifi size={13} />, label: 'Connected — you are live', color: '#22C55E' },
-    ending:            { icon: <Spinner size={13} />, label: 'Ending stream…', color: '#F59E0B' },
-    ended:             { icon: <CheckCircle2 size={13} />, label: 'Stream ended', color: '#22C55E' },
-    error:             { icon: <AlertCircle size={13} />, label: 'Connection error', color: '#EF4444' },
-    idle:              { icon: <WifiOff size={13} />, label: 'Idle', color: 'rgba(255,255,255,0.4)' },
+    'loading-devices': { icon: <Spinner size={13} />, label: 'Loading devices…', color: 'var(--k-mute)' },
+    ready:             { icon: <WifiOff size={13} />, label: 'Ready — not streaming', color: 'var(--k-mute)' },
+    starting:          { icon: <Spinner size={13} />, label: 'Enabling Mux stream…', color: 'var(--k-amber)' },
+    connecting:        { icon: <Spinner size={13} />, label: 'Negotiating WHIP…', color: 'var(--k-amber)' },
+    live:              { icon: <Wifi size={13} />, label: 'Connected — you are live', color: 'var(--k-green)' },
+    ending:            { icon: <Spinner size={13} />, label: 'Ending stream…', color: 'var(--k-amber)' },
+    ended:             { icon: <CheckCircle2 size={13} />, label: 'Stream ended', color: 'var(--k-green)' },
+    error:             { icon: <AlertCircle size={13} />, label: 'Connection error', color: 'var(--k-red)' },
+    idle:              { icon: <WifiOff size={13} />, label: 'Idle', color: 'var(--k-mute)' },
   }
 
   const c = cfg[state]
@@ -639,7 +639,7 @@ function ConnectionStatus({ state }: { state: StudioState }) {
 function StatRow({ label, value, color }: { label: string; value: string; color: string }) {
   return (
     <div className="flex items-center justify-between text-xs">
-      <span style={{ color: 'rgba(255,255,255,0.4)' }}>{label}</span>
+      <span style={{ color: 'var(--k-mute)' }}>{label}</span>
       <span className="font-semibold" style={{ color }}>{value}</span>
     </div>
   )

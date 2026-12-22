@@ -1,16 +1,19 @@
-/* The admin's design tokens (2026-12 redesign). Everything redesigned sits
-   inside <KitRoot> (.kit) and takes its colours from here, through the `k-*`
-   Tailwind colours. Pages not yet redesigned are untouched: nothing below
-   applies outside .kit. Guide: docs/admin-design.md. */
+/* The admin's design tokens (2026-12 redesign). .kit is on <body>, so every
+   page and pop-up takes its colours from here, through the `k-*` Tailwind
+   colours. -bg is a tint behind text of the same name, -line its outline,
+   -fill a solid under white text. Guide: docs/admin-design.md. */
 .kit {
   color-scheme: light;
   --k-page: #f5f6f8;   --k-card: #ffffff;   --k-raise: #f0f2f5;
   --k-line: #e1e5eb;   --k-strong: #8a93a3;
   --k-ink: #12151f;    --k-ink2: #454d5e;   --k-mute: #626b7c;
-  --k-blue: #0057b8;   --k-link: #0057b8;   --k-tint: #e6f0fb;
+  --k-blue: #0057b8;   --k-link: #0057b8;   --k-tint: #e6f0fb;   --k-chart: #0057b8;
   --k-green: #0a6b4a;  --k-green-bg: #e1f4eb;
   --k-amber: #7d4e00;  --k-amber-bg: #fdf0d5;
   --k-red: #b02318;    --k-red-bg: #fce9e7;  --k-red-fill: #b42318;
+  --k-violet: #5b3cc4;  --k-violet-bg: #eeeafc;  --k-teal: #0b6566;  --k-teal-bg: #ddf3f2;
+  --k-blue-line: #b5d1f2;  --k-green-line: #a9dcc5;  --k-amber-line: #ecd096;  --k-red-line: #f3bdb7;  --k-violet-line: #cfc4f5;  --k-teal-line: #a3d9d6;
+  --k-green-fill: #0a6b4a; --k-amber-fill: #8f5600; --k-violet-fill: #6241c5; --k-teal-fill: #0b6566;
   --k-shade: rgba(15, 20, 32, 0.42);
   --k-shadow: 0 12px 40px rgba(15, 20, 32, 0.16);
   color: var(--k-ink);
@@ -23,21 +26,82 @@
   --k-page: #0e1118;   --k-card: #161a23;   --k-raise: #1f2530;
   --k-line: #2a313f;   --k-strong: #6f7a8e;
   --k-ink: #eceef3;    --k-ink2: #bcc3d1;   --k-mute: #98a1b3;
-  --k-blue: #0b63c5;   --k-link: #82b7f7;   --k-tint: #17304e;
+  --k-blue: #0b63c5;   --k-link: #82b7f7;   --k-tint: #17304e;   --k-chart: #3987e5;
   --k-green: #6fdcb0;  --k-green-bg: #12362a;
   --k-amber: #f5c469;  --k-amber-bg: #3b2c10;
   --k-red: #ff9c92;    --k-red-bg: #451d1a;
+  --k-violet: #c3b1fb;  --k-violet-bg: #2c2350;  --k-teal: #74d8d3;  --k-teal-bg: #113837;
+  --k-blue-line: #2a517f;  --k-green-line: #1f5a45;  --k-amber-line: #6a4f1c;  --k-red-line: #74332e;  --k-violet-line: #4c3d85;  --k-teal-line: #1d5c5a;
   --k-shade: rgba(0, 0, 0, 0.6);
   --k-shadow: 0 12px 40px rgba(0, 0, 0, 0.5);
 }
 .kit :focus-visible { outline: 2px solid var(--k-link); outline-offset: 1px; }
+/* The scrolling part of a pop-up takes the focus when nothing in it does: a ring there is only a stray line. */
+.kit dialog div:focus-visible { outline: none; }
 .kit ::selection { background: var(--k-tint); color: var(--k-ink); }
 .kit ::-webkit-scrollbar { width: 10px; height: 10px; }
+.kit ::-webkit-scrollbar-corner { background: transparent; }
 .kit ::-webkit-scrollbar-thumb { background: var(--k-line); border: 2px solid var(--k-card); }
 .kit ::-webkit-scrollbar-thumb:hover { background: var(--k-strong); }
-/* globals.css forces dark native date pickers for the old pages. */
-.kit input[type] { color-scheme: inherit; }
 .kit input[type='checkbox'] { accent-color: var(--k-blue); }
-.kit dialog, .kit [popover] { color: inherit; border: 0; padding: 0; background: var(--k-card); }
-.kit dialog::backdrop { background: var(--k-shade); }
-.kit [popover] { position: fixed; inset: auto; margin: 0; border: 1px solid var(--k-line); border-radius: 12px; box-shadow: var(--k-shadow); }
+body[data-theme='dark'] .k-only-light, body:not([data-theme='dark']) .k-only-dark { display: none; }
+.kit dialog, .kit [popover] { color: inherit; border: 0; padding: 0; background: transparent; }
+.kit dialog::backdrop { background: transparent; }
+.kit [popover] { position: fixed; inset: auto; margin: 0; overflow: visible; }
+/* On a phone the page behind an open drawer stays where it is. */
+@media (max-width: 1023px) { html:has(.kit dialog[open]) { overflow: hidden; } }
+/* The pages' own tables sit on a card, whatever they are in. */
+.kit main table { background: var(--k-card); }
+/* The pages' own pop-ups. Behaviour: page-popups.tsx. */
+.k-pop { animation: k-fade 0.18s ease-out; }
+.k-pop > :not(.absolute.inset-0) { animation: k-pop 0.24s cubic-bezier(0.2, 0.9, 0.3, 1); }
+.kit :is(.k-sheet, .k-menu) { color: var(--k-ink); }
+/* The pages' own pop-ups, drawn as a KDialog is: one frame, one kind of field, one kind of label.
+   Their markup differs from page to page, so this is by element, not by class. */
+.kit .k-sheet { background: var(--k-shade) !important; backdrop-filter: none !important; }
+.kit .k-sheet > :not(.absolute.inset-0) { border-radius: 16px !important; border-color: var(--k-line) !important; box-shadow: var(--k-shadow) !important; }
+.kit .k-sheet > :not(.absolute.inset-0) > :first-child { border-top-left-radius: 15px; border-top-right-radius: 15px; }
+.kit .k-sheet > :not(.absolute.inset-0) > :last-child { border-bottom-left-radius: 15px; border-bottom-right-radius: 15px; }
+.kit .k-sheet :is(h2, h3):first-child, .kit .k-sheet h2 { font-size: 19px; line-height: 1.3; font-weight: 700; letter-spacing: 0; }
+.kit .k-sheet h3 { font-size: 15px; font-weight: 700; }
+.kit .k-sheet :is(input:not([type='checkbox'], [type='radio'], [type='file'], [type='range'], [type='color'], [type='hidden']), select, textarea) { border-radius: 10px !important; font-size: 14px; }
+.kit .k-sheet :is(input:not([type='checkbox'], [type='radio'], [type='file'], [type='range'], [type='color']), select) { min-height: 40px; }
+.kit .k-sheet :is(input, select, textarea):focus-visible { outline: 2px solid var(--k-link); outline-offset: 1px; box-shadow: none !important; }
+/* Shouted labels read slower than plain ones. */
+.kit .k-sheet .uppercase { text-transform: none; letter-spacing: 0; font-size: 13px; font-weight: 600; color: var(--k-ink2) !important; }
+.kit .k-sheet .uppercase.font-bold { font-size: 14px; font-weight: 700; color: var(--k-ink) !important; }
+/* This project's rounded-xl is 20px and 2xl is 28px: pills. In a pop-up they take the kit's corners. Round stays for icons and faces. */
+.kit .k-sheet .rounded-xl, .kit .k-sheet :is(button, a, select).rounded-full[class*='px-'] { border-radius: 10px; }
+.kit .k-sheet .rounded-2xl { border-radius: 12px; }
+.kit .k-sheet :is(button, a)[class*='px-'].text-xs { font-size: 13px; min-height: 36px; }
+.kit .k-sheet :is(input:not([type='checkbox'], [type='radio'], [type='file'], [type='range'], [type='color']), select, textarea) { background-color: var(--k-card) !important; }
+/* A page's own dropdown button is a field too. */
+.kit .k-sheet .relative > button.w-full.justify-between { background: var(--k-card) !important; min-height: 40px; }
+.kit .k-sheet label.block { font-weight: 600; color: var(--k-ink2) !important; }
+/* The name of a part of the form, beside its icon. */
+.kit .k-sheet .flex.items-center > .uppercase:is(p, span, h3, h4) { font-size: 14px; font-weight: 700; color: var(--k-ink) !important; }
+.kit .k-sheet .text-xs { font-size: 13px; line-height: 1.45; }
+@media (min-width: 768px) {
+  /* A panel down the side keeps square corners where it meets the edge. */
+  .kit .k-sheet.justify-end > :not(.absolute.inset-0) { border-radius: 16px 0 0 16px !important; }
+  .kit .k-sheet > .max-w-md:not(.absolute.inset-0) { max-width: 520px; }
+  .kit .k-sheet > .max-w-sm:not(.absolute.inset-0) { max-width: 440px; }
+}
+/* Filters in the phone's drawer: one under the other, each as wide as the drawer. */
+.k-filter-sheet > *, .k-filter-sheet > * > select, .k-filter-sheet :is(select, input:not([type='checkbox'])) { width: 100% !important; max-width: none !important; }
+.k-filter-sheet > :is(span, div, label):not(.relative) { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.k-filter-sheet > :is(span, div, label) > :is(select, input) { flex: 1 1 120px; width: auto !important; }
+@keyframes k-fade { from { opacity: 0; } }
+@keyframes k-pop { from { opacity: 0; transform: translateY(10px) scale(0.97); } }
+@keyframes k-up { from { transform: translateY(100%); } }
+@media (max-width: 767px) {
+  html:has(.k-sheet) { overflow: hidden; }
+  .k-sheet { align-items: flex-end !important; justify-content: center !important; padding: 0 !important; }
+  .k-sheet > :not(.absolute.inset-0) { width: 100% !important; max-width: 640px !important; height: auto !important; max-height: 92dvh !important; overflow-y: auto !important; overscroll-behavior: contain; border-radius: 20px 20px 0 0 !important; border-width: 1px 0 0 !important; animation: k-up 0.32s cubic-bezier(0.2, 0.9, 0.3, 1); }
+  .k-sheet > :not(.absolute.inset-0)::before, .k-menu:popover-open::before { content: ''; position: sticky; top: 0; z-index: 2; display: block; flex: none; width: 100%; height: 22px; background: radial-gradient(circle at 2.5px, var(--k-strong) 2.5px, transparent 3px) calc(50% - 18px) 9px / 5px 5px no-repeat, linear-gradient(var(--k-strong), var(--k-strong)) 50% 9px / 36px 5px no-repeat, var(--k-card); }
+  .k-sheet > :not(.absolute.inset-0)::after, .k-menu:popover-open::after { content: ''; display: block; flex: none; height: env(safe-area-inset-bottom); }
+  .kit .k-menu:popover-open { position: fixed !important; inset: auto 0 0 0 !important; width: 100% !important; min-width: 0 !important; max-width: 640px !important; max-height: 80dvh !important; margin: 0 auto !important; overflow-y: auto !important; border: 0 !important; border-top: 1px solid var(--k-line) !important; border-radius: 20px 20px 0 0 !important; padding: 0 8px 12px !important; animation: k-up 0.28s cubic-bezier(0.2, 0.9, 0.3, 1); }
+  .kit .k-menu:popover-open::backdrop { background: var(--k-shade); animation: k-fade 0.2s; }
+  /* A thumb needs more room than a mouse. */
+  .k-menu:popover-open button { min-height: 44px; font-size: 15px; }
+}

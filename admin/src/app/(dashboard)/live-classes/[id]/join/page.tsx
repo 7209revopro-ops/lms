@@ -82,8 +82,8 @@ export default function JoinClassPage({ params }: { params: Promise<{ id: string
     return (
       <div className="flex min-h-[60vh] flex-col items-center justify-center gap-3 text-center">
         <Spinner size={22} />
-        <p className="text-sm font-semibold text-white">Opening your class…</p>
-        {live && <p className="text-xs" style={{ color: 'rgba(255,255,255,0.45)' }}>{live.title}</p>}
+        <p className="text-sm font-semibold text-k-ink">Opening your class…</p>
+        {live && <p className="text-xs" style={{ color: 'var(--k-mute)' }}>{live.title}</p>}
       </div>
     )
   }
@@ -95,14 +95,14 @@ export default function JoinClassPage({ params }: { params: Promise<{ id: string
   return (
     <div className="flex min-h-[60vh] items-center justify-center p-4">
       <div className="w-full max-w-sm rounded-2xl p-6 text-center"
-        style={{ background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.08)' }}>
-        <Icon size={22} className="mx-auto" style={{ color: 'rgba(255,255,255,0.55)' }} />
-        <h1 className="mt-3 text-base font-bold text-white">{note.title}</h1>
-        {live && <p className="mt-1 text-xs font-medium" style={{ color: 'rgba(255,255,255,0.6)' }}>{live.title}</p>}
-        <p className="mt-3 text-sm" style={{ color: 'rgba(255,255,255,0.5)' }}>{note.body}</p>
+        style={{ background: 'var(--k-card)', border: '1px solid var(--k-line)' }}>
+        <Icon size={22} className="mx-auto" style={{ color: 'var(--k-ink2)' }} />
+        <h1 className="mt-3 text-base font-bold text-k-ink">{note.title}</h1>
+        {live && <p className="mt-1 text-xs font-medium" style={{ color: 'var(--k-ink2)' }}>{live.title}</p>}
+        <p className="mt-3 text-sm" style={{ color: 'var(--k-mute)' }}>{note.body}</p>
         <Link href="/live-classes"
-          className="mt-5 inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-sm font-semibold text-white"
-          style={{ background: 'rgba(255,255,255,0.08)' }}>
+          className="mt-5 inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-sm font-semibold text-k-ink"
+          style={{ background: 'var(--k-raise)' }}>
           <ArrowLeft size={14} />Live Classes
         </Link>
       </div>

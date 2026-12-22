@@ -4,7 +4,7 @@ import { authenticate, authenticateAny, authenticateAdmin, requireRole, requireP
 import { validate } from '@/middleware/validate.middleware.ts'
 import { ClassAssignmentService } from '@/services/classAssignment.service.ts'
 import { requiredDocumentRef } from '@/utils/documentRef.ts'
-import { sendSuccess } from '@/utils/response.ts'
+import { buildPaginationMeta, pageAsked, sendSuccess } from '@/utils/response.ts'
 import { departmentCourseIds } from '@/utils/departmentScope.ts'
 
 /* ─────────────────────────────────────────────────────
@@ -115,7 +115,9 @@ router.get(
   requirePagePermission('assignments'),
   async (req: Request, res: Response, next: NextFunction) => {
     try {
-      sendSuccess(res, await svc.listForReview(await reviewer(req), qs(req, 'status'), qs(req, 'instructorId')))
+      const paged = pageAsked(req.query)
+      const { docs, total } = await svc.listForReview(await reviewer(req), qs(req, 'status'), qs(req, 'instructorId'), paged, qs(req, 'search'))
+      sendSuccess(res, docs, undefined, 200, paged && buildPaginationMeta(total ?? 0, paged.page, paged.per_page))
     } catch (err) { next(err) }
   },
 )

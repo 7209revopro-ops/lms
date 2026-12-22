@@ -14,7 +14,7 @@ import {
   useLiveClassesForCourse, useCreateLiveClass, useDeleteLiveClass,
   useUpdateLiveClass, useStartLiveStream, useEndLiveStream, useStreamCredentials,
   isInteractiveRoom, CANCEL_CAUSES,
-  type LiveClass, type LiveClassType, type LiveClassStatus, type CancelCause,
+  type LiveClass, type LiveClassType, type CancelCause,
 } from '@/lib/api/liveClasses'
 import { useCourseOutline } from '@/lib/api/outline'
 import { datetimeLocalToISO } from '@/lib/timezone'
@@ -41,15 +41,6 @@ function fmtDuration(mins: number): string {
   return m === 0 ? `${h}h` : `${h}h ${m}m`
 }
 
-function statusColor(status: LiveClassStatus): string {
-  switch (status) {
-    case 'live':      return '#EF4444'
-    case 'ended':     return '#22C55E'
-    case 'cancelled': return 'rgba(255,255,255,0.35)'
-    default:          return '#818CF8'
-  }
-}
-
 function copyToClipboard(text: string) {
   navigator.clipboard.writeText(text).catch(() => {})
 }
@@ -73,37 +64,37 @@ function CredentialsPanel({ liveId }: { liveId: string }) {
     }
   }
 
-  const inputStyle = { background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.08)' }
+  const inputStyle = { background: 'var(--k-card)', border: '1px solid var(--k-line)' }
 
   return (
     <div className="mt-2.5 rounded-xl p-3 space-y-2.5" style={inputStyle}>
-      <p className="text-[10px] font-semibold uppercase tracking-widest" style={{ color: 'rgba(255,255,255,0.35)' }}>
+      <p className="text-[13px] font-semibold" style={{ color: 'var(--k-ink2)' }}>
         OBS / Streaming software
       </p>
 
       {/* RTMP URL — always shown */}
       <div className="space-y-1">
-        <span className="text-[10px]" style={{ color: 'rgba(255,255,255,0.4)' }}>RTMP URL</span>
+        <span className="text-xs" style={{ color: 'var(--k-mute)' }}>RTMP URL</span>
         <div className="flex items-center gap-2">
-          <code className="flex-1 truncate rounded-lg px-2.5 py-1.5 text-[11px] font-mono text-white"
-            style={{ background: 'rgba(255,255,255,0.06)' }}>
+          <code className="flex-1 truncate rounded-lg px-2.5 py-1.5 text-xs font-mono text-k-ink"
+            style={{ background: 'var(--k-raise)' }}>
             rtmps://global-live.mux.com:443/app
           </code>
           <button
             onClick={() => copyToClipboard('rtmps://global-live.mux.com:443/app')}
-            className="flex-shrink-0 rounded-lg p-1.5 transition-colors hover:bg-white/10"
+            className="flex-shrink-0 rounded-lg p-1.5 transition-colors hover:bg-k-raise"
             title="Copy RTMP URL">
-            <Copy size={11} style={{ color: 'rgba(255,255,255,0.5)' }} />
+            <Copy size={11} style={{ color: 'var(--k-mute)' }} />
           </button>
         </div>
       </div>
 
       {/* Stream key */}
       <div className="space-y-1">
-        <span className="text-[10px]" style={{ color: 'rgba(255,255,255,0.4)' }}>Stream key</span>
+        <span className="text-xs" style={{ color: 'var(--k-mute)' }}>Stream key</span>
         <div className="flex items-center gap-2">
-          <code className="flex-1 truncate rounded-lg px-2.5 py-1.5 text-[11px] font-mono text-white"
-            style={{ background: 'rgba(255,255,255,0.06)' }}>
+          <code className="flex-1 truncate rounded-lg px-2.5 py-1.5 text-xs font-mono text-k-ink"
+            style={{ background: 'var(--k-raise)' }}>
             {isFetching
               ? 'Loading…'
               : !data
@@ -112,25 +103,25 @@ function CredentialsPanel({ liveId }: { liveId: string }) {
               ? data.streamKey
               : '•'.repeat(Math.min(data.streamKey.length, 32))}
           </code>
-          <button onClick={handleReveal} className="flex-shrink-0 rounded-lg p-1.5 transition-colors hover:bg-white/10"
+          <button onClick={handleReveal} className="flex-shrink-0 rounded-lg p-1.5 transition-colors hover:bg-k-raise"
             title={revealed ? 'Hide key' : 'Show key'}>
             {isFetching
               ? <Spinner size={11} variant="muted" />
               : revealed
-              ? <EyeOff size={11} style={{ color: 'rgba(255,255,255,0.5)' }} />
-              : <Eye size={11} style={{ color: 'rgba(255,255,255,0.5)' }} />}
+              ? <EyeOff size={11} style={{ color: 'var(--k-mute)' }} />
+              : <Eye size={11} style={{ color: 'var(--k-mute)' }} />}
           </button>
           <button onClick={handleCopyKey} disabled={!data}
-            className="flex-shrink-0 rounded-lg p-1.5 transition-colors hover:bg-white/10 disabled:opacity-30"
+            className="flex-shrink-0 rounded-lg p-1.5 transition-colors hover:bg-k-raise disabled:opacity-30"
             title="Copy stream key">
             {copiedKey
-              ? <CheckCircle2 size={11} style={{ color: '#22C55E' }} />
-              : <Copy size={11} style={{ color: 'rgba(255,255,255,0.5)' }} />}
+              ? <CheckCircle2 size={11} style={{ color: 'var(--k-green)' }} />
+              : <Copy size={11} style={{ color: 'var(--k-mute)' }} />}
           </button>
         </div>
       </div>
 
-      <p className="text-[10px]" style={{ color: 'rgba(255,255,255,0.25)' }}>
+      <p className="text-xs" style={{ color: 'var(--k-mute)' }}>
         Paste these into OBS → Settings → Stream. Keep the stream key private.
       </p>
     </div>
@@ -181,24 +172,24 @@ function LiveRow({
   const isScheduled = live.status === 'scheduled'
   const isEnded     = live.status === 'ended'
   const isCancelled = live.status === 'cancelled'
-  const borderColor = isLiveNow ? 'rgba(239,68,68,0.35)' : 'rgba(255,255,255,0.07)'
+  const borderColor = isLiveNow ? 'var(--k-red-line)' : 'var(--k-line)'
 
   return (
     <motion.div initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }}
       className="rounded-xl px-3 py-2.5"
-      style={{ background: 'rgba(255,255,255,0.03)', border: `1px solid ${borderColor}` }}>
+      style={{ background: 'var(--k-card)', border: `1px solid ${borderColor}` }}>
 
-      <div className="flex items-center gap-3">
+      <div className="flex flex-wrap items-center gap-3">
         {/* Icon */}
         <div className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-lg"
-          style={{ background: isLiveNow ? 'rgba(239,68,68,0.12)' : isInternal ? 'rgba(0,87,184,0.10)' : 'rgba(99,102,241,0.10)' }}>
+          style={{ background: isLiveNow ? 'var(--k-red-bg)' : isInternal ? 'var(--k-tint)' : 'var(--k-tint)' }}>
           {isLiveNow
             ? <motion.div animate={{ opacity: [1, 0.4, 1] }} transition={{ duration: 1.4, repeat: Infinity }}>
-                <Radio size={14} style={{ color: '#EF4444' }} />
+                <Radio size={14} style={{ color: 'var(--k-red)' }} />
               </motion.div>
             : isInternal
-            ? <Tv2 size={14} style={{ color: isCancelled ? 'rgba(255,255,255,0.25)' : '#0057b8' }} />
-            : <Calendar size={14} style={{ color: isCancelled ? 'rgba(255,255,255,0.25)' : '#818CF8' }} />}
+            ? <Tv2 size={14} style={{ color: isCancelled ? 'var(--k-mute)' : 'var(--k-link)' }} />
+            : <Calendar size={14} style={{ color: isCancelled ? 'var(--k-mute)' : 'var(--k-link)' }} />}
         </div>
 
         {/* Info */}
@@ -207,54 +198,53 @@ function LiveRow({
             {/* Status badge */}
             {isLiveNow && (
               <motion.span animate={{ opacity: [1, 0.5, 1] }} transition={{ duration: 1.4, repeat: Infinity }}
-                className="rounded-md px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-widest text-white"
-                style={{ background: '#EF4444' }}>● LIVE</motion.span>
+                className="rounded-md px-1.5 py-0.5 text-xs font-bold text-white"
+                style={{ background: 'var(--k-red-fill)' }}>Live</motion.span>
             )}
             {isCancelled && (
-              <span className="rounded-md px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-widest"
-                style={{ background: 'rgba(255,255,255,0.06)', color: 'rgba(255,255,255,0.4)' }}>Cancelled</span>
+              <span className="rounded-md px-1.5 py-0.5 text-xs font-bold"
+                style={{ background: 'var(--k-raise)', color: 'var(--k-mute)' }}>Cancelled</span>
             )}
             {isEnded && (
-              <span className="rounded-md px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-widest"
-                style={{ background: 'rgba(34,197,94,0.12)', color: '#22C55E' }}>Ended</span>
+              <span className="rounded-md px-1.5 py-0.5 text-xs font-bold"
+                style={{ background: 'var(--k-green-bg)', color: 'var(--k-green)' }}>Ended</span>
             )}
             {/* Type badge */}
-            <span className="rounded-md px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-widest"
+            <span className="rounded-md px-1.5 py-0.5 text-xs font-semibold"
               style={{
-                background: isInternal ? 'rgba(0,87,184,0.12)' : 'rgba(99,102,241,0.12)',
-                color:      isInternal ? '#0057b8' : '#818CF8',
+                background: isInternal ? 'var(--k-tint)' : 'var(--k-tint)',
+                color:      isInternal ? 'var(--k-link)' : 'var(--k-link)',
               }}>
-              {isInternal ? 'In-App' : 'External'}
+              {isInternal ? 'In-app' : 'External'}
             </span>
             <SharedAcademiesChip live={live} />
             <p className={`truncate text-sm font-semibold ${isCancelled ? 'line-through opacity-50' : ''}`}
-              style={{ color: 'white' }}>
+              style={{ color: 'var(--k-ink)' }}>
               {live.title}
             </p>
           </div>
 
-          <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[10px]"
-            style={{ color: 'rgba(255,255,255,0.4)' }}>
+          <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs"
+            style={{ color: 'var(--k-mute)' }}>
             <span className="flex items-center gap-1">
-              <Calendar size={9} />{fmtDateTime(live.scheduledStart)}
+              <Calendar size={13} />{fmtDateTime(live.scheduledStart)}
             </span>
-            <span style={{ color: 'rgba(255,255,255,0.15)' }}>·</span>
             <span className="flex items-center gap-1">
-              <Clock size={9} />{fmtDuration(live.durationMins)}
+              <Clock size={13} />{fmtDuration(live.durationMins)}
             </span>
             {isLiveNow && live.viewerCount > 0 && (
-              <span className="font-semibold" style={{ color: '#EF4444' }}>
+              <span className="font-semibold" style={{ color: 'var(--k-red)' }}>
                 {live.viewerCount.toLocaleString()} watching
               </span>
             )}
             {isEnded && live.recordingUrl && (
-              <span className="font-semibold" style={{ color: '#22C55E' }}>Recording ready</span>
+              <span className="font-semibold" style={{ color: 'var(--k-green)' }}>Recording ready</span>
             )}
           </div>
         </div>
 
         {/* Actions */}
-        <div className="flex items-center gap-1 flex-shrink-0">
+        <div className="flex flex-wrap items-center gap-1.5 max-md:w-full [&_a]:max-md:min-h-11 [&_button]:max-md:min-h-11 [&_button]:max-md:min-w-11">
           {/* Internal Mux only: Start stream → monitor page (OBS).
               A CLT room is started by walking into it, not by an encoder. */}
           {isHost && isMuxStream && isScheduled && (
@@ -270,9 +260,9 @@ function LiveRow({
               }}
               disabled={startMutation.isPending}
               title="Start with OBS"
-              className="flex items-center gap-1 rounded-lg px-2.5 py-1 text-[10px] font-bold text-white disabled:opacity-50 hover:brightness-110 transition-all"
-              style={{ background: 'linear-gradient(135deg, #0057b8, #EF4444)' }}>
-              {startMutation.isPending ? <Spinner size={9} /> : <PlayCircle size={9} />}
+              className="flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-bold text-white disabled:opacity-50 hover:brightness-110 transition-all"
+              style={{ background: 'var(--k-blue)' }}>
+              {startMutation.isPending ? <Spinner size={13} /> : <PlayCircle size={13} />}
               OBS
             </button>
           )}
@@ -282,9 +272,9 @@ function LiveRow({
             <button
               onClick={() => router.push(`/live-classes/${live.id}/studio`)}
               title="Stream from browser"
-              className="flex items-center gap-1 rounded-lg px-2.5 py-1 text-[10px] font-bold transition-all hover:brightness-110"
-              style={{ background: 'rgba(0,87,184,0.15)', border: '1px solid rgba(0,87,184,0.30)', color: '#0057b8' }}>
-              <Monitor size={9} />Browser
+              className="flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-bold transition-all hover:brightness-110"
+              style={{ background: 'var(--k-tint)', border: '1px solid var(--k-blue-line)', color: 'var(--k-link)' }}>
+              <Monitor size={13} />Browser
             </button>
           )}
 
@@ -292,9 +282,9 @@ function LiveRow({
           {isHost && isInternal && isLiveNow && (
             <button
               onClick={() => router.push(`/live-classes/${live.id}/monitor`)}
-              className="flex items-center gap-1 rounded-lg px-2.5 py-1 text-[10px] font-bold text-white hover:brightness-110 transition-all"
-              style={{ background: '#EF4444' }}>
-              <Radio size={9} />Monitor
+              className="flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-bold text-white hover:brightness-110 transition-all"
+              style={{ background: 'var(--k-red-fill)' }}>
+              <Radio size={13} />Monitor
             </button>
           )}
 
@@ -303,17 +293,17 @@ function LiveRow({
             confirming === 'cancel' ? (
               <button
                 onClick={() => { endMutation.mutate(live.id); setConfirming(null) }}
-                className="flex items-center gap-1 rounded-lg px-2.5 py-1 text-[10px] font-bold text-white"
-                style={{ background: '#EF4444' }}>
-                <CheckCircle2 size={9} />Confirm end
+                className="flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-bold text-white"
+                style={{ background: 'var(--k-red-fill)' }}>
+                <CheckCircle2 size={13} />Confirm end
               </button>
             ) : (
               <button
                 onClick={() => setConfirming('cancel')}
                 disabled={endMutation.isPending}
-                className="flex items-center gap-1 rounded-lg px-2.5 py-1 text-[10px] font-bold text-white disabled:opacity-50 hover:brightness-110 transition-all"
-                style={{ background: 'rgba(239,68,68,0.80)' }}>
-                {endMutation.isPending ? <Spinner size={9} /> : <Square size={9} />}
+                className="flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-bold text-white disabled:opacity-50 hover:brightness-110 transition-all"
+                style={{ background: 'var(--k-red-fill)' }}>
+                {endMutation.isPending ? <Spinner size={13} /> : <Square size={13} />}
                 End stream
               </button>
             )
@@ -323,18 +313,18 @@ function LiveRow({
           {isHost && isMuxStream && (isScheduled || isLiveNow) && (
             <button
               onClick={() => setShowCreds(v => !v)}
-              className="flex items-center gap-1 rounded-lg px-2.5 py-1 text-[10px] font-semibold transition-colors hover:bg-white/10"
-              style={{ color: 'rgba(255,255,255,0.6)' }}>
-              <Zap size={9} />Creds
+              className="flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-semibold transition-colors hover:bg-k-raise"
+              style={{ color: 'var(--k-ink2)' }}>
+              <Zap size={13} />Credentials
             </button>
           )}
 
           {/* Watch recording — the in-app stream's, or the Google Meet recording in Drive (2026-11-16) */}
           {isEnded && live.recordingUrl && (
             <a href={live.recordingUrl} target="_blank" rel="noreferrer"
-              className="flex items-center gap-1 rounded-lg px-2.5 py-1 text-[10px] font-semibold transition-colors hover:bg-white/10"
-              style={{ color: '#22C55E' }}>
-              <BookOpen size={9} />Recording
+              className="flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-semibold transition-colors hover:bg-k-raise"
+              style={{ color: 'var(--k-green)' }}>
+              <BookOpen size={13} />Recording
             </a>
           )}
 
@@ -344,9 +334,9 @@ function LiveRow({
               onClick={() => updateMutation.mutate({ id: live.id, data: { status: 'live', scheduledStart: new Date().toISOString() } })}
               disabled={updateMutation.isPending}
               title="Mark as live now"
-              className="flex items-center gap-1 rounded-lg px-2.5 py-1 text-[10px] font-bold text-white disabled:opacity-50 hover:brightness-110 transition-all"
-              style={{ background: 'linear-gradient(135deg, #0057b8, #EF4444)' }}>
-              {updateMutation.isPending ? <Spinner size={9} /> : <Zap size={9} />}
+              className="flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-bold text-white disabled:opacity-50 hover:brightness-110 transition-all"
+              style={{ background: 'var(--k-blue)' }}>
+              {updateMutation.isPending ? <Spinner size={13} /> : <Zap size={13} />}
               Go Live
             </button>
           )}
@@ -354,9 +344,9 @@ function LiveRow({
           {/* External: Join button when live */}
           {!isInternal && isLiveNow && live.meetingUrl && (
             <a href={live.meetingUrl} target="_blank" rel="noreferrer"
-              className="flex items-center gap-1 rounded-lg px-2.5 py-1 text-[10px] font-bold text-white hover:brightness-110 transition-all"
-              style={{ background: '#EF4444' }}>
-              <ExternalLink size={9} />Join
+              className="flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-bold text-white hover:brightness-110 transition-all"
+              style={{ background: 'var(--k-red-fill)' }}>
+              <ExternalLink size={13} />Join
             </a>
           )}
 
@@ -365,17 +355,17 @@ function LiveRow({
             confirming === 'cancel' ? (
               <button
                 onClick={() => { updateMutation.mutate({ id: live.id, data: { status: 'ended' } }); setConfirming(null) }}
-                className="flex items-center gap-1 rounded-lg px-2.5 py-1 text-[10px] font-bold text-white"
-                style={{ background: '#EF4444' }}>
-                <CheckCircle2 size={9} />Confirm end
+                className="flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-bold text-white"
+                style={{ background: 'var(--k-red-fill)' }}>
+                <CheckCircle2 size={13} />Confirm end
               </button>
             ) : (
               <button
                 onClick={() => setConfirming('cancel')}
                 disabled={updateMutation.isPending}
-                className="flex items-center gap-1 rounded-lg px-2.5 py-1 text-[10px] font-bold text-white disabled:opacity-50 hover:brightness-110 transition-all"
-                style={{ background: 'rgba(239,68,68,0.80)' }}>
-                {updateMutation.isPending ? <Spinner size={9} /> : <Square size={9} />}
+                className="flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-bold text-white disabled:opacity-50 hover:brightness-110 transition-all"
+                style={{ background: 'var(--k-red-fill)' }}>
+                {updateMutation.isPending ? <Spinner size={13} /> : <Square size={13} />}
                 End session
               </button>
             )
@@ -385,27 +375,27 @@ function LiveRow({
           {isHost && isScheduled && (
             confirming === 'cancel' ? (
               /* Why — required, and students are told it (2026-10-27). */
-              <span className="flex items-center gap-1">
+              <span className="flex flex-wrap items-center gap-1">
                 <input autoFocus value={cancelReason} onChange={e => setCancelReason(e.target.value)} maxLength={500}
                   placeholder="Why? Students will see this"
-                  className="w-44 rounded-lg px-2 py-1 text-[10px] outline-none"
-                  style={{ background: 'rgba(255,255,255,0.06)', border: '1px solid rgba(245,158,11,0.4)', color: '#fff' }} />
+                  className="w-44 rounded-lg px-2 py-1 text-xs outline-none"
+                  style={{ background: 'var(--k-card)', border: '1px solid var(--k-amber-line)', color: 'var(--k-ink)' }} />
                 <select value={cancelCause} onChange={e => setCancelCause(e.target.value as CancelCause | '')} aria-label="Who caused the cancellation"
-                  className="rounded-lg px-1.5 py-1 text-[10px] outline-none"
-                  style={{ background: 'rgba(255,255,255,0.06)', border: '1px solid rgba(245,158,11,0.4)', color: '#fff' }}>
+                  className="rounded-lg px-1.5 py-1 text-xs outline-none"
+                  style={{ background: 'var(--k-card)', border: '1px solid var(--k-amber-line)', color: 'var(--k-ink)' }}>
                   <option value="">Who caused it?</option>
                   {CANCEL_CAUSES.map(c => <option key={c.value} value={c.value}>{c.label}</option>)}
                 </select>
                 <button
                   disabled={cancelReason.trim().length < 3 || !cancelCause}
                   onClick={() => { if (!cancelCause) return; updateMutation.mutate({ id: live.id, data: { status: 'cancelled', cancelReason: cancelReason.trim(), cancelCause } }); setConfirming(null); setCancelReason(''); setCancelCause('') }}
-                  className="rounded-lg px-2 py-1 text-[10px] font-semibold text-white disabled:opacity-40"
-                  style={{ background: '#F59E0B' }}>Confirm cancel</button>
+                  className="rounded-lg px-2 py-1 text-xs font-semibold text-white disabled:opacity-40"
+                  style={{ background: 'var(--k-amber-fill)' }}>Confirm cancel</button>
               </span>
             ) : (
               <button onClick={() => setConfirming('cancel')}
-                className="rounded-lg px-2 py-1 text-[10px] font-semibold transition-colors hover:bg-white/10"
-                style={{ color: 'rgba(255,255,255,0.5)' }}>Cancel</button>
+                className="rounded-lg px-2 py-1 text-xs font-semibold transition-colors hover:bg-k-raise"
+                style={{ color: 'var(--k-mute)' }}>Cancel</button>
             )
           )}
 
@@ -413,8 +403,8 @@ function LiveRow({
           {isHost && (
             <button
               onClick={() => setEditOpen(true)}
-              className="flex h-7 w-7 items-center justify-center rounded-lg transition-colors hover:bg-white/10"
-              style={{ color: 'rgba(255,255,255,0.45)' }}
+              className="flex h-8 w-8 max-md:h-11 max-md:w-11 items-center justify-center rounded-lg transition-colors hover:bg-k-raise"
+              style={{ color: 'var(--k-mute)' }}
               title="Edit session">
               <Pencil size={11} />
             </button>
@@ -424,14 +414,14 @@ function LiveRow({
           {isHost && (confirming === 'delete' ? (
             <button
               onClick={() => { deleteMutation.mutate(live.id); setConfirming(null) }}
-              className="flex items-center gap-1 rounded-lg px-2 py-1 text-[10px] font-semibold text-white"
-              style={{ background: '#EF4444' }}>
-              <CheckCircle2 size={9} />Confirm
+              className="flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-semibold text-white"
+              style={{ background: 'var(--k-red-fill)' }}>
+              <CheckCircle2 size={13} />Confirm
             </button>
           ) : (
             <button onClick={() => setConfirming('delete')}
-              className="flex h-7 w-7 items-center justify-center rounded-lg transition-colors hover:bg-red-500/15"
-              style={{ color: 'rgba(255,255,255,0.5)' }}>
+              className="flex h-8 w-8 max-md:h-11 max-md:w-11 items-center justify-center rounded-lg transition-colors hover:bg-k-red-bg"
+              style={{ color: 'var(--k-red)' }} aria-label="Delete session" title="Delete session">
               <Trash2 size={12} />
             </button>
           ))}
@@ -443,7 +433,7 @@ function LiveRow({
 
       {/* Start error */}
       {startError && (
-        <p className="mt-1.5 flex items-center gap-1.5 text-[11px]" style={{ color: '#F87171' }}>
+        <p className="mt-1.5 flex items-center gap-1.5 text-xs" style={{ color: 'var(--k-red)' }}>
           <AlertCircle size={10} />{startError}
         </p>
       )}
@@ -537,16 +527,16 @@ function CreateForm({
   /* colorScheme: 'dark' — see the note in EditLiveClassModal. The
      datetime-local below is unusable without it: its picker button is drawn
      dark-on-dark. */
-  const inputStyle = { background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(255,255,255,0.09)', colorScheme: 'dark' } as const
-  const selStyle   = { background: '#1e2035', border: '1px solid rgba(255,255,255,0.12)', color: 'white', colorScheme: 'dark' } as const
-  const base = 'w-full rounded-xl px-3 py-2 text-sm text-white outline-none placeholder:text-white/30'
+  const inputStyle = { background: 'var(--k-card)', border: '1px solid var(--k-line)', colorScheme: 'inherit' } as const
+  const selStyle   = { background: 'var(--k-card)', border: '1px solid var(--k-line)', color: 'var(--k-ink)', colorScheme: 'inherit' } as const
+  const base = 'w-full rounded-xl px-3 py-2 text-sm text-k-ink outline-none placeholder:text-k-mute'
 
   return (
     <motion.form onSubmit={handle}
       initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }} exit={{ opacity: 0, height: 0 }}
       className="overflow-hidden">
       <div className="rounded-2xl p-4 space-y-3"
-        style={{ background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.07)' }}>
+        style={{ background: 'var(--k-card)', border: '1px solid var(--k-line)' }}>
 
         {/* Type selector */}
         <div className="flex gap-2">
@@ -554,11 +544,11 @@ function CreateForm({
             <button key={t} type="button" onClick={() => setType(t)}
               className="flex flex-1 items-center justify-center gap-1.5 rounded-xl py-2 text-xs font-semibold transition-all"
               style={type === t
-                ? { background: t === 'internal' ? 'rgba(0,87,184,0.20)' : 'rgba(99,102,241,0.20)',
-                    color:      t === 'internal' ? '#0057b8' : '#818CF8',
-                    border:     `1px solid ${t === 'internal' ? 'rgba(0,87,184,0.35)' : 'rgba(99,102,241,0.35)'}` }
-                : { background: 'rgba(255,255,255,0.04)', color: 'rgba(255,255,255,0.45)',
-                    border: '1px solid rgba(255,255,255,0.08)' }}>
+                ? { background: t === 'internal' ? 'var(--k-tint)' : 'var(--k-tint)',
+                    color:      t === 'internal' ? 'var(--k-link)' : 'var(--k-link)',
+                    border:     `1px solid ${t === 'internal' ? 'var(--k-blue-line)' : 'var(--k-blue-line)'}` }
+                : { background: 'var(--k-raise)', color: 'var(--k-mute)',
+                    border: '1px solid var(--k-line)' }}>
               {t === 'internal' ? <Tv2 size={11} /> : <ExternalLink size={11} />}
               {t === 'internal' ? 'In-App Stream' : 'External Link'}
             </button>
@@ -567,8 +557,8 @@ function CreateForm({
 
         {/* Internal type hint */}
         {type === 'internal' && (
-          <p className="flex items-center gap-1.5 rounded-xl px-3 py-2 text-[11px]"
-            style={{ background: 'rgba(0,87,184,0.08)', color: 'rgba(0,87,184,0.85)', border: '1px solid rgba(0,87,184,0.18)' }}>
+          <p className="flex items-center gap-1.5 rounded-xl px-3 py-2 text-xs"
+            style={{ background: 'var(--k-tint)', color: 'var(--k-link)', border: '1px solid var(--k-blue-line)' }}>
             <Tv2 size={11} />
             RTMP credentials (for OBS) are generated after saving.
           </p>
@@ -600,8 +590,8 @@ function CreateForm({
         {/* Module (Section) */}
         {sections.length > 0 && (
           <div>
-            <label className="mb-1 block text-[10px] font-semibold uppercase tracking-widest"
-              style={{ color: 'rgba(255,255,255,0.35)' }}>Module (optional)</label>
+            <label className="mb-1 block text-[13px] font-semibold"
+              style={{ color: 'var(--k-ink2)' }}>Module (optional)</label>
             <select value={sectionId} onChange={e => setSectionId(e.target.value)}
               className={base} style={{ ...selStyle }}>
               <option value="">No specific module</option>
@@ -622,9 +612,9 @@ function CreateForm({
             Changing it on an existing session still works; that is the Edit
             modal, where the update schema does name it. */}
         {type === 'external' && (
-          <p className="flex items-center gap-1.5 rounded-xl px-3 py-2 text-[11px]"
-            style={{ background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.08)',
-                     color: 'rgba(255,255,255,0.5)' }}>
+          <p className="flex items-center gap-1.5 rounded-xl px-3 py-2 text-xs"
+            style={{ background: 'var(--k-raise)', border: '1px solid var(--k-line)',
+                     color: 'var(--k-mute)' }}>
             <LinkIcon size={11} />
             A Google Meet link is created for this session automatically.
           </p>
@@ -632,8 +622,8 @@ function CreateForm({
 
         {/* Instructor */}
         <div>
-          <label className="mb-1 block text-[10px] font-semibold uppercase tracking-widest"
-            style={{ color: 'rgba(255,255,255,0.35)' }}>Instructor</label>
+          <label className="mb-1 block text-[13px] font-semibold"
+            style={{ color: 'var(--k-ink2)' }}>Instructor</label>
           <select value={instructorId} onChange={e => setInstructorId(e.target.value)}
             className={base} style={{ ...selStyle }}>
             <option value="">Default (you)</option>
@@ -644,7 +634,7 @@ function CreateForm({
         </div>
 
         {error && (
-          <p className="flex items-center gap-1.5 text-xs" style={{ color: '#F87171' }}>
+          <p className="flex items-center gap-1.5 text-xs" style={{ color: 'var(--k-red)' }}>
             <AlertCircle size={11} />{error}
           </p>
         )}
@@ -652,7 +642,7 @@ function CreateForm({
         <div className="flex justify-end">
           <button type="submit" disabled={pending}
             className="flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-semibold text-white disabled:opacity-60"
-            style={{ background: 'linear-gradient(135deg, #0057b8, #003d80)' }}>
+            style={{ background: 'var(--k-blue)' }}>
             {pending
               ? <><Spinner size={11} />Scheduling…</>
               : <>Schedule session</>}
@@ -708,25 +698,25 @@ export function LiveClassesSection({ courseId }: Props) {
 
   return (
     <section className="mt-6 rounded-2xl p-5 space-y-4"
-      style={{ background: 'rgba(255,255,255,0.025)', border: '1px solid rgba(255,255,255,0.07)' }}>
+      style={{ background: 'var(--k-card)', border: '1px solid var(--k-line)' }}>
 
       {/* Header row */}
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-2">
-          <Video size={14} style={{ color: '#0057b8' }} />
-          <h3 className="text-base font-bold text-white" style={{ fontFamily: 'Bricolage Grotesque, sans-serif' }}>
+          <Video size={14} style={{ color: 'var(--k-link)' }} />
+          <h3 className="text-base font-bold text-k-ink" style={{ }}>
             Live classes
           </h3>
           {items && (
-            <span className="rounded-md px-1.5 py-0.5 text-[10px] font-bold"
-              style={{ background: 'rgba(0,87,184,0.15)', color: '#0057b8' }}>
+            <span className="rounded-md px-1.5 py-0.5 text-xs font-bold"
+              style={{ background: 'var(--k-tint)', color: 'var(--k-link)' }}>
               {items.length}
             </span>
           )}
         </div>
         <button onClick={() => { setShowForm(v => !v); setError(null) }}
-          className="flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold text-white"
-          style={{ background: showForm ? 'rgba(255,255,255,0.06)' : 'linear-gradient(135deg, #0057b8, #003d80)' }}>
+          className="flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold text-k-ink"
+          style={{ background: showForm ? 'var(--k-raise)' : 'var(--k-blue)' , color: showForm ? undefined : '#fff' }}>
           {showForm ? <><X size={12} />Cancel</> : <><Plus size={12} />New session</>}
         </button>
       </div>
@@ -736,18 +726,18 @@ export function LiveClassesSection({ courseId }: Props) {
         <div className="flex flex-wrap items-center gap-2">
           <div className="relative flex-1 min-w-[160px]">
             <Search size={11} className="absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none"
-              style={{ color: 'rgba(255,255,255,0.3)' }} />
+              style={{ color: 'var(--k-mute)' }} />
             <input
               value={search}
               onChange={e => handleSearchChange(e.target.value)}
               placeholder="Search sessions…"
-              className="w-full rounded-xl py-1.5 pl-7 pr-7 text-xs text-white outline-none placeholder:text-white/25"
-              style={{ background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(255,255,255,0.08)' }}
+              className="w-full rounded-xl py-1.5 pl-7 pr-7 text-xs text-k-ink outline-none placeholder:text-k-mute"
+              style={{ background: 'var(--k-card)', border: '1px solid var(--k-line)' }}
             />
             {search && (
               <button onClick={() => handleSearchChange('')}
                 className="absolute right-2.5 top-1/2 -translate-y-1/2 transition-opacity hover:opacity-70"
-                style={{ color: 'rgba(255,255,255,0.4)' }}>
+                style={{ color: 'var(--k-mute)' }}>
                 <X size={11} />
               </button>
             )}
@@ -755,10 +745,10 @@ export function LiveClassesSection({ courseId }: Props) {
           <div className="flex flex-wrap gap-1">
             {STATUS_FILTERS.map(f => (
               <button key={f.key} onClick={() => handleStatusChange(f.key)}
-                className="rounded-lg px-2.5 py-1 text-[11px] font-semibold transition-all"
+                className="rounded-lg px-2.5 py-1 text-xs font-semibold transition-all"
                 style={statusFilter === f.key
-                  ? { background: 'rgba(0,87,184,0.18)', color: '#0057b8', border: '1px solid rgba(0,87,184,0.30)' }
-                  : { background: 'rgba(255,255,255,0.04)', color: 'rgba(255,255,255,0.40)', border: '1px solid rgba(255,255,255,0.07)' }}>
+                  ? { background: 'var(--k-tint)', color: 'var(--k-link)', border: '1px solid var(--k-blue-line)' }
+                  : { background: 'var(--k-raise)', color: 'var(--k-mute)', border: '1px solid var(--k-line)' }}>
                 {f.label}
               </button>
             ))}
@@ -789,23 +779,23 @@ export function LiveClassesSection({ courseId }: Props) {
       </AnimatePresence>
 
       {isLoading && (
-        <div className="flex items-center gap-2 text-xs" style={{ color: 'rgba(255,255,255,0.4)' }}>
+        <div className="flex items-center gap-2 text-xs" style={{ color: 'var(--k-mute)' }}>
           <Spinner size={12} />Loading…
         </div>
       )}
 
       {!isLoading && filtered.length === 0 && !showForm && (
-        <p className="text-xs" style={{ color: 'rgba(255,255,255,0.4)' }}>
+        <p className="text-xs" style={{ color: 'var(--k-mute)' }}>
           {search || statusFilter !== 'all'
             ? 'No sessions match your filters.'
-            : <>No live classes scheduled yet. Click <span className="text-white font-semibold">New session</span> to add one.</>}
+            : <>No live classes scheduled yet. Click <span className="text-k-ink font-semibold">New session</span> to add one.</>}
         </p>
       )}
 
       {upcoming.length > 0 && (
         <div>
-          <p className="mb-2 text-[10px] font-semibold uppercase tracking-widest"
-            style={{ color: 'rgba(255,255,255,0.35)' }}>Upcoming & Live</p>
+          <p className="mb-2 text-[13px] font-semibold"
+            style={{ color: 'var(--k-ink2)' }}>Upcoming & Live</p>
           <div className="space-y-2">
             {upcoming.map(l => <LiveRow key={l.id} live={l} courseId={courseId} />)}
           </div>
@@ -814,8 +804,8 @@ export function LiveClassesSection({ courseId }: Props) {
 
       {past.length > 0 && (
         <div>
-          <p className="mb-2 text-[10px] font-semibold uppercase tracking-widest"
-            style={{ color: 'rgba(255,255,255,0.35)' }}>Past & Cancelled</p>
+          <p className="mb-2 text-[13px] font-semibold"
+            style={{ color: 'var(--k-ink2)' }}>Past & Cancelled</p>
           <div className="space-y-2">
             {past.map(l => <LiveRow key={l.id} live={l} courseId={courseId} />)}
           </div>
@@ -825,22 +815,22 @@ export function LiveClassesSection({ courseId }: Props) {
       {/* Pagination */}
       {totalPages > 1 && (
         <div className="flex items-center justify-between pt-1">
-          <span className="text-[11px]" style={{ color: 'rgba(255,255,255,0.35)' }}>
+          <span className="text-xs" style={{ color: 'var(--k-mute)' }}>
             {filtered.length} session{filtered.length !== 1 ? 's' : ''} · page {safePage} of {totalPages}
           </span>
           <div className="flex gap-1">
             <button
               disabled={safePage <= 1}
               onClick={() => setPage(p => Math.max(1, p - 1))}
-              className="flex h-7 w-7 items-center justify-center rounded-lg transition-colors disabled:opacity-30 hover:bg-white/10"
-              style={{ color: 'rgba(255,255,255,0.6)' }}>
+              className="flex h-8 w-8 max-md:h-11 max-md:w-11 items-center justify-center rounded-lg transition-colors disabled:opacity-30 hover:bg-k-raise"
+              style={{ color: 'var(--k-ink2)' }}>
               <ChevronLeft size={13} />
             </button>
             <button
               disabled={safePage >= totalPages}
               onClick={() => setPage(p => Math.min(totalPages, p + 1))}
-              className="flex h-7 w-7 items-center justify-center rounded-lg transition-colors disabled:opacity-30 hover:bg-white/10"
-              style={{ color: 'rgba(255,255,255,0.6)' }}>
+              className="flex h-8 w-8 max-md:h-11 max-md:w-11 items-center justify-center rounded-lg transition-colors disabled:opacity-30 hover:bg-k-raise"
+              style={{ color: 'var(--k-ink2)' }}>
               <ChevronRight size={13} />
             </button>
           </div>

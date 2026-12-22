@@ -3,21 +3,17 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useParams } from 'next/navigation'
 import Link from 'next/link'
-import {
-  ArrowLeft, Plus, Trash2, GripVertical, Save, ShieldAlert,
-  ChevronUp, ChevronDown, Users, Loader2,
-} from 'lucide-react'
+import { ArrowLeft, ChevronDown, ChevronUp, Plus, Save, Trash2 } from 'lucide-react'
 import {
   useCourseExam, useSaveExam, useDeleteExam, useExamAttempts,
-  type ExamQuestion, type ExamQuestionType, type ExamUpsertPayload, type ExamAntiCheat,
+  type ExamAttemptRow, type ExamQuestion, type ExamQuestionType, type ExamUpsertPayload, type ExamAntiCheat,
 } from '@/lib/api/exams'
 import { useCourse } from '@/lib/api/courses'
-import { PageHeader } from '@/components/ui/PageHeader'
-import { Button } from '@/components/ui/button'
-import Spinner from '@/components/ui/Spinner'
 import { useToast } from '@/store/ui.store'
 import { datetimeLocalToISO, isoToDatetimeLocal } from '@/lib/timezone'
-import { CsTag } from '@/components/ui/CsTag'
+import { CsTag, csLabel } from '@/components/ui/CsTag'
+import { AREA, Loading, Panel } from '@/components/ui/pageParts'
+import { DataGrid, KButton, KEmpty, KField, KIconButton, KInput, KNotice, KPageHeader, KSelect, KStatus, ask, type GridColumn, type KTone } from '@/components/kit'
 
 /* ── Local editor state ─────────────────────────────
    A question with a stable client key so React keeps inputs focused while the
@@ -43,12 +39,11 @@ const DEFAULT_ANTICHEAT: ExamAntiCheat = {
   blockCopyPaste: true, blockRightClick: true, screenshotSuspend: true, tabSwitchSuspend: true,
 }
 
-/* Small dark-theme field wrappers */
-const inputCls = 'w-full rounded-lg px-3 py-2 text-sm text-white outline-none'
-const inputStyle = { background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(255,255,255,0.1)' } as const
-const cardStyle = { background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.07)' } as const
-const labelCls = 'block text-xs font-semibold mb-1.5'
-const labelStyle = { color: 'rgba(255,255,255,0.55)' } as const
+const ATTEMPT: Record<string, { label: string; tone: KTone }> = {
+  in_progress: { label: 'In progress', tone: 'amber' }, submitted: { label: 'Submitted', tone: 'blue' }, graded: { label: 'Graded', tone: 'green' }, suspended: { label: 'Suspended', tone: 'red' },
+}
+const attemptStatus = (a: ExamAttemptRow) => ATTEMPT[a.status === 'submitted' && a.graded ? 'graded' : a.status] ?? { label: a.status, tone: 'grey' as const }
+const NO_ATTEMPTS: ExamAttemptRow[] = []
 
 export default function ExamBuilderPage() {
   const params = useParams()
@@ -56,10 +51,19 @@ export default function ExamBuilderPage() {
   const toast = useToast()
 
   const { data: course } = useCourse(courseId)
-  const { data: exam, isLoading } = useCourseExam(courseId)
+  const { data: exam, isLoading, isError, refetch } = useCourseExam(courseId)
   const save = useSaveExam(courseId)
   const del = useDeleteExam(courseId)
-  const { data: attempts } = useExamAttempts(exam?.id)
+  const attempts = useExamAttempts(exam?.id)
+  const columns = useMemo<GridColumn<ExamAttemptRow>[]>(() => [
+    { id: 'student', header: 'Student', main: true, width: 210, value: a => a.student.name, cell: a => <Link href={`/exams/${courseId}/attempts/${a.attemptId}`} className="hover:text-k-link hover:underline max-sm:inline-flex max-sm:min-h-11 max-sm:items-center max-sm:text-k-link">{a.student.name}</Link> },
+    { id: 'email', header: 'Email', width: 230, value: a => a.student.email },
+    { id: 'cs', header: 'CS and team', width: 190, value: a => csLabel(a.student.tetraCs), cell: a => <CsTag cs={a.student.tetraCs} variant="cell" /> },
+    { id: 'status', header: 'Status', width: 130, value: a => attemptStatus(a).label, cell: a => <KStatus tone={attemptStatus(a).tone}>{attemptStatus(a).label}</KStatus> },
+    { id: 'score', header: 'Score', type: 'number', width: 110, value: a => (a.maxMarks != null ? a.totalMarks ?? 0 : null), text: a => (a.maxMarks != null ? `${a.totalMarks ?? 0} / ${a.maxMarks}` : '') },
+    { id: 'result', header: 'Result', width: 110, value: a => (a.passed == null ? '' : a.passed ? 'Pass' : 'Fail'), cell: a => (a.passed == null ? <span className="text-k-mute">—</span> : <KStatus tone={a.passed ? 'green' : 'red'}>{a.passed ? 'Pass' : 'Fail'}</KStatus>) },
+    { id: 'violations', header: 'Violations', type: 'number', width: 120, value: a => a.violations },
+  ], [courseId])
 
   /* Form state */
   const [title, setTitle] = useState('')
@@ -210,7 +214,7 @@ export default function ExamBuilderPage() {
 
   async function onDelete() {
     if (!exam) return
-    if (!confirm('Delete this exam? All student attempts and proctoring logs for it will also be removed. This cannot be undone.')) return
+    if (!await ask('Delete this exam? All student attempts and proctoring logs for it will also be removed. This cannot be undone.', 'Delete exam')) return
     try {
       await del.mutateAsync()
       toast.success('Exam deleted')
@@ -219,247 +223,101 @@ export default function ExamBuilderPage() {
     }
   }
 
-  if (isLoading) return <div className="flex justify-center py-24"><Spinner /></div>
+  const back = <Link href="/exams" className="inline-flex min-h-9 w-fit items-center gap-1.5 font-semibold text-k-link hover:underline max-md:min-h-11"><ArrowLeft size={16} aria-hidden />All exams</Link>
+  if (isLoading) return <Loading />
+  /* Never the empty form here: saving it would replace the exam that could not be read. */
+  if (isError) return <div className="grid gap-5">{back}<KNotice tone="red" action={<KButton small onClick={() => void refetch()}>Try again</KButton>}>The exam could not be loaded.</KNotice></div>
+  const add = <KButton icon={<Plus size={16} />} onClick={addQuestion}>Add question</KButton>
 
   return (
-    <div className="pb-16">
-      <Link href="/exams" className="inline-flex items-center gap-1.5 text-sm mb-4" style={{ color: 'rgba(255,255,255,0.5)' }}>
-        <ArrowLeft className="h-4 w-4" /> All exams
-      </Link>
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-5">
+      {back}
+      <KPageHeader title={course?.title ? `Exam for ${course.title}` : 'Exam'} note={exam ? `${exam.isPublished ? 'Published' : 'Draft'}. You are changing the exam this course already has.` : 'This course has no exam yet. Build one below.'}>
+        {exam && <KButton tone="danger" icon={<Trash2 size={16} />} busy={del.isPending} onClick={() => void onDelete()}>Delete</KButton>}
+        <KButton tone="main" icon={<Save size={16} />} busy={save.isPending} onClick={() => void onSave()}>{exam ? 'Save changes' : 'Create exam'}</KButton>
+      </KPageHeader>
 
-      <PageHeader
-        title={course?.title ? `Exam · ${course.title}` : 'Exam'}
-        subtitle={exam ? 'Editing the existing exam for this course.' : 'No exam yet — build one below.'}
-        badge={exam ? { label: exam.isPublished ? 'Published' : 'Draft', color: exam.isPublished ? '#10b981' : '#f59e0b' } : undefined}
-        actions={
-          <div className="flex items-center gap-2">
-            {exam && (
-              <Button variant="ghost-danger" onClick={onDelete} disabled={del.isPending}>
-                <Trash2 className="h-4 w-4" /> Delete
-              </Button>
-            )}
-            <Button onClick={onSave} disabled={save.isPending}>
-              {save.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
-              {exam ? 'Save changes' : 'Create exam'}
-            </Button>
-          </div>
-        }
-      />
-
-      {/* ── Settings ── */}
-      <section className="rounded-2xl p-5 mb-5" style={cardStyle}>
-        <h2 className="text-sm font-bold text-white mb-4">Settings</h2>
+      <Panel title="Settings">
+        <KField label="Title"><KInput value={title} onChange={e => setTitle(e.target.value)} placeholder="Final assessment" /></KField>
+        <KField label="Instructions" hint="Shown before the exam starts"><textarea className={AREA} rows={3} value={instructions} onChange={e => setInstructions(e.target.value)} placeholder="Rules, what to expect" /></KField>
         <div className="grid gap-4 sm:grid-cols-2">
-          <div className="sm:col-span-2">
-            <label className={labelCls} style={labelStyle}>Title</label>
-            <input className={inputCls} style={inputStyle} value={title} onChange={e => setTitle(e.target.value)} placeholder="e.g. Final Assessment" />
-          </div>
-          <div className="sm:col-span-2">
-            <label className={labelCls} style={labelStyle}>Instructions (shown before the exam)</label>
-            <textarea className={inputCls} style={inputStyle} rows={3} value={instructions} onChange={e => setInstructions(e.target.value)} placeholder="Rules, what to expect…" />
-          </div>
-          <div>
-            <label className={labelCls} style={labelStyle}>Duration (minutes)</label>
-            <input type="number" min={1} className={inputCls} style={inputStyle} value={durationMinutes} onChange={e => setDuration(Number(e.target.value))} />
-          </div>
-          <div>
-            <label className={labelCls} style={labelStyle}>Pass mark (%)</label>
-            <input type="number" min={0} max={100} className={inputCls} style={inputStyle} value={passPercent} onChange={e => setPassPercent(Number(e.target.value))} />
-          </div>
-          <div>
-            <label className={labelCls} style={labelStyle}>Opens (optional)</label>
-            <input type="datetime-local" className={inputCls} style={inputStyle} value={availableFrom} onChange={e => setFrom(e.target.value)} />
-          </div>
-          <div>
-            <label className={labelCls} style={labelStyle}>Closes (optional)</label>
-            <input type="datetime-local" className={inputCls} style={inputStyle} value={availableTo} onChange={e => setTo(e.target.value)} />
-          </div>
+          <KField label="Duration in minutes"><KInput type="number" min={1} value={durationMinutes} onChange={e => setDuration(Number(e.target.value))} /></KField>
+          <KField label="Pass mark in percent"><KInput type="number" min={0} max={100} value={passPercent} onChange={e => setPassPercent(Number(e.target.value))} /></KField>
+          <KField label="Opens" hint="Optional"><KInput type="datetime-local" value={availableFrom} onChange={e => setFrom(e.target.value)} /></KField>
+          <KField label="Closes" hint="Optional"><KInput type="datetime-local" value={availableTo} onChange={e => setTo(e.target.value)} /></KField>
         </div>
+        <Check label="Published, so enrolled students can take it" checked={isPublished} onChange={setPublished} />
+      </Panel>
 
-        <label className="flex items-center gap-2.5 mt-5 cursor-pointer select-none">
-          <input type="checkbox" checked={isPublished} onChange={e => setPublished(e.target.checked)} className="h-4 w-4 accent-[#0057b8]" />
-          <span className="text-sm text-white">Published <span style={{ color: 'rgba(255,255,255,0.4)' }}>— enrolled students can take it</span></span>
-        </label>
-      </section>
-
-      {/* ── Anti-cheat ── */}
-      <section className="rounded-2xl p-5 mb-5" style={cardStyle}>
-        <div className="flex items-center gap-2 mb-4">
-          <ShieldAlert className="h-4 w-4" style={{ color: '#f59e0b' }} />
-          <h2 className="text-sm font-bold text-white">Proctoring</h2>
+      <Panel title="Proctoring">
+        <div className="grid gap-x-6 sm:grid-cols-2">
+          <Check label="Block copy and paste" checked={antiCheat.blockCopyPaste} onChange={v => setAntiCheat(a => ({ ...a, blockCopyPaste: v }))} />
+          <Check label="Block right-click" checked={antiCheat.blockRightClick} onChange={v => setAntiCheat(a => ({ ...a, blockRightClick: v }))} />
+          <Check label="Suspend on a screenshot attempt" checked={antiCheat.screenshotSuspend} onChange={v => setAntiCheat(a => ({ ...a, screenshotSuspend: v }))} />
+          <Check label="Suspend after too many tab switches" checked={antiCheat.tabSwitchSuspend} onChange={v => setAntiCheat(a => ({ ...a, tabSwitchSuspend: v }))} />
         </div>
-        <div className="grid gap-3 sm:grid-cols-2">
-          <Toggle label="Block copy / paste" checked={antiCheat.blockCopyPaste} onChange={v => setAntiCheat(a => ({ ...a, blockCopyPaste: v }))} />
-          <Toggle label="Block right-click" checked={antiCheat.blockRightClick} onChange={v => setAntiCheat(a => ({ ...a, blockRightClick: v }))} />
-          <Toggle label="Suspend on screenshot attempt" checked={antiCheat.screenshotSuspend} onChange={v => setAntiCheat(a => ({ ...a, screenshotSuspend: v }))} />
-          <Toggle label="Suspend after too many tab-switches" checked={antiCheat.tabSwitchSuspend} onChange={v => setAntiCheat(a => ({ ...a, tabSwitchSuspend: v }))} />
-        </div>
-        {antiCheat.tabSwitchSuspend && (
-          <div className="mt-4 max-w-xs">
-            <label className={labelCls} style={labelStyle}>Auto-suspend after this many tab-switches</label>
-            <input type="number" min={1} className={inputCls} style={inputStyle} value={maxViolations} onChange={e => setMaxViolations(Number(e.target.value))} />
-          </div>
-        )}
-      </section>
+        {antiCheat.tabSwitchSuspend && <div className="max-w-xs"><KField label="Tab switches before it suspends"><KInput type="number" min={1} value={maxViolations} onChange={e => setMaxViolations(Number(e.target.value))} /></KField></div>}
+      </Panel>
 
-      {/* ── Questions ── */}
-      <section className="mb-5">
-        <div className="flex items-center justify-between mb-3">
-          <h2 className="text-sm font-bold text-white">
-            Questions <span style={{ color: 'rgba(255,255,255,0.4)' }}>· {questions.length} · {totalMarks} marks</span>
-          </h2>
-          <Button variant="outline-primary" size="sm" onClick={addQuestion}><Plus className="h-4 w-4" /> Add question</Button>
-        </div>
+      <section className="grid grid-cols-[minmax(0,1fr)] gap-3">
+        <div className="flex flex-wrap items-center gap-2.5"><h2 className="min-w-0 flex-1 text-lg font-bold">Questions <span className="text-sm font-normal text-k-mute">{questions.length} for {totalMarks} marks</span></h2>{add}</div>
+        {questions.map((q, i) => (
+          <div key={q._key} role="group" aria-label={`Question ${i + 1}`} className="grid grid-cols-[minmax(0,1fr)] gap-3 rounded-[14px] border border-k-line bg-k-card p-4">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="mr-auto font-bold">Question {i + 1}</span>
+              <KSelect aria-label={`Type of question ${i + 1}`} value={q.type} onChange={e => changeType(q._key, e.target.value as ExamQuestionType)} className="w-auto">
+                {(Object.keys(TYPE_LABEL) as ExamQuestionType[]).map(t => <option key={t} value={t}>{TYPE_LABEL[t]}</option>)}
+              </KSelect>
+              <label className="flex items-center gap-2 text-[13px] text-k-mute">Marks<KInput type="number" min={0} value={q.maxMarks} onChange={e => patchQ(q._key, { maxMarks: Number(e.target.value) })} className="w-[72px]" /></label>
+              <span className="flex">
+                <KIconButton label={`Move question ${i + 1} up`} disabled={i === 0} onClick={() => move(q._key, -1)} className="max-md:h-11 max-md:w-11"><ChevronUp size={17} /></KIconButton>
+                <KIconButton label={`Move question ${i + 1} down`} disabled={i === questions.length - 1} onClick={() => move(q._key, 1)} className="max-md:h-11 max-md:w-11"><ChevronDown size={17} /></KIconButton>
+                <KIconButton label={`Remove question ${i + 1}`} onClick={() => removeQuestion(q._key)} className="text-k-red max-md:h-11 max-md:w-11"><Trash2 size={16} /></KIconButton>
+              </span>
+            </div>
 
-        <div className="grid gap-3">
-          {questions.map((q, i) => (
-            <div key={q._key} className="rounded-2xl p-4" style={cardStyle}>
-              <div className="flex items-start gap-3">
-                <div className="flex flex-col items-center pt-1">
-                  <button onClick={() => move(q._key, -1)} disabled={i === 0} className="disabled:opacity-20" style={{ color: 'rgba(255,255,255,0.5)' }}><ChevronUp className="h-4 w-4" /></button>
-                  <GripVertical className="h-4 w-4 my-0.5" style={{ color: 'rgba(255,255,255,0.2)' }} />
-                  <button onClick={() => move(q._key, 1)} disabled={i === questions.length - 1} className="disabled:opacity-20" style={{ color: 'rgba(255,255,255,0.5)' }}><ChevronDown className="h-4 w-4" /></button>
-                </div>
+            <textarea aria-label={`Text of question ${i + 1}`} className={AREA} rows={2} value={q.text} onChange={e => patchQ(q._key, { text: e.target.value })} placeholder="Question text" />
 
-                <div className="min-w-0 flex-1">
-                  <div className="flex items-center gap-2 mb-2">
-                    <span className="text-xs font-bold" style={{ color: 'rgba(255,255,255,0.4)' }}>Q{i + 1}</span>
-                    <select
-                      value={q.type}
-                      onChange={e => changeType(q._key, e.target.value as ExamQuestionType)}
-                      className="rounded-lg px-2 py-1 text-xs text-white outline-none"
-                      style={inputStyle}>
-                      {(Object.keys(TYPE_LABEL) as ExamQuestionType[]).map(t => (
-                        <option key={t} value={t} style={{ background: '#0D0F1A' }}>{TYPE_LABEL[t]}</option>
-                      ))}
-                    </select>
-                    <div className="ml-auto flex items-center gap-2">
-                      <label className="text-xs" style={{ color: 'rgba(255,255,255,0.4)' }}>Marks</label>
-                      <input type="number" min={0} value={q.maxMarks} onChange={e => patchQ(q._key, { maxMarks: Number(e.target.value) })}
-                        className="w-16 rounded-lg px-2 py-1 text-xs text-white outline-none" style={inputStyle} />
-                      <button onClick={() => removeQuestion(q._key)} className="ml-1" style={{ color: '#ef4444' }}><Trash2 className="h-4 w-4" /></button>
-                    </div>
+            {q.type === 'mcq' && (
+              <div className="grid gap-2">
+                <p className="text-[13px] text-k-mute">Mark the correct choice with the button beside it.</p>
+                {q.choices.map((choice, ci) => (
+                  <div key={ci} className="flex items-center gap-1">
+                    <label className="grid h-10 w-9 flex-none cursor-pointer place-items-center max-md:h-11 max-md:w-11"><input type="radio" name={`correct_${q._key}`} checked={!!choice && q.correctAnswer === choice} onChange={() => patchQ(q._key, { correctAnswer: choice })} className="h-4 w-4 accent-k-green" aria-label={`Choice ${ci + 1} is correct`} /></label>
+                    <KInput aria-label={`Choice ${ci + 1}`} value={choice} onChange={e => setChoice(q._key, ci, e.target.value)} placeholder={`Choice ${ci + 1}`} />
+                    <KIconButton label={`Remove choice ${ci + 1}`} disabled={q.choices.length <= 2} onClick={() => removeChoice(q._key, ci)} className="max-md:h-11 max-md:w-11"><Trash2 size={15} /></KIconButton>
                   </div>
-
-                  <textarea className={inputCls} style={inputStyle} rows={2} value={q.text} onChange={e => patchQ(q._key, { text: e.target.value })} placeholder="Question text…" />
-
-                  {q.type === 'mcq' && (
-                    <div className="mt-3 grid gap-2">
-                      {q.choices.map((choice, ci) => (
-                        <div key={ci} className="flex items-center gap-2">
-                          <input
-                            type="radio"
-                            name={`correct_${q._key}`}
-                            checked={!!choice && q.correctAnswer === choice}
-                            onChange={() => patchQ(q._key, { correctAnswer: choice })}
-                            className="h-4 w-4 accent-[#10b981] shrink-0"
-                            title="Mark as correct answer"
-                          />
-                          <input className={inputCls} style={inputStyle} value={choice} onChange={e => setChoice(q._key, ci, e.target.value)} placeholder={`Choice ${ci + 1}`} />
-                          <button onClick={() => removeChoice(q._key, ci)} disabled={q.choices.length <= 2} className="disabled:opacity-20 shrink-0" style={{ color: 'rgba(255,255,255,0.4)' }}><Trash2 className="h-4 w-4" /></button>
-                        </div>
-                      ))}
-                      <button onClick={() => addChoice(q._key)} className="text-xs font-semibold text-left" style={{ color: '#4d9bff' }}>+ Add choice</button>
-                      <p className="text-xs" style={{ color: 'rgba(255,255,255,0.35)' }}>Select the radio next to the correct choice.</p>
-                    </div>
-                  )}
-
-                  {q.type === 'true_false' && (
-                    <div className="mt-3 flex gap-4">
-                      {(['True', 'False'] as const).map(v => (
-                        <label key={v} className="flex items-center gap-2 text-sm text-white cursor-pointer">
-                          <input type="radio" name={`tf_${q._key}`} checked={q.correctAnswer === v} onChange={() => patchQ(q._key, { correctAnswer: v })} className="h-4 w-4 accent-[#10b981]" />
-                          {v}
-                        </label>
-                      ))}
-                    </div>
-                  )}
-
-                  {(q.type === 'short' || q.type === 'essay') && (
-                    <p className="mt-2 text-xs" style={{ color: 'rgba(255,255,255,0.35)' }}>Graded manually after submission.</p>
-                  )}
-
-                  <input className={`${inputCls} mt-3`} style={inputStyle} value={q.explanation ?? ''} onChange={e => patchQ(q._key, { explanation: e.target.value })} placeholder="Explanation shown after grading (optional)" />
-                </div>
+                ))}
+                <KButton small tone="quiet" icon={<Plus size={15} />} onClick={() => addChoice(q._key)} className="w-fit max-md:min-h-11">Add choice</KButton>
               </div>
-            </div>
-          ))}
-        </div>
+            )}
 
-        <div className="mt-3">
-          <Button variant="outline-primary" size="sm" onClick={addQuestion}><Plus className="h-4 w-4" /> Add question</Button>
-        </div>
+            {q.type === 'true_false' && (
+              <div className="flex gap-6">
+                {(['True', 'False'] as const).map(v => <label key={v} className="flex min-h-10 cursor-pointer items-center gap-2 max-md:min-h-11"><input type="radio" name={`tf_${q._key}`} checked={q.correctAnswer === v} onChange={() => patchQ(q._key, { correctAnswer: v })} className="h-4 w-4 accent-k-green" />{v}</label>)}
+              </div>
+            )}
+
+            {(q.type === 'short' || q.type === 'essay') && <p className="text-[13px] text-k-mute">A person grades this one after it is submitted.</p>}
+
+            <KInput aria-label={`Explanation of question ${i + 1}`} value={q.explanation ?? ''} onChange={e => patchQ(q._key, { explanation: e.target.value })} placeholder="Explanation shown after grading (optional)" />
+          </div>
+        ))}
+        {questions.length > 1 && <div>{add}</div>}
       </section>
 
-      {/* ── Attempts (read-only in this phase; grading comes later) ── */}
       {exam && (
-        <section className="rounded-2xl p-5" style={cardStyle}>
-          <div className="flex items-center gap-2 mb-4">
-            <Users className="h-4 w-4" style={{ color: 'rgba(255,255,255,0.5)' }} />
-            <h2 className="text-sm font-bold text-white">Attempts <span style={{ color: 'rgba(255,255,255,0.4)' }}>· {attempts?.length ?? 0}</span></h2>
-          </div>
-          {!attempts || attempts.length === 0 ? (
-            <p className="text-sm" style={{ color: 'rgba(255,255,255,0.4)' }}>No student has started this exam yet.</p>
-          ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-sm">
-                <thead>
-                  <tr style={{ color: 'rgba(255,255,255,0.4)' }} className="text-left text-xs">
-                    <th className="py-2 pr-4 font-semibold">Student</th>
-                    <th className="py-2 pr-4 font-semibold">Status</th>
-                    <th className="py-2 pr-4 font-semibold">Score</th>
-                    <th className="py-2 pr-4 font-semibold">Violations</th>
-                    <th className="py-2 font-semibold"></th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {attempts.map(a => (
-                    <tr key={a.attemptId} style={{ borderTop: '1px solid rgba(255,255,255,0.06)' }}>
-                      <td className="py-2.5 pr-4">
-                        <div className="text-white">{a.student.name}</div>
-                        <div className="text-xs" style={{ color: 'rgba(255,255,255,0.4)' }}>{a.student.email}</div>
-                        <CsTag cs={a.student.tetraCs} />
-                      </td>
-                      <td className="py-2.5 pr-4"><StatusPill status={a.status} graded={a.graded} /></td>
-                      <td className="py-2.5 pr-4 text-white">
-                        {a.maxMarks != null ? `${a.totalMarks ?? 0} / ${a.maxMarks}` : '—'}
-                        {a.passed != null && <span className="ml-1.5 text-xs" style={{ color: a.passed ? '#10b981' : '#ef4444' }}>{a.passed ? 'Pass' : 'Fail'}</span>}
-                      </td>
-                      <td className="py-2.5 pr-4 text-white">{a.violations}</td>
-                      <td className="py-2.5 text-right">
-                        <Link href={`/exams/${courseId}/attempts/${a.attemptId}`} className="text-xs font-semibold" style={{ color: '#4d9bff' }}>
-                          View
-                        </Link>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
+        <section className="min-w-0">
+          <h2 className="text-lg font-bold">Attempts</h2>
+          <DataGrid id="exam-attempts" label="Attempts" rows={attempts.data ?? NO_ATTEMPTS} columns={columns} rowId={a => a.attemptId}
+            loading={attempts.isLoading} error={attempts.isError ? 'The attempts could not be loaded.' : undefined} onRetry={() => void attempts.refetch()}
+            exportName="exam-attempts" empty={<KEmpty title="No attempts yet" body="No student has started this exam." />} />
         </section>
       )}
     </div>
   )
 }
 
-function Toggle({ label, checked, onChange }: { label: string; checked: boolean; onChange: (v: boolean) => void }) {
-  return (
-    <label className="flex items-center gap-2.5 cursor-pointer select-none rounded-lg px-3 py-2.5" style={cardStyle}>
-      <input type="checkbox" checked={checked} onChange={e => onChange(e.target.checked)} className="h-4 w-4 accent-[#0057b8]" />
-      <span className="text-sm text-white">{label}</span>
-    </label>
-  )
-}
-
-function StatusPill({ status, graded }: { status: string; graded: boolean }) {
-  const map: Record<string, { label: string; color: string }> = {
-    in_progress: { label: 'In progress', color: '#f59e0b' },
-    submitted:   { label: graded ? 'Graded' : 'Submitted', color: graded ? '#10b981' : '#4d9bff' },
-    suspended:   { label: 'Suspended', color: '#ef4444' },
-  }
-  const s = map[status] ?? { label: status, color: '#9ca3af' }
-  return (
-    <span className="rounded-md px-2 py-0.5 text-xs font-semibold" style={{ background: `${s.color}1a`, color: s.color }}>{s.label}</span>
-  )
+function Check({ label, checked, onChange }: { label: string; checked: boolean; onChange: (v: boolean) => void }) {
+  return <label className="flex min-h-10 w-fit cursor-pointer items-center gap-2.5 max-md:min-h-11"><input type="checkbox" checked={checked} onChange={e => onChange(e.target.checked)} className="h-4 w-4 flex-none" />{label}</label>
 }

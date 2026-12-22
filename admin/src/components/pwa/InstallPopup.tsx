@@ -33,33 +33,33 @@ export function InstallPopup() {
         <motion.div role="dialog" aria-label="Install the Delta Admin app"
           initial={{ opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 24 }}
           transition={{ type: 'spring', stiffness: 380, damping: 30 }}
-          className="fixed inset-x-3 bottom-[calc(12px+env(safe-area-inset-bottom))] z-50 rounded-2xl p-4 sm:inset-x-auto sm:right-5 sm:bottom-5 sm:w-[360px]"
-          style={{ background: '#13162A', border: '1px solid rgba(255,255,255,0.1)', boxShadow: '0 24px 70px rgba(0,0,0,0.55)' }}>
-          <button onClick={later} aria-label="Close" className="absolute right-2.5 top-2.5 rounded-lg p-1.5 text-white/40 hover:bg-white/5 hover:text-white/70">
+          className="fixed inset-x-3 bottom-[calc(12px+var(--dock,env(safe-area-inset-bottom)))] z-50 rounded-2xl p-4 sm:inset-x-auto sm:right-5 sm:bottom-[calc(var(--dock,0px)+20px)] sm:w-[360px]"
+          style={{ background: 'var(--k-card)', border: '1px solid var(--k-line)', boxShadow: 'var(--k-shadow)' }}>
+          <button onClick={later} aria-label="Close" className="absolute right-2.5 top-2.5 rounded-lg p-1.5 text-k-mute hover:bg-k-raise hover:text-k-ink2">
             <X size={15} />
           </button>
           <div className="flex items-start gap-3 pr-6">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src="/icon-192.png" alt="" className="h-11 w-11 shrink-0 rounded-xl" />
             <div className="min-w-0">
-              <p className="text-sm font-bold text-white">Install the Delta Admin app</p>
-              <p className="mt-0.5 text-xs leading-relaxed" style={{ color: 'rgba(255,255,255,0.55)' }}>
+              <p className="text-sm font-bold text-k-ink">Install the Delta Admin app</p>
+              <p className="mt-0.5 text-xs leading-relaxed" style={{ color: 'var(--k-ink2)' }}>
                 Open it from your home screen or desktop in one tap, and get alerts when a student messages you.
               </p>
             </div>
           </div>
           {offer === 'ios' ? (
-            <ol className="mt-3 space-y-1.5 rounded-xl p-3 text-xs" style={{ background: 'rgba(255,255,255,0.04)', color: 'rgba(255,255,255,0.75)' }}>
-              <li className="flex items-center gap-2"><Share size={13} className="shrink-0 text-[#60A5FA]" />Tap <b>Share</b> in Safari&apos;s toolbar</li>
-              <li className="flex items-center gap-2"><SquarePlus size={13} className="shrink-0 text-[#60A5FA]" />Choose <b>Add to Home Screen</b></li>
+            <ol className="mt-3 space-y-1.5 rounded-xl p-3 text-xs" style={{ background: 'var(--k-raise)', color: 'var(--k-ink2)' }}>
+              <li className="flex items-center gap-2"><Share size={13} className="shrink-0 text-k-link" />Tap <b>Share</b> in Safari&apos;s toolbar</li>
+              <li className="flex items-center gap-2"><SquarePlus size={13} className="shrink-0 text-k-link" />Choose <b>Add to Home Screen</b></li>
             </ol>
           ) : null}
           <div className="mt-3 flex justify-end gap-2">
-            <button onClick={later} className="rounded-xl px-3 py-2 text-xs font-semibold text-white/60 hover:bg-white/5">Not now</button>
+            <button onClick={later} className="rounded-xl px-3 py-2 text-xs font-semibold text-k-ink2 hover:bg-k-raise">Not now</button>
             {offer === 'prompt' && (
               <button onClick={() => { setClosed(true); void promptInstall() }}
                 className="inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-semibold text-white"
-                style={{ background: 'linear-gradient(135deg,#0057b8,#2F6BFF)' }}>
+                style={{ background: 'var(--k-blue)' }}>
                 <Download size={13} />Install
               </button>
             )}

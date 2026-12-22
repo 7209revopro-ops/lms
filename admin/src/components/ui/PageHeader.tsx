@@ -19,19 +19,19 @@ export function PageHeader({ title, subtitle, actions, badge }: PageHeaderProps)
         transition={{ type: 'spring', stiffness: 300, damping: 26 }}>
         <div className="flex items-center gap-3">
           <h1
-            className="text-2xl font-bold tracking-tight text-white"
-            style={{ fontFamily: 'Bricolage Grotesque, sans-serif' }}>
+            className="text-2xl font-bold tracking-tight text-k-ink"
+            style={{ }}>
             {title}
           </h1>
           {badge && (
             <span className="rounded-lg px-2 py-0.5 text-xs font-semibold"
-              style={{ background: `${badge.color ?? '#0057b8'}18`, color: badge.color ?? '#0057b8', border: `1px solid ${badge.color ?? '#0057b8'}28` }}>
+              style={{ background: `color-mix(in srgb, ${badge.color ?? 'var(--k-blue)'} 9%, transparent)`, color: badge.color ?? 'var(--k-link)', border: `1px solid color-mix(in srgb, ${badge.color ?? 'var(--k-link)'} 16%, transparent)` }}>
               {badge.label}
             </span>
           )}
         </div>
         {subtitle && (
-          <p className="mt-0.5 text-sm" style={{ color: 'rgba(255,255,255,0.4)' }}>{subtitle}</p>
+          <p className="mt-0.5 text-sm" style={{ color: 'var(--k-mute)' }}>{subtitle}</p>
         )}
       </motion.div>
 

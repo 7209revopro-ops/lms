@@ -2,7 +2,7 @@
 
 import { useState } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
-import { Search, Bell, Plus, ChevronDown, X, BookOpen, Users, GraduationCap, Menu, UserCog, LogOut, Building2, Check } from 'lucide-react'
+import { Search, Bell, Plus, ChevronDown, X, BookOpen, Users, GraduationCap, Menu, UserCog, LogOut, Building2, Check, Sparkles } from 'lucide-react'
 import Link from 'next/link'
 import { useUIStore } from '@/store/ui.store'
 import { useCurrentUser, logout } from '@/lib/api/user'
@@ -28,15 +28,15 @@ function ago(iso: string) {
 /* Same hues the enrolment screens use for these programmes, so one person
    reads as the same colour wherever they appear. */
 const SCOPE_COLOR: Record<string, string> = {
-  forex:             '#10B981',
-  digital_marketing: '#0057b8',
-  ai:                '#8B5CF6',
-  jura:              '#8B5CF6',
-  cma:               '#14B8A6',
+  forex:             'var(--k-green)',
+  digital_marketing: 'var(--k-link)',
+  ai:                'var(--k-violet)',
+  jura:              'var(--k-violet)',
+  cma:               'var(--k-teal)',
 }
 
 export function AdminTopbar() {
-  const { setMobileNav } = useUIStore()
+  const { setMobileNav, setOldFrame } = useUIStore()
   const [searchOpen,  setSearchOpen]  = useState(false)
   const [notifOpen,   setNotifOpen]   = useState(false)
   const [quickOpen,   setQuickOpen]   = useState(false)
@@ -84,13 +84,13 @@ export function AdminTopbar() {
        class, for the same first-paint reason documented over there. */
     <header
       className="fixed top-0 right-0 left-0 z-30 flex h-[60px] items-center gap-2 px-3 transition-[left] duration-300 ease-out sm:gap-3 sm:px-5 lg:left-[var(--admin-sb)]"
-      style={{ background: 'rgba(8,10,18,0.85)', borderBottom: '1px solid rgba(255,255,255,0.06)', backdropFilter: 'blur(20px)', WebkitBackdropFilter: 'blur(20px)' }}
+      style={{ background: 'var(--k-page)', borderBottom: '1px solid var(--k-line)', backdropFilter: 'blur(20px)', WebkitBackdropFilter: 'blur(20px)' }}
     >
       {/* ── Hamburger (mobile only) ─────────────────── */}
       <button
         onClick={() => setMobileNav(true)}
-        className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-lg transition-colors hover:bg-white/10 lg:hidden"
-        style={{ color: 'rgba(255,255,255,0.6)' }}
+        className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-lg transition-colors hover:bg-k-raise lg:hidden"
+        style={{ color: 'var(--k-ink2)' }}
         aria-label="Open menu">
         <Menu size={18} />
       </button>
@@ -102,27 +102,27 @@ export function AdminTopbar() {
             <motion.div key="open" initial={{ opacity: 0, scaleX: 0.9 }} animate={{ opacity: 1, scaleX: 1 }}
               exit={{ opacity: 0, scaleX: 0.9 }} transition={{ type: 'spring', stiffness: 400, damping: 28 }}
               className="flex items-center gap-2 rounded-xl px-3 py-1.5"
-              style={{ background: 'rgba(255,255,255,0.07)', border: '1.5px solid rgba(0,87,184,0.5)', boxShadow: '0 0 0 3px rgba(0,87,184,0.10)' }}>
-              <Search size={14} style={{ color: '#0057b8' }} />
+              style={{ background: 'var(--k-raise)', border: '1.5px solid var(--k-blue-line)', boxShadow: '0 0 0 3px var(--k-blue-line)' }}>
+              <Search size={14} style={{ color: 'var(--k-link)' }} />
               <input autoFocus value={searchQuery} onChange={e => setSearchQuery(e.target.value)}
                 placeholder="Search courses, students, instructors…"
-                className="flex-1 bg-transparent text-sm text-white outline-none placeholder:text-white/30"
+                className="flex-1 bg-transparent text-sm text-k-ink outline-none placeholder:text-k-mute"
                 style={{ minWidth: 0 }}
               />
               <button onClick={() => { setSearchOpen(false); setSearchQuery('') }}
-                className="transition-opacity hover:opacity-70" style={{ color: 'rgba(255,255,255,0.3)' }}>
+                className="transition-opacity hover:opacity-70" style={{ color: 'var(--k-mute)' }}>
                 <X size={13} />
               </button>
             </motion.div>
           ) : (
             <motion.button key="closed" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
               onClick={() => setSearchOpen(true)}
-              className="flex items-center gap-2 rounded-xl px-3 py-1.5 transition-colors hover:bg-white/5"
-              style={{ color: 'rgba(255,255,255,0.35)' }}>
+              className="flex items-center gap-2 rounded-xl px-3 py-1.5 transition-colors hover:bg-k-raise"
+              style={{ color: 'var(--k-mute)' }}>
               <Search size={14} />
               <span className="text-sm">Search…</span>
-              <span className="ml-1 rounded px-1.5 py-0.5 text-[10px] font-mono"
-                style={{ background: 'rgba(255,255,255,0.06)', color: 'rgba(255,255,255,0.25)', border: '1px solid rgba(255,255,255,0.08)' }}>⌘K</span>
+              <span className="ml-1 rounded px-1.5 py-0.5 text-xs font-mono"
+                style={{ background: 'var(--k-raise)', color: 'var(--k-mute)', border: '1px solid var(--k-line)' }}>⌘K</span>
             </motion.button>
           )}
         </AnimatePresence>
@@ -137,8 +137,8 @@ export function AdminTopbar() {
             whileHover={{ y: -1 }} whileTap={{ scale: 0.97 }}
             className="flex w-full min-w-0 items-center gap-2 rounded-xl px-3 py-1.5 text-xs font-semibold transition-all"
             style={activeOrgId
-              ? { background: 'rgba(0,87,184,0.14)', border: '1px solid rgba(0,87,184,0.4)', color: '#60A5FA' }
-              : { background: 'rgba(255,255,255,0.06)', border: '1px solid rgba(255,255,255,0.12)', color: 'rgba(255,255,255,0.55)' }}>
+              ? { background: 'var(--k-tint)', border: '1px solid var(--k-blue-line)', color: 'var(--k-link)' }
+              : { background: 'var(--k-raise)', border: '1px solid var(--k-line)', color: 'var(--k-ink2)' }}>
             <Building2 size={12} className="flex-shrink-0" />
             <span className="truncate">{activeOrgName ?? 'All Orgs'}</span>
             <ChevronDown size={11} style={{ transform: orgOpen ? 'rotate(180deg)' : 'none', transition: 'transform 0.15s', flexShrink: 0 }} />
@@ -156,31 +156,31 @@ export function AdminTopbar() {
                 <motion.div
                   initial={{ opacity: 0, y: -6, scale: 0.97 }} animate={{ opacity: 1, y: 0, scale: 1 }}
                   exit={{ opacity: 0, y: -6, scale: 0.97 }} transition={{ duration: 0.12 }}
-                  className="absolute left-0 top-full mt-2 w-48 z-[61] overflow-hidden rounded-xl py-1"
-                  style={{ background: '#131525', border: '1px solid rgba(255,255,255,0.12)', boxShadow: '0 20px 50px rgba(0,0,0,0.7)' }}>
+                  className="k-menu absolute left-0 top-full mt-2 w-48 z-[61] overflow-hidden rounded-xl py-1"
+                  style={{ background: 'var(--k-card)', border: '1px solid var(--k-line)', boxShadow: 'var(--k-shadow)' }}>
                   <button
                     type="button"
                     onClick={() => { clearOrg(); setOrgOpen(false) }}
-                    className="flex w-full items-center gap-2.5 px-3 py-2 text-left text-sm transition-colors hover:bg-white/[0.06]"
-                    style={{ color: activeOrgId === null ? '#60A5FA' : 'rgba(255,255,255,0.7)' }}>
+                    className="flex w-full items-center gap-2.5 px-3 py-2 text-left text-sm transition-colors hover:bg-k-raise"
+                    style={{ color: activeOrgId === null ? 'var(--k-link)' : 'var(--k-ink2)' }}>
                     <span className="flex h-4 w-4 flex-shrink-0 items-center justify-center">
                       {activeOrgId === null && <Check size={12} />}
                     </span>
                     <span className="truncate">All Organizations</span>
                   </button>
-                  <div className="my-1 h-px" style={{ background: 'rgba(255,255,255,0.08)' }} />
+                  <div className="my-1 h-px" style={{ background: 'var(--k-raise)' }} />
                   {orgs.map(org => (
                     <button
                       key={org.id}
                       type="button"
                       onClick={() => { setOrg(org.id, org.name, org.slug); setOrgOpen(false) }}
-                      className="flex w-full items-center gap-2.5 px-3 py-2 text-left text-sm transition-colors hover:bg-white/[0.06]"
-                      style={{ color: activeOrgId === org.id ? '#60A5FA' : 'rgba(255,255,255,0.7)' }}>
+                      className="flex w-full items-center gap-2.5 px-3 py-2 text-left text-sm transition-colors hover:bg-k-raise"
+                      style={{ color: activeOrgId === org.id ? 'var(--k-link)' : 'var(--k-ink2)' }}>
                       <span className="flex h-4 w-4 flex-shrink-0 items-center justify-center">
                         {activeOrgId === org.id && <Check size={12} />}
                       </span>
                       <span className="truncate">{org.name}</span>
-                      <span className="ml-auto text-[9px] font-mono opacity-40">{org.currency}</span>
+                      <span className="ml-auto text-xs font-mono opacity-40">{org.currency}</span>
                     </button>
                   ))}
                 </motion.div>
@@ -199,15 +199,15 @@ export function AdminTopbar() {
           badge says so rather than defaulting to a programme. */}
       {user && (user.role === 'sub_admin' || user.role === 'support') && (() => {
         const scope = user.role === 'support'
-          ? { label: 'Support', color: '#FBBF24' }
+          ? { label: 'Support', color: 'var(--k-amber)' }
           : user.program
             ? { label: `${PROGRAM_LABEL[user.program] ?? user.program} Sub-Admin`,
-                color: SCOPE_COLOR[user.program] ?? '#94A3B8' }
-            : { label: 'Sub-Admin · no department', color: '#F87171' }
+                color: SCOPE_COLOR[user.program] ?? 'var(--k-mute)' }
+            : { label: 'Sub-Admin · no department', color: 'var(--k-red)' }
         const rgb = scope.color
         return (
           <div className="hidden min-w-0 items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold md:flex"
-            style={{ background: `${rgb}1F`, border: `1px solid ${rgb}4D`, color: rgb }}>
+            style={{ background: `color-mix(in srgb, ${rgb} 12%, transparent)`, border: `1px solid color-mix(in srgb, ${rgb} 30%, transparent)`, color: rgb }}>
             <span className="h-1.5 w-1.5 flex-shrink-0 rounded-full" style={{ background: rgb }} />
             <span className="truncate">{scope.label} scope</span>
           </div>
@@ -217,13 +217,13 @@ export function AdminTopbar() {
       {/* ── Impersonation banner ────────────────────── */}
       {impersonatedUser && (
         <div className="flex min-w-0 items-center gap-2 rounded-xl px-3 py-1.5 text-xs font-semibold"
-          style={{ background: 'rgba(250,204,21,0.12)', border: '1px solid rgba(250,204,21,0.3)', color: '#FACC15' }}>
+          style={{ background: 'var(--k-amber-bg)', border: '1px solid var(--k-amber-line)', color: 'var(--k-amber)' }}>
           <UserCog size={13} className="flex-shrink-0" />
           <span className="truncate">Viewing as <strong>{impersonatedUser.name}</strong></span>
           <button onClick={endImpersonation}
             aria-label="Stop viewing as this user"
             className="ml-1 flex-shrink-0 transition-opacity hover:opacity-70"
-            style={{ color: 'rgba(250,204,21,0.7)' }}>
+            style={{ color: 'var(--k-amber)' }}>
             <X size={12} />
           </button>
         </div>
@@ -238,7 +238,7 @@ export function AdminTopbar() {
             aria-label="Create"
             title="Create"
             className="flex items-center gap-1.5 rounded-xl px-2.5 py-1.5 text-sm font-semibold text-white transition-all sm:px-3"
-            style={{ background: 'linear-gradient(135deg, #0057b8, #003d80)', boxShadow: '0 4px 16px rgba(0,87,184,0.30)' }}>
+            style={{ background: 'var(--k-blue)', boxShadow: 'none' }}>
             <Plus size={14} />
             <span className="hidden sm:inline">Create</span>
             <ChevronDown size={12} style={{ transform: quickOpen ? 'rotate(180deg)' : 'rotate(0deg)', transition: 'transform 0.2s' }} />
@@ -249,23 +249,23 @@ export function AdminTopbar() {
               <motion.div
                 initial={{ opacity: 0, y: -8, scale: 0.96 }} animate={{ opacity: 1, y: 0, scale: 1 }}
                 exit={{ opacity: 0, y: -8, scale: 0.96 }} transition={{ type: 'spring', stiffness: 400, damping: 28 }}
-                className="absolute right-0 top-full mt-2 w-48 rounded-2xl p-1.5 z-50"
-                style={{ background: '#13162A', border: '1px solid rgba(255,255,255,0.08)', boxShadow: '0 20px 60px rgba(0,0,0,0.5)' }}>
+                className="k-menu absolute right-0 top-full mt-2 w-48 rounded-2xl p-1.5 z-50"
+                style={{ background: 'var(--k-card)', border: '1px solid var(--k-line)', boxShadow: 'var(--k-shadow)' }}>
                 <Link href="/courses/new" onClick={() => setQuickOpen(false)}>
-                  <div className="flex items-center gap-2.5 rounded-xl px-3 py-2 transition-colors hover:bg-white/5 cursor-pointer">
-                    <BookOpen size={14} style={{ color: '#0057b8' }} />
-                    <span className="text-sm font-medium text-white">New Course</span>
+                  <div className="flex items-center gap-2.5 rounded-xl px-3 py-2 transition-colors hover:bg-k-raise cursor-pointer">
+                    <BookOpen size={14} style={{ color: 'var(--k-link)' }} />
+                    <span className="text-sm font-medium text-k-ink">New Course</span>
                   </div>
                 </Link>
-                <button type="button" className="w-full flex items-center gap-2.5 rounded-xl px-3 py-2 transition-colors hover:bg-white/5"
+                <button type="button" className="w-full flex items-center gap-2.5 rounded-xl px-3 py-2 transition-colors hover:bg-k-raise"
                   onClick={() => { setQuickOpen(false); router.push('/students?add=1') }}>
-                  <Users size={14} style={{ color: '#0057b8' }} />
-                  <span className="text-sm font-medium text-white">Add Student</span>
+                  <Users size={14} style={{ color: 'var(--k-link)' }} />
+                  <span className="text-sm font-medium text-k-ink">Add Student</span>
                 </button>
-                <button type="button" className="w-full flex items-center gap-2.5 rounded-xl px-3 py-2 transition-colors hover:bg-white/5"
+                <button type="button" className="w-full flex items-center gap-2.5 rounded-xl px-3 py-2 transition-colors hover:bg-k-raise"
                   onClick={() => { setQuickOpen(false); router.push('/instructors?add=1') }}>
-                  <GraduationCap size={14} style={{ color: '#0057b8' }} />
-                  <span className="text-sm font-medium text-white">Add Instructor</span>
+                  <GraduationCap size={14} style={{ color: 'var(--k-link)' }} />
+                  <span className="text-sm font-medium text-k-ink">Add Instructor</span>
                 </button>
               </motion.div>
             )}
@@ -278,14 +278,14 @@ export function AdminTopbar() {
             onClick={() => { setNotifOpen(v => { if (!v) void feed.refetch(); return !v }); setQuickOpen(false) }}
             whileHover={{ scale: 1.05 }} whileTap={{ scale: 0.95 }}
             aria-label={unreadCount ? `Notifications, ${unreadCount} unread` : 'Notifications'}
-            className="relative flex h-8 w-8 items-center justify-center rounded-xl transition-colors hover:bg-white/[0.08]"
-            style={{ color: 'rgba(255,255,255,0.55)' }}>
+            className="relative flex h-8 w-8 items-center justify-center rounded-xl transition-colors hover:bg-k-raise"
+            style={{ color: 'var(--k-ink2)' }}>
             <Bell size={16} />
             {unreadCount > 0 && (
               <motion.span
                 initial={{ scale: 0 }} animate={{ scale: 1 }} transition={{ type: 'spring', stiffness: 400 }}
-                className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-[9px] font-bold text-white"
-                style={{ background: '#0057b8' }}>
+                className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-xs font-bold text-white"
+                style={{ background: 'var(--k-blue)' }}>
                 {unreadCount > 99 ? '99+' : unreadCount}
               </motion.span>
             )}
@@ -296,26 +296,26 @@ export function AdminTopbar() {
               <motion.div
                 initial={{ opacity: 0, y: -8, scale: 0.96 }} animate={{ opacity: 1, y: 0, scale: 1 }}
                 exit={{ opacity: 0, y: -8, scale: 0.96 }} transition={{ type: 'spring', stiffness: 400, damping: 28 }}
-                className="absolute right-0 top-full mt-2 w-[calc(100vw-2rem)] sm:w-80 rounded-2xl z-50 overflow-hidden"
-                style={{ background: '#13162A', border: '1px solid rgba(255,255,255,0.08)', boxShadow: '0 20px 60px rgba(0,0,0,0.5)' }}>
-                <div className="flex items-center justify-between px-4 py-3" style={{ borderBottom: '1px solid rgba(255,255,255,0.06)' }}>
-                  <span className="text-sm font-semibold text-white">Notifications</span>
+                className="k-menu absolute right-0 top-full mt-2 w-[calc(100vw-2rem)] sm:w-80 rounded-2xl z-50 overflow-hidden"
+                style={{ background: 'var(--k-card)', border: '1px solid var(--k-line)', boxShadow: 'var(--k-shadow)' }}>
+                <div className="flex items-center justify-between px-4 py-3" style={{ borderBottom: '1px solid var(--k-line)' }}>
+                  <span className="text-sm font-semibold text-k-ink">Notifications</span>
                   {unreadCount > 0 && (
                     <button onClick={() => markAll.mutate()} disabled={markAll.isPending}
-                      className="text-[11px] font-medium disabled:opacity-50" style={{ color: '#60A5FA' }}>Mark all read</button>
+                      className="text-xs font-medium disabled:opacity-50" style={{ color: 'var(--k-link)' }}>Mark all read</button>
                   )}
                 </div>
                 {alerts.canAsk && (
                   <button onClick={() => void alerts.ask()}
-                    className="flex w-full items-center gap-2 px-4 py-2.5 text-left text-[11px] font-medium hover:bg-white/[0.04]"
-                    style={{ color: '#60A5FA', borderBottom: '1px solid rgba(255,255,255,0.06)' }}>
+                    className="flex w-full items-center gap-2 px-4 py-2.5 text-left text-xs font-medium hover:bg-k-raise"
+                    style={{ color: 'var(--k-link)', borderBottom: '1px solid var(--k-line)' }}>
                     <Bell size={12} />Turn on desktop alerts for new messages
                   </button>
                 )}
                 <div className="max-h-[60vh] overflow-y-auto overscroll-contain">
-                  {feed.isLoading && <p className="px-4 py-6 text-center text-xs" style={{ color: 'rgba(255,255,255,0.4)' }}>Loading…</p>}
+                  {feed.isLoading && <p className="px-4 py-6 text-center text-xs" style={{ color: 'var(--k-mute)' }}>Loading…</p>}
                   {!feed.isLoading && notifications.length === 0 && (
-                    <p className="px-4 py-8 text-center text-xs" style={{ color: 'rgba(255,255,255,0.4)' }}>You&apos;re all caught up.</p>
+                    <p className="px-4 py-8 text-center text-xs" style={{ color: 'var(--k-mute)' }}>You&apos;re all caught up.</p>
                   )}
                   {notifications.map((n, i) => {
                     const unread = !n.readAt
@@ -326,18 +326,18 @@ export function AdminTopbar() {
                           setNotifOpen(false)
                           if (n.link) router.push(n.link)
                         }}
-                        className="flex w-full items-start gap-3 px-4 py-3 text-left transition-colors hover:bg-white/[0.04]"
-                        style={{ borderBottom: i < notifications.length - 1 ? '1px solid rgba(255,255,255,0.04)' : 'none' }}>
+                        className="flex w-full items-start gap-3 px-4 py-3 text-left transition-colors hover:bg-k-raise"
+                        style={{ borderBottom: i < notifications.length - 1 ? '1px solid var(--k-line)' : 'none' }}>
                         <div className="mt-0.5 flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-lg"
-                          style={{ background: unread ? 'rgba(0,87,184,0.15)' : 'rgba(255,255,255,0.05)' }}>
-                          <Bell size={12} style={{ color: unread ? '#60A5FA' : 'rgba(255,255,255,0.3)' }} />
+                          style={{ background: unread ? 'var(--k-tint)' : 'var(--k-raise)' }}>
+                          <Bell size={12} style={{ color: unread ? 'var(--k-link)' : 'var(--k-mute)' }} />
                         </div>
                         <div className="flex-1 min-w-0">
-                          <p className="text-xs font-semibold leading-relaxed" style={{ color: unread ? 'rgba(255,255,255,0.9)' : 'rgba(255,255,255,0.5)' }}>{n.title}</p>
-                          {n.body && <p className="truncate text-[11px]" style={{ color: 'rgba(255,255,255,0.45)' }}>{n.body}</p>}
-                          <p className="mt-0.5 text-[10px]" style={{ color: 'rgba(255,255,255,0.25)' }}>{ago(n.createdAt)}</p>
+                          <p className="text-xs font-semibold leading-relaxed" style={{ color: unread ? 'var(--k-ink)' : 'var(--k-mute)' }}>{n.title}</p>
+                          {n.body && <p className="truncate text-xs" style={{ color: 'var(--k-mute)' }}>{n.body}</p>}
+                          <p className="mt-0.5 text-xs" style={{ color: 'var(--k-mute)' }}>{ago(n.createdAt)}</p>
                         </div>
-                        {unread && <div className="mt-1.5 h-1.5 w-1.5 flex-shrink-0 rounded-full" style={{ background: '#0057b8' }} />}
+                        {unread && <div className="mt-1.5 h-1.5 w-1.5 flex-shrink-0 rounded-full" style={{ background: 'var(--k-blue)' }} />}
                       </button>
                     )
                   })}
@@ -352,8 +352,8 @@ export function AdminTopbar() {
           <motion.button
             onClick={() => { setAvatarOpen(v => !v); setNotifOpen(false); setQuickOpen(false) }}
             whileHover={{ scale: 1.05 }} whileTap={{ scale: 0.95 }}
-            className="flex h-8 w-8 items-center justify-center overflow-hidden rounded-full text-xs font-bold text-white ring-2 ring-transparent hover:ring-blue-600/40 transition-all"
-            style={{ background: 'linear-gradient(135deg, #0057b8, #003d80)' }}
+            className="flex h-8 w-8 items-center justify-center overflow-hidden rounded-full text-xs font-bold text-white ring-2 ring-transparent hover:ring-k-blue-line transition-all"
+            style={{ background: 'var(--k-blue)' }}
             title={user?.email}>
             <AvatarImg src={user?.avatarUrl}
               className="h-full w-full object-cover"
@@ -365,21 +365,25 @@ export function AdminTopbar() {
               <motion.div
                 initial={{ opacity: 0, y: -8, scale: 0.96 }} animate={{ opacity: 1, y: 0, scale: 1 }}
                 exit={{ opacity: 0, y: -8, scale: 0.96 }} transition={{ type: 'spring', stiffness: 400, damping: 28 }}
-                className="absolute right-0 top-full mt-2 w-[calc(100vw-2rem)] sm:w-60 rounded-2xl z-50 overflow-hidden"
-                style={{ background: '#13162A', border: '1px solid rgba(255,255,255,0.08)', boxShadow: '0 20px 60px rgba(0,0,0,0.5)' }}>
-                <div className="px-4 py-3" style={{ borderBottom: '1px solid rgba(255,255,255,0.06)' }}>
-                  <p className="truncate text-sm font-semibold text-white">{user?.name ?? 'Loading…'}</p>
-                  <p className="mt-0.5 truncate text-xs" style={{ color: 'rgba(255,255,255,0.45)' }}>{user?.email ?? ''}</p>
+                className="k-menu absolute right-0 top-full mt-2 w-[calc(100vw-2rem)] sm:w-60 rounded-2xl z-50 overflow-hidden"
+                style={{ background: 'var(--k-card)', border: '1px solid var(--k-line)', boxShadow: 'var(--k-shadow)' }}>
+                <div className="px-4 py-3" style={{ borderBottom: '1px solid var(--k-line)' }}>
+                  <p className="truncate text-sm font-semibold text-k-ink">{user?.name ?? 'Loading…'}</p>
+                  <p className="mt-0.5 truncate text-xs" style={{ color: 'var(--k-mute)' }}>{user?.email ?? ''}</p>
                   {user?.role && (
-                    <span className="mt-2 inline-flex rounded-md px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-widest"
-                      style={{ background: 'rgba(0,87,184,0.15)', color: '#0057b8', border: '1px solid rgba(0,87,184,0.25)' }}>
+                    <span className="mt-2 inline-flex rounded-md px-1.5 py-0.5 text-xs font-bold uppercase tracking-widest"
+                      style={{ background: 'var(--k-tint)', color: 'var(--k-link)', border: '1px solid var(--k-blue-line)' }}>
                       {user.role}
                     </span>
                   )}
                 </div>
+                <button onClick={() => { setAvatarOpen(false); setOldFrame(false) }}
+                  className="flex w-full items-center gap-2 px-4 py-2.5 text-sm text-k-ink transition-colors hover:bg-k-raise">
+                  <Sparkles size={13} />Use the new menu
+                </button>
                 <button onClick={handleLogout}
-                  className="flex w-full items-center gap-2 px-4 py-2.5 text-sm transition-colors hover:bg-white/[0.04]"
-                  style={{ color: '#EF4444' }}>
+                  className="flex w-full items-center gap-2 px-4 py-2.5 text-sm transition-colors hover:bg-k-raise"
+                  style={{ color: 'var(--k-red)' }}>
                   <LogOut size={13} />Sign out
                 </button>
               </motion.div>

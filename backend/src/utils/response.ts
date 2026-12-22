@@ -79,7 +79,15 @@ export function parsePagination(query: Record<string, unknown>): {
   per_page: number
   offset: number
 } {
-  const page     = Math.max(1, parseInt(String(query['page'] ?? 1), 10))
-  const per_page = Math.min(100, Math.max(1, parseInt(String(query['per_page'] ?? 20), 10)))
+  const page     = Math.max(1, parseInt(String(query['page'] ?? 1), 10) || 1)
+  const per_page = Math.min(100, Math.max(1, parseInt(String(query['per_page'] ?? 20), 10) || 20))
   return { page, per_page, offset: (page - 1) * per_page }
 }
+
+/* ─── Pages only when asked for ─────────────────────
+   For routes that used to answer the whole list: without per_page (the CS
+   Portal, an older admin) they still answer exactly that, and no meta.
+───────────────────────────────────────────────────── */
+export type PageAsked = ReturnType<typeof parsePagination>
+export const pageAsked = (query: Record<string, unknown>): PageAsked | undefined =>
+  query['per_page'] === undefined ? undefined : parsePagination(query)

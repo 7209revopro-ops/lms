@@ -7,8 +7,8 @@ import { PodBadge } from '@/components/live-classes/PodBadge'
 import { motion, AnimatePresence } from 'framer-motion'
 import {
   ChevronLeft, ChevronRight, Calendar, Clock, Users,
-  Plus, X, Radio, Tv2, ExternalLink,
-  AlertCircle, CalendarDays, Monitor, Pencil, Video,
+  Plus, X, Radio, ExternalLink,
+  AlertCircle, Monitor, Pencil, Video,
   Building2, MapPin,
 } from 'lucide-react'
 import { useAllLiveClasses, gridClassWindow, useAcademySchedule, useCreateLiveClass, type LiveClass, type LiveClassType } from '@/lib/api/liveClasses'
@@ -29,9 +29,11 @@ import { useAcademyView, SharedAcademiesChip, GuestReadOnlyNote } from '@/compon
 import { CreateOfflineClassModal } from '@/components/live-classes/CreateOfflineClassModal'
 import { Button } from '@/components/ui/button'
 import Spinner from '@/components/ui/Spinner'
-import { IN_APP_RGB, MEET_RGB } from '@/lib/liveClassTheme'
+import { IN_APP_COLOR, MEET_COLOR } from '@/lib/liveClassTheme'
 import { categoryScopeOf } from '@/lib/programScope'
 import { CLASS_LANGUAGES, withFlagAndNative } from '@/lib/languages'
+import { BackLink } from '@/components/courses/LinkButton'
+import { KButton, KIconButton, KPageHeader, KSegment, KSelect, KStatus } from '@/components/kit'
 import { useBackdropClose } from '@/hooks/useBackdropClose'
 
 /* ── Helpers ─────────────────────────────────────────── */
@@ -48,10 +50,10 @@ function isoLocal(d: Date): string {
 
 function statusColor(s: LiveClass['status']): { bg: string; border: string; text: string; dot: string } {
   switch (s) {
-    case 'live':      return { bg: 'rgba(239,68,68,0.13)',   border: 'rgba(239,68,68,0.40)',   text: '#EF4444',               dot: '#EF4444' }
-    case 'ended':     return { bg: 'rgba(34,197,94,0.10)',   border: 'rgba(34,197,94,0.30)',   text: '#22C55E',               dot: '#22C55E' }
-    case 'cancelled': return { bg: 'rgba(255,255,255,0.04)', border: 'rgba(255,255,255,0.10)', text: 'rgba(255,255,255,0.35)', dot: 'rgba(255,255,255,0.3)' }
-    default:          return { bg: 'rgba(0,87,184,0.12)',  border: 'rgba(0,87,184,0.35)',  text: '#0057b8',               dot: '#0057b8' }
+    case 'live':      return { bg: 'var(--k-red-bg)',   border: 'var(--k-red-line)',   text: 'var(--k-red)',               dot: 'var(--k-red)' }
+    case 'ended':     return { bg: 'var(--k-green-bg)',   border: 'var(--k-green-line)',   text: 'var(--k-green)',               dot: 'var(--k-green)' }
+    case 'cancelled': return { bg: 'var(--k-raise)', border: 'var(--k-line)', text: 'var(--k-mute)', dot: 'var(--k-mute)' }
+    default:          return { bg: 'var(--k-tint)',  border: 'var(--k-blue-line)',  text: 'var(--k-link)',               dot: 'var(--k-link)' }
   }
 }
 
@@ -85,7 +87,7 @@ function EventPopover({
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
-      className="fixed inset-0 z-50 flex items-center justify-center p-4"
+      className="k-sheet fixed inset-0 z-50 flex items-center justify-center p-4" role="dialog" aria-modal="true"
       style={{ background: 'rgba(0,0,0,0.55)' }}
       {...backdrop}
     >
@@ -95,23 +97,23 @@ function EventPopover({
         exit={{ opacity: 0, scale: 0.96, y: 4 }}
         onClick={e => e.stopPropagation()}
         className="w-full max-w-sm rounded-2xl p-5 shadow-2xl"
-        style={{ background: '#161829', border: '1px solid rgba(255,255,255,0.10)' }}
+        style={{ background: 'var(--k-card)', border: '1px solid var(--k-line)' }}
       >
         <div className="mb-4 flex items-start justify-between gap-3">
           <div className="flex items-center gap-2">
             <span className="h-2.5 w-2.5 flex-shrink-0 rounded-full" style={{ background: colors.dot }} />
-            <span className="rounded-md px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-widest"
+            <span className="rounded-md px-1.5 py-0.5 text-xs font-bold"
               style={{ background: colors.bg, color: colors.text, border: `1px solid ${colors.border}` }}>
               {live.status}
             </span>
             {(live as any).isOnline === false ? (
-              <span className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[10px] font-semibold"
-                style={{ background: 'rgba(52,211,153,0.12)', color: '#34D399' }}>
+              <span className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-xs font-semibold"
+                style={{ background: 'var(--k-green-bg)', color: 'var(--k-green)' }}>
                 <Building2 size={9} />Offline
               </span>
             ) : (
-              <span className="rounded-md px-1.5 py-0.5 text-[10px] font-semibold"
-                style={{ background: 'rgba(0,87,184,0.12)', color: '#0057b8' }}>
+              <span className="rounded-md px-1.5 py-0.5 text-xs font-semibold"
+                style={{ background: 'var(--k-tint)', color: 'var(--k-link)' }}>
                 {live.type === 'internal' ? 'In-App' : 'External'}
               </span>
             )}
@@ -120,38 +122,38 @@ function EventPopover({
             variant="ghost"
             size="icon-sm"
             onClick={onClose}
-            className="rounded-lg !text-white/40 hover:!bg-white/10"
+            className="rounded-lg !text-k-mute hover:!bg-k-raise"
           >
             <X size={14} />
           </Button>
         </div>
 
-        <h3 className="text-base font-bold text-white" style={{ fontFamily: 'Bricolage Grotesque, sans-serif' }}>
+        <h3 className="text-base font-bold text-k-ink" style={{ }}>
           {live.title}
         </h3>
         {live.course && (
-          <p className="mt-0.5 text-xs" style={{ color: 'rgba(255,255,255,0.45)' }}>
+          <p className="mt-0.5 text-xs" style={{ color: 'var(--k-mute)' }}>
             {live.course.title}
           </p>
         )}
 
-        <div className="mt-3 space-y-1.5 text-xs" style={{ color: 'rgba(255,255,255,0.5)' }}>
+        <div className="mt-3 space-y-1.5 text-xs" style={{ color: 'var(--k-mute)' }}>
           <p className="flex items-center gap-2">
-            <Calendar size={11} style={{ color: '#818CF8' }} />
+            <Calendar size={11} style={{ color: 'var(--k-link)' }} />
             {start.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', timeZone: zoneOf(live.organizationSlug) })}
           </p>
           <p className="flex items-center gap-2">
-            <Clock size={11} style={{ color: '#818CF8' }} />
+            <Clock size={11} style={{ color: 'var(--k-link)' }} />
             {start.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', timeZone: zoneOf(live.organizationSlug) })}{foreignZoneTag(live.organizationSlug) && ' ' + foreignZoneTag(live.organizationSlug)} · {live.durationMins}m
           </p>
           {live.viewerCount > 0 && (
             <p className="flex items-center gap-2">
-              <Users size={11} style={{ color: '#818CF8' }} />{live.viewerCount.toLocaleString()} viewers
+              <Users size={11} style={{ color: 'var(--k-link)' }} />{live.viewerCount.toLocaleString()} viewers
             </p>
           )}
           {(live as any).isOnline === false && (live as any).location && (
-            <p className="flex items-center gap-2" style={{ color: '#34D399' }}>
-              <MapPin size={11} style={{ color: '#34D399' }} />
+            <p className="flex items-center gap-2" style={{ color: 'var(--k-green)' }}>
+              <MapPin size={11} style={{ color: 'var(--k-green)' }} />
               {(live as any).location}{(live as any).room ? ` · ${(live as any).room}` : ''}
             </p>
           )}
@@ -160,17 +162,17 @@ function EventPopover({
         </div>
 
         {readOnly && (
-          <div className="mt-1.5 space-y-1.5 text-xs" style={{ color: 'rgba(255,255,255,0.5)' }}>
-            {live.instructor?.name && <p className="flex items-center gap-2"><Users size={11} style={{ color: '#818CF8' }} />{live.instructor.name}</p>}
-            <p className="flex items-center gap-2"><Users size={11} style={{ color: '#818CF8' }} />{live.bookedCount ?? 0} of {live.sessionCapacity ?? 0} booked</p>
+          <div className="mt-1.5 space-y-1.5 text-xs" style={{ color: 'var(--k-mute)' }}>
+            {live.instructor?.name && <p className="flex items-center gap-2"><Users size={11} style={{ color: 'var(--k-link)' }} />{live.instructor.name}</p>}
+            <p className="flex items-center gap-2"><Users size={11} style={{ color: 'var(--k-link)' }} />{live.bookedCount ?? 0} of {live.sessionCapacity ?? 0} booked</p>
           </div>
         )}
 
         <SharedAcademiesChip live={live} />
 
         {readOnly ? (
-          <p className="mt-4 rounded-xl px-3 py-2 text-xs" style={{ background: 'rgba(255,255,255,0.04)', color: 'rgba(255,255,255,0.45)' }}>
-            Another mentor's class — view only.
+          <p className="mt-4 rounded-xl px-3 py-2 text-xs" style={{ background: 'var(--k-raise)', color: 'var(--k-mute)' }}>
+            Another mentor's class, view only.
           </p>
         ) : <div className="mt-4 flex flex-wrap gap-2">
           {isHost && live.type === 'internal' && (live.status === 'scheduled' || live.status === 'live') && (
@@ -189,7 +191,7 @@ function EventPopover({
               variant="outline"
               size="sm"
               onClick={() => { onEdit(live); onClose() }}
-              className="flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold !border-white/[0.12] !bg-transparent !text-white/65 hover:!bg-white/10"
+              className="flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold !border-k-line !bg-transparent !text-k-ink2 hover:!bg-k-raise"
             >
               <Pencil size={11} />Edit
             </Button>
@@ -200,8 +202,8 @@ function EventPopover({
             <Link
               href={`/courses/${live.course.id}/edit`}
               onClick={onClose}
-              className="flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold transition-colors hover:bg-white/10"
-              style={{ color: 'rgba(255,255,255,0.45)', border: '1px solid rgba(255,255,255,0.08)' }}>
+              className="flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold transition-colors hover:bg-k-raise"
+              style={{ color: 'var(--k-mute)', border: '1px solid var(--k-line)' }}>
               <ExternalLink size={11} />Course
             </Link>
           )}
@@ -233,7 +235,7 @@ function DayListModal({
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
-      className="fixed inset-0 z-40 flex items-center justify-center p-4"
+      className="k-sheet fixed inset-0 z-40 flex items-center justify-center p-4" role="dialog" aria-modal="true"
       style={{ background: 'rgba(0,0,0,0.55)' }}
       {...backdrop}
     >
@@ -243,20 +245,20 @@ function DayListModal({
         exit={{ opacity: 0, scale: 0.96, y: 4 }}
         onClick={e => e.stopPropagation()}
         className="flex w-full max-w-md flex-col rounded-2xl shadow-2xl"
-        style={{ background: '#161829', border: '1px solid rgba(255,255,255,0.10)', maxHeight: '80vh' }}
+        style={{ background: 'var(--k-card)', border: '1px solid var(--k-line)', maxHeight: '80vh' }}
       >
         <div className="flex items-start justify-between gap-3 px-5 pt-5 pb-3"
-          style={{ borderBottom: '1px solid rgba(255,255,255,0.07)' }}>
+          style={{ borderBottom: '1px solid var(--k-line)' }}>
           <div>
-            <h3 className="text-base font-bold text-white" style={{ fontFamily: 'Bricolage Grotesque, sans-serif' }}>
+            <h3 className="text-base font-bold text-k-ink" style={{ }}>
               {day.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })}
             </h3>
-            <p className="mt-0.5 text-xs" style={{ color: 'rgba(255,255,255,0.45)' }}>
+            <p className="mt-0.5 text-xs" style={{ color: 'var(--k-mute)' }}>
               {sorted.length} {sorted.length === 1 ? 'class' : 'classes'}
             </p>
           </div>
           <Button variant="ghost" size="icon-sm" onClick={onClose} aria-label="Close"
-            className="rounded-lg !text-white/40 hover:!bg-white/10">
+            className="rounded-lg !text-k-mute hover:!bg-k-raise">
             <X size={14} />
           </Button>
         </div>
@@ -267,16 +269,16 @@ function DayListModal({
             const isOffline = (s as any).isOnline === false
             return (
               <button key={s.id} type="button" onClick={() => onPick(s)}
-                className="flex w-full items-center gap-3 rounded-xl px-3 py-2 text-left transition-colors hover:bg-white/[0.06]">
+                className="flex w-full items-center gap-3 rounded-xl px-3 py-2 text-left transition-colors hover:bg-k-raise">
                 <span className="w-16 flex-shrink-0 text-xs font-semibold" style={{ color: colors.text }}>
                   {new Date(s.scheduledStart).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', timeZone: zoneOf(s.organizationSlug) })}
                 </span>
                 <span className="min-w-0 flex-1">
-                  <span className="flex items-center gap-1 truncate text-sm font-semibold text-white">
-                    {isOffline && <Building2 size={11} className="flex-shrink-0" style={{ color: '#34D399' }} />}
+                  <span className="flex items-center gap-1 truncate text-sm font-semibold text-k-ink">
+                    {isOffline && <Building2 size={11} className="flex-shrink-0" style={{ color: 'var(--k-green)' }} />}
                     {s.title}
                   </span>
-                  <span className="block truncate text-[11px]" style={{ color: 'rgba(255,255,255,0.40)' }}>
+                  <span className="block truncate text-xs" style={{ color: 'var(--k-mute)' }}>
                     {[s.instructor?.name, s.course?.title].filter(Boolean).join(' · ')}
                   </span>
                 </span>
@@ -328,12 +330,12 @@ function QuickCreateModal({
 
   const { data: outline } = useCourseOutline(courseId)
   const sections = outline?.sections ?? []
-  const base     = 'w-full rounded-xl px-3 py-2 text-sm text-white outline-none placeholder:text-white/30'
+  const base     = 'w-full rounded-xl px-3 py-2 text-sm text-k-ink outline-none placeholder:text-k-mute'
   /* colorScheme: 'dark' — without it the native datetime-local's picker
      glyph renders as a near-black icon on a near-black field, and its
      dropdown calendar opens as a white sheet inside the dark modal. */
-  const iStyle   = { background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(255,255,255,0.09)', colorScheme: 'dark' } as const
-  const selStyle = { background: '#1e2035', border: '1px solid rgba(255,255,255,0.12)', color: 'white', colorScheme: 'dark' } as const
+  const iStyle   = { background: 'var(--k-card)', border: '1px solid var(--k-line)', colorScheme: 'inherit' } as const
+  const selStyle = { background: 'var(--k-card)', border: '1px solid var(--k-line)', color: 'var(--k-ink)', colorScheme: 'inherit' } as const
 
   const handle = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -372,7 +374,7 @@ function QuickCreateModal({
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
-      className="fixed inset-0 z-50 flex items-center justify-center p-4"
+      className="k-sheet fixed inset-0 z-50 flex items-center justify-center p-4" role="dialog" aria-modal="true"
       style={{ background: 'rgba(0,0,0,0.65)' }}
       {...backdrop}
     >
@@ -382,18 +384,18 @@ function QuickCreateModal({
         exit={{ opacity: 0, scale: 0.96, y: 8 }}
         onClick={e => e.stopPropagation()}
         className="w-full max-w-md overflow-y-auto rounded-2xl p-6 shadow-2xl"
-        style={{ background: '#161829', border: '1px solid rgba(255,255,255,0.10)', maxHeight: '90vh' }}
+        style={{ background: 'var(--k-card)', border: '1px solid var(--k-line)', maxHeight: '90vh' }}
       >
         <div className="mb-5 flex items-center justify-between">
           <div>
-            <h2 className="text-lg font-bold text-white" style={{ fontFamily: 'Bricolage Grotesque, sans-serif' }}>
-              Schedule Session
+            <h2 className="text-lg font-bold text-k-ink" style={{ }}>
+              Schedule a session
             </h2>
-            <p className="mt-0.5 text-xs" style={{ color: 'rgba(255,255,255,0.4)' }}>{dayLabel}</p>
+            <p className="mt-0.5 text-xs" style={{ color: 'var(--k-mute)' }}>{dayLabel}</p>
           </div>
           <button onClick={onClose}
-            className="flex h-8 w-8 items-center justify-center rounded-xl transition-colors hover:bg-white/10"
-            style={{ color: 'rgba(255,255,255,0.4)' }}>
+            className="flex h-8 w-8 max-md:h-11 max-md:w-11 items-center justify-center rounded-xl transition-colors hover:bg-k-raise"
+            style={{ color: 'var(--k-mute)' }}>
             <X size={15} />
           </button>
         </div>
@@ -401,11 +403,11 @@ function QuickCreateModal({
         <form onSubmit={handle} className="space-y-3">
           {/* Course */}
           <div>
-            <label className="mb-1 block text-[10px] font-semibold uppercase tracking-widest"
-              style={{ color: 'rgba(255,255,255,0.35)' }}>Course</label>
+            <label className="mb-1 block text-[13px] font-semibold"
+              style={{ color: 'var(--k-ink2)' }}>Course</label>
             {cLoading ? (
               <div className="flex items-center gap-2 rounded-xl px-3 py-2 text-xs"
-                style={{ ...iStyle, color: 'rgba(255,255,255,0.4)' }}>
+                style={{ ...iStyle, color: 'var(--k-mute)' }}>
                 <Spinner size={11} />Loading courses…
               </div>
             ) : (
@@ -420,8 +422,8 @@ function QuickCreateModal({
 
           {/* Module */}
           <div>
-            <label className="mb-1 block text-[10px] font-semibold uppercase tracking-widest"
-              style={{ color: 'rgba(255,255,255,0.35)' }}>Module (optional)</label>
+            <label className="mb-1 block text-[13px] font-semibold"
+              style={{ color: 'var(--k-ink2)' }}>Module (optional)</label>
             <select value={sectionId} onChange={e => setSectionId(e.target.value)}
               className={`${base} cursor-pointer`} style={selStyle}>
               <option value="">No specific module</option>
@@ -431,31 +433,31 @@ function QuickCreateModal({
 
           {/* Title */}
           <div>
-            <label className="mb-1 block text-[10px] font-semibold uppercase tracking-widest"
-              style={{ color: 'rgba(255,255,255,0.35)' }}>Session title</label>
+            <label className="mb-1 block text-[13px] font-semibold"
+              style={{ color: 'var(--k-ink2)' }}>Session title</label>
             <input value={title} onChange={e => setTitle(e.target.value)}
               required minLength={3} maxLength={255} placeholder="e.g. Week 3 Q&A"
               className={base} style={iStyle} />
           </div>
 
           {/* Start · Duration · Seats */}
-          <div className="grid grid-cols-3 gap-3">
-            <div>
-              <label className="mb-1 block text-[10px] font-semibold uppercase tracking-widest"
-                style={{ color: 'rgba(255,255,255,0.35)' }}>Start time</label>
+          <div className="grid grid-cols-2 gap-3">
+            <div className="col-span-2">
+              <label className="mb-1 block text-[13px] font-semibold"
+                style={{ color: 'var(--k-ink2)' }}>Start time</label>
               <input type="datetime-local" value={start} onChange={e => setStart(e.target.value)}
                 required className={base} style={iStyle} />
             </div>
             <div>
-              <label className="mb-1 block text-[10px] font-semibold uppercase tracking-widest"
-                style={{ color: 'rgba(255,255,255,0.35)' }}>Duration (mins)</label>
+              <label className="mb-1 block text-[13px] font-semibold"
+                style={{ color: 'var(--k-ink2)' }}>Duration (mins)</label>
               <input type="number" min={5} max={600} step={5}
                 value={durationMins} onChange={e => setDurationMins(Number(e.target.value))}
                 className={base} style={iStyle} />
             </div>
             <div>
-              <label className="mb-1 block text-[10px] font-semibold uppercase tracking-widest"
-                style={{ color: 'rgba(255,255,255,0.35)' }}>Max seats</label>
+              <label className="mb-1 block text-[13px] font-semibold"
+                style={{ color: 'var(--k-ink2)' }}>Max seats</label>
               <input type="number" min={1} max={10000} step={1}
                 value={sessionCapacity}
                 onChange={e => setSessionCapacity(e.target.value === '' ? '' : Number(e.target.value))}
@@ -465,8 +467,8 @@ function QuickCreateModal({
 
           {/* Type */}
           <div>
-            <label className="mb-1 block text-[10px] font-semibold uppercase tracking-widest"
-              style={{ color: 'rgba(255,255,255,0.35)' }}>Type</label>
+            <label className="mb-1 block text-[13px] font-semibold"
+              style={{ color: 'var(--k-ink2)' }}>Type</label>
             <div className="flex gap-2">
               {/* Same accents as the New Session modal — green is in-app,
                   amber is the external link. This form has no engine picker,
@@ -474,21 +476,21 @@ function QuickCreateModal({
               <button type="button" onClick={() => setType('external')}
                 className="flex flex-1 items-center justify-center gap-1.5 rounded-xl py-2 text-xs font-semibold transition-all"
                 style={type === 'external'
-                  ? { background: `rgba(${MEET_RGB},0.18)`, color: `rgb(${MEET_RGB})`, border: `1px solid rgba(${MEET_RGB},0.35)` }
-                  : { background: 'rgba(255,255,255,0.04)', color: 'rgba(255,255,255,0.45)', border: '1px solid rgba(255,255,255,0.08)' }}>
+                  ? { background: `color-mix(in srgb, ${MEET_COLOR} 18%, transparent)`, color: MEET_COLOR, border: `1px solid color-mix(in srgb, ${MEET_COLOR} 35%, transparent)` }
+                  : { background: 'var(--k-raise)', color: 'var(--k-mute)', border: '1px solid var(--k-line)' }}>
                 <Video size={11} />Google Meet
               </button>
               <button type="button" onClick={() => setType('internal')}
                 className="flex flex-1 items-center justify-center gap-1.5 rounded-xl py-2 text-xs font-semibold transition-all"
                 style={type === 'internal'
-                  ? { background: `rgba(${IN_APP_RGB},0.18)`, color: `rgb(${IN_APP_RGB})`, border: `1px solid rgba(${IN_APP_RGB},0.35)` }
-                  : { background: 'rgba(255,255,255,0.04)', color: 'rgba(255,255,255,0.45)', border: '1px solid rgba(255,255,255,0.08)' }}>
+                  ? { background: `color-mix(in srgb, ${IN_APP_COLOR} 18%, transparent)`, color: IN_APP_COLOR, border: `1px solid color-mix(in srgb, ${IN_APP_COLOR} 35%, transparent)` }
+                  : { background: 'var(--k-raise)', color: 'var(--k-mute)', border: '1px solid var(--k-line)' }}>
                 <Radio size={11} />In-App Stream
               </button>
             </div>
             {type === 'external' && (
-              <p className="mt-1.5 flex items-center gap-1 text-[10px]" style={{ color: `rgba(${MEET_RGB},0.7)` }}>
-                <span className="h-1.5 w-1.5 rounded-full inline-block" style={{ background: `rgb(${MEET_RGB})` }} />
+              <p className="mt-1.5 flex items-center gap-1 text-xs" style={{ color: `color-mix(in srgb, ${MEET_COLOR} 70%, transparent)` }}>
+                <span className="h-1.5 w-1.5 rounded-full inline-block" style={{ background: MEET_COLOR }} />
                 Google Meet link will be auto-generated
               </p>
             )}
@@ -496,13 +498,13 @@ function QuickCreateModal({
 
           {/* Instructor */}
           <div>
-            <label className="mb-1 block text-[10px] font-semibold uppercase tracking-widest"
-              style={{ color: 'rgba(255,255,255,0.35)' }}>Instructor</label>
+            <label className="mb-1 block text-[13px] font-semibold"
+              style={{ color: 'var(--k-ink2)' }}>Instructor</label>
             <select value={instructorId} onChange={e => setInstructorId(e.target.value)}
               className={`${base} cursor-pointer`} style={selStyle}>
               <option value="">
                 {courseProgram && instructorsQuery.isSuccess && instructors.length === 0
-                  ? 'No instructors in this programme — default (you)' : 'Default (you)'}
+                  ? 'No instructors in this programme, default (you)' : 'Default (you)'}
               </option>
               {instructors.map(i => <option key={i.id} value={i.id}>{i.name}</option>)}
             </select>
@@ -510,8 +512,8 @@ function QuickCreateModal({
 
           {/* Language */}
           <div>
-            <label className="mb-1 block text-[10px] font-semibold uppercase tracking-widest"
-              style={{ color: 'rgba(255,255,255,0.35)' }}>Language</label>
+            <label className="mb-1 block text-[13px] font-semibold"
+              style={{ color: 'var(--k-ink2)' }}>Language</label>
             <select value={language} onChange={e => setLanguage(e.target.value)}
               className={base} style={selStyle}>
               {CLASS_LANGUAGES.map(l => (
@@ -521,17 +523,17 @@ function QuickCreateModal({
           </div>
 
           {error && (
-            <p className="flex items-center gap-1.5 text-xs" style={{ color: '#F87171' }}>
+            <p className="flex items-center gap-1.5 text-xs" style={{ color: 'var(--k-red)' }}>
               <AlertCircle size={11} />{error}
             </p>
           )}
 
           <button type="submit" disabled={createMutation.isPending}
             className="flex w-full items-center justify-center gap-2 rounded-xl py-2.5 text-sm font-bold text-white disabled:opacity-60 transition-all hover:brightness-110"
-            style={{ background: 'linear-gradient(135deg,#0057b8,#003d80)' }}>
+            style={{ background: 'var(--k-blue)' }}>
             {createMutation.isPending
               ? <><Spinner size={14} />Scheduling…</>
-              : <><Plus size={14} />Schedule Session</>}
+              : <><Plus size={14} />Schedule a session</>}
           </button>
         </form>
       </motion.div>
@@ -552,7 +554,6 @@ export default function TimetablePage() {
   const [draftDay,          setDraftDay]          = useState<Date | null>(null)
   const [editTarget,        setEditTarget]        = useState<LiveClass | null>(null)
   const [offlineCreateOpen, setOfflineCreateOpen] = useState(false)
-  const [offlinePrefill,    setOfflinePrefill]    = useState<string | undefined>(undefined)
 
   const { data: me } = useCurrentUser()
   const categoryProgram = categoryScopeOf(me)
@@ -625,7 +626,7 @@ export default function TimetablePage() {
 
   const DAY_ABBRS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
   const MAX_CHIPS = 3
-  const BORDER    = '1px solid rgba(255,255,255,0.07)'
+  const BORDER    = '1px solid var(--k-line)'
 
   const chipStyle = (status: LiveClass['status']) => {
     const c = statusColor(status)
@@ -645,111 +646,37 @@ export default function TimetablePage() {
   const goToToday = () => { const d = new Date(); d.setDate(1); d.setHours(0, 0, 0, 0); setMonthDate(d) }
 
   return (
-    <div className="flex flex-col" style={{ height: 'calc(100vh - 64px)' }}>
-
-      {/* ── Top bar ── */}
-      <div className="mb-4 flex flex-shrink-0 flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-3">
-          <div className="flex h-9 w-9 items-center justify-center rounded-xl"
-            style={{ background: 'rgba(0,87,184,0.15)', border: '1px solid rgba(0,87,184,0.25)' }}>
-            <CalendarDays size={16} style={{ color: '#0057b8' }} />
-          </div>
-          <div>
-            <h1 className="text-lg font-bold text-white" style={{ fontFamily: 'Bricolage Grotesque, sans-serif' }}>
-              Live Timetable
-            </h1>
-            <p className="text-xs" style={{ color: 'rgba(255,255,255,0.35)' }}>{monthLabel}</p>
-          </div>
-          {liveNowCount > 0 && (
-            <motion.div
-              animate={{ opacity: [1, 0.5, 1] }}
-              transition={{ duration: 1.5, repeat: Infinity }}
-              className="flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-bold text-white"
-              style={{ background: 'rgba(239,68,68,0.20)', border: '1px solid rgba(239,68,68,0.35)' }}>
-              <span className="h-1.5 w-1.5 rounded-full bg-red-500" />{liveNowCount} live
-            </motion.div>
-          )}
-        </div>
-
-        <div className="flex items-center gap-2">
-          {/* Month navigation */}
-          <div className="flex items-center overflow-hidden rounded-xl"
-            style={{ border: '1px solid rgba(255,255,255,0.10)' }}>
-            <Button
-              variant="ghost"
-              size="icon-sm"
-              onClick={prevMonth}
-              className="flex h-8 w-8 items-center justify-center !text-white/60 hover:!bg-white/10 rounded-none"
-            >
-              <ChevronLeft size={14} />
-            </Button>
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={goToToday}
-              className="h-8 px-3 text-xs font-semibold hover:!bg-white/10 rounded-none"
-              style={{ color: isThisMonth ? '#0057b8' : 'rgba(255,255,255,0.6)' }}
-            >
-              Today
-            </Button>
-            <Button
-              variant="ghost"
-              size="icon-sm"
-              onClick={nextMonth}
-              className="flex h-8 w-8 items-center justify-center !text-white/60 hover:!bg-white/10 rounded-none"
-            >
-              <ChevronRight size={14} />
-            </Button>
-          </div>
-
-          {isMentor && (
-            <div className="flex h-8 overflow-hidden rounded-xl" style={{ border: '1px solid rgba(255,255,255,0.10)' }}>
-              {(['mine', 'all'] as const).map(v => (
-                <button key={v} type="button" onClick={() => setView(v)}
-                  className="px-3 text-xs font-semibold transition-colors"
-                  style={{ background: view === v ? 'rgba(255,255,255,0.10)' : 'transparent', color: view === v ? '#fff' : 'rgba(255,255,255,0.45)' }}>
-                  {v === 'mine' ? 'My classes' : 'All mentors'}
-                </button>
-              ))}
-            </div>
-          )}
-          {showAll && (
-            <select value={mentorFilter} onChange={e => setMentorFilter(e.target.value)}
-              className="h-8 rounded-xl px-2 text-xs text-white outline-none"
-              style={{ background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(255,255,255,0.10)' }}>
-              <option value="" style={{ background: '#0D0F1A' }}>All mentors</option>
-              {academyMentors.map(([id, name]) => <option key={id} value={id} style={{ background: '#0D0F1A' }}>{name}</option>)}
-            </select>
-          )}
-
-          <Link href="/live-classes"
-            className="flex h-8 items-center gap-1.5 rounded-xl px-3 text-xs font-semibold transition-colors hover:bg-white/10"
-            style={{ color: 'rgba(255,255,255,0.5)', border: '1px solid rgba(255,255,255,0.10)' }}>
-            <CalendarDays size={12} />Overview
-          </Link>
-
-          {/* Add Offline Class */}
-          <button
-            onClick={() => { setOfflinePrefill(undefined); setOfflineCreateOpen(true) }}
-            className="flex h-8 items-center gap-1.5 rounded-xl px-3 text-xs font-semibold transition-all hover:opacity-90"
-            style={{ background: 'rgba(52,211,153,0.12)', color: '#34D399', border: '1px solid rgba(52,211,153,0.25)' }}>
-            <Building2 size={12} />Offline Class
-          </button>
-        </div>
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-4">
+      <div className="grid gap-1">
+        <BackLink href="/live-classes">Live classes</BackLink>
+        <KPageHeader title="Live timetable" note="Click a day to schedule an online session, or a class for its details."><span className="flex flex-wrap items-center gap-2.5 max-sm:w-full">
+          {liveNowCount > 0 && <KStatus tone="red">{liveNowCount} live now</KStatus>}
+          <KButton icon={<Building2 size={16} />} onClick={() => setOfflineCreateOpen(true)}>Offline class</KButton>
+      </span></KPageHeader>
+      </div>
+      <div className="flex flex-wrap items-center gap-2.5">
+        <KIconButton label="Previous month" onClick={prevMonth}><ChevronLeft size={16} /></KIconButton>
+        <KButton onClick={goToToday} disabled={isThisMonth}>Today</KButton>
+        <KIconButton label="Next month" onClick={nextMonth}><ChevronRight size={16} /></KIconButton>
+        <h2 className="text-lg font-bold">{monthLabel}</h2>
+        <span className="flex-1 max-sm:hidden" />
+        {isMentor && <KSegment label="Whose classes" value={view} onChange={setView} options={[['mine', 'My classes'], ['all', 'All mentors']]} />}
+        {showAll && <KSelect aria-label="Mentor" value={mentorFilter} onChange={e => setMentorFilter(e.target.value)} className="w-auto max-w-[220px]">
+          <option value="">All mentors</option>{academyMentors.map(([id, name]) => <option key={id} value={id}>{name}</option>)}
+        </KSelect>}
       </div>
 
       {/* ── Monthly Grid ── */}
-      <div className="flex min-h-0 flex-1 flex-col overflow-auto rounded-2xl"
-        style={{ border: BORDER, background: '#0D0F1A' }}>
+      <div className="overflow-auto rounded-[14px] border border-k-line bg-k-card lg:max-h-[calc(100dvh-270px-var(--dock,0px))]"><div className="min-w-[760px]">
 
         {/* Day-of-week header (sticky) */}
         <div className="sticky top-0 z-10 grid grid-cols-7 flex-shrink-0"
-          style={{ background: '#0D0F1A', borderBottom: BORDER }}>
+          style={{ background: 'var(--k-card)', borderBottom: BORDER }}>
           {DAY_ABBRS.map((d, i) => (
             <div key={d}
-              className="py-3 text-center text-[11px] font-bold uppercase tracking-widest"
+              className="py-3 text-center text-xs font-bold"
               style={{
-                color:       'rgba(255,255,255,0.30)',
+                color:       'var(--k-mute)',
                 borderRight: i < 6 ? BORDER : 'none',
               }}>
               {d}
@@ -771,12 +698,12 @@ export default function TimetablePage() {
                 <div
                   key={di}
                   onClick={() => handleDayClick(day)}
-                  className="cursor-pointer transition-colors hover:bg-white/[0.02]"
+                  className="cursor-pointer transition-colors hover:bg-k-raise"
                   style={{
                     borderRight: di < 6 ? BORDER : 'none',
                     minHeight:   120,
-                    background:  isToday ? 'rgba(0,87,184,0.04)' : 'transparent',
-                    opacity:     inMonth ? 1 : 0.30,
+                    background:  isToday ? 'var(--k-tint)' : 'transparent',
+                    opacity:     inMonth ? 1 : 0.55,
                   }}>
 
                   {/* Day number */}
@@ -784,8 +711,8 @@ export default function TimetablePage() {
                     <span
                       className="inline-flex h-7 w-7 items-center justify-center rounded-full text-sm font-bold leading-none"
                       style={isToday
-                        ? { background: '#0057b8', color: '#fff' }
-                        : { color: inMonth ? 'rgba(255,255,255,0.60)' : 'rgba(255,255,255,0.20)' }}>
+                        ? { background: 'var(--k-blue)', color: '#fff' }
+                        : { color: inMonth ? 'var(--k-ink2)' : 'var(--k-mute)' }}>
                       {day.getDate()}
                     </span>
                   </div>
@@ -794,34 +721,33 @@ export default function TimetablePage() {
                   <div className="space-y-0.5 px-1.5 pb-2" onClick={e => e.stopPropagation()}>
                     {isLoading && inMonth && (
                       <div className="h-5 animate-pulse rounded-md"
-                        style={{ background: 'rgba(255,255,255,0.04)' }} />
+                        style={{ background: 'var(--k-raise)' }} />
                     )}
                     {!isLoading && sessions.slice(0, MAX_CHIPS).map(s => {
                       const isOffline = (s as any).isOnline === false
                       const c = isOffline
-                        ? { bg: 'rgba(52,211,153,0.10)', border: 'rgba(52,211,153,0.25)', color: '#34D399' }
+                        ? { bg: 'var(--k-green-bg)', border: 'var(--k-green-line)', color: 'var(--k-green)' }
                         : chipStyle(s.status)
                       return (
                         <Button
                           key={s.id}
                           variant="ghost"
                           onClick={() => { setSelected(s); setDraft(null); setEditTarget(null) }}
-                          className="w-full text-left rounded-md px-2 py-1 h-auto transition-all hover:brightness-125 hover:!bg-transparent"
+                          className="w-full text-left rounded-md px-2 py-1 h-auto transition-all"
                           style={{ background: c.bg, border: `1px solid ${c.border}` }}
                         >
-                          <p className="flex items-center gap-1 truncate text-[10px] font-semibold leading-tight"
+                          <p className="flex items-center gap-1 truncate text-xs font-semibold leading-tight"
                             style={{ color: c.color }}>
                             {isOffline && <Building2 size={8} className="flex-shrink-0" />}
-                            {new Date(s.scheduledStart).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', timeZone: zoneOf(s.organizationSlug) })}
-                            {' · '}{s.title}
+                            <span className="truncate">{new Date(s.scheduledStart).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', timeZone: zoneOf(s.organizationSlug) })} {s.title}</span>
                           </p>
                         </Button>
                       )
                     })}
                     {overflow > 0 && (
                       <button type="button" onClick={() => setDayList(day)}
-                        className="w-full rounded-md px-2 py-0.5 text-left text-[10px] font-semibold transition-colors hover:bg-white/10"
-                        style={{ color: 'rgba(255,255,255,0.45)' }}>
+                        className="w-full rounded-md px-2 py-0.5 text-left text-xs font-semibold transition-colors hover:bg-k-raise"
+                        style={{ color: 'var(--k-mute)' }}>
                         +{overflow} more
                       </button>
                     )}
@@ -831,12 +757,7 @@ export default function TimetablePage() {
             })}
           </div>
         ))}
-      </div>
-
-      {/* ── Hint ── */}
-      <p className="mt-2 flex-shrink-0 text-center text-[10px]" style={{ color: 'rgba(255,255,255,0.18)' }}>
-        Click any day to schedule an online session · Click "Offline Class" to add an in-person session · Click a chip for details
-      </p>
+      </div></div>
 
       {/* ── Modals ── */}
       <AnimatePresence>
@@ -882,7 +803,6 @@ export default function TimetablePage() {
             onClose={() => setOfflineCreateOpen(false)}
             onSuccess={() => setOfflineCreateOpen(false)}
             categoryProgram={categoryProgram}
-            prefillDate={offlinePrefill}
           />
         )}
       </AnimatePresence>

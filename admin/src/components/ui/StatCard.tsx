@@ -16,7 +16,7 @@ interface StatCardProps {
   suffix?:    string
 }
 
-export function StatCard({ label, value, change, changeLabel, icon: Icon, color = '#0057b8', delay = 0, prefix = '', suffix = '' }: StatCardProps) {
+export function StatCard({ label, value, change, changeLabel, icon: Icon, color = 'var(--k-link)', delay = 0, prefix = '', suffix = '' }: StatCardProps) {
   const up      = change != null && change > 0
   const down    = change != null && change < 0
   const neutral = change == null || change === 0
@@ -28,9 +28,9 @@ export function StatCard({ label, value, change, changeLabel, icon: Icon, color 
          begin lifting. */
       initial={{ opacity: 0, y: 20 }}
       animate={{ opacity: 1, y: 0, transition: { type: 'spring', stiffness: 260, damping: 24, delay } }}
-      whileHover={{ y: -3, boxShadow: `0 16px 48px rgba(0,0,0,0.35), 0 0 0 1px rgba(255,255,255,0.07)` }}
+      whileHover={{ y: -3, boxShadow: `0 16px 48px var(--k-line), 0 0 0 1px var(--k-line)` }}
       className="relative overflow-hidden rounded-2xl p-5 cursor-default"
-      style={{ background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.07)' }}
+      style={{ background: 'var(--k-card)', border: '1px solid var(--k-line)' }}
     >
       {/* Subtle glow behind icon */}
       {/* <div className="absolute -right-4 -top-4 h-24 w-24 rounded-full opacity-20 blur-2xl"
@@ -40,14 +40,14 @@ export function StatCard({ label, value, change, changeLabel, icon: Icon, color 
         {/* Icon + label */}
         <div className="mb-4 flex items-start justify-between">
           <div className="flex h-10 w-10 items-center justify-center rounded-xl"
-            style={{ background: `${color}18`, border: `1px solid ${color}28` }}>
+            style={{ background: `color-mix(in srgb, ${color} 9%, transparent)`, border: `1px solid color-mix(in srgb, ${color} 16%, transparent)` }}>
             <Icon size={18} style={{ color }} strokeWidth={1.8} />
           </div>
           {change != null && (
-            <div className={`flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-semibold`}
+            <div className={`flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-semibold`}
               style={{
-                background: up ? 'rgba(34,197,94,0.12)' : down ? 'rgba(239,68,68,0.12)' : 'rgba(255,255,255,0.06)',
-                color: up ? '#4ADE80' : down ? '#F87171' : 'rgba(255,255,255,0.4)',
+                background: up ? 'var(--k-green-bg)' : down ? 'var(--k-red-bg)' : 'var(--k-raise)',
+                color: up ? 'var(--k-green)' : down ? 'var(--k-red)' : 'var(--k-mute)',
               }}>
               {up ? <TrendingUp size={11} /> : down ? <TrendingDown size={11} /> : <Minus size={11} />}
               {change > 0 ? '+' : ''}{change}%
@@ -58,15 +58,15 @@ export function StatCard({ label, value, change, changeLabel, icon: Icon, color 
         {/* Value */}
         <motion.p
           initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: delay + 0.1 }}
-          className="text-3xl font-bold tracking-tight text-white"
-          style={{ fontFamily: 'Bricolage Grotesque, sans-serif' }}>
+          className="text-3xl font-bold tracking-tight text-k-ink"
+          style={{ }}>
           {prefix}{typeof value === 'number' ? value.toLocaleString() : value}{suffix}
         </motion.p>
 
         {/* Label + change text */}
-        <p className="mt-1 text-sm" style={{ color: 'rgba(255,255,255,0.4)' }}>{label}</p>
+        <p className="mt-1 text-sm" style={{ color: 'var(--k-mute)' }}>{label}</p>
         {changeLabel && (
-          <p className="mt-2 text-[11px]" style={{ color: 'rgba(255,255,255,0.25)' }}>{changeLabel}</p>
+          <p className="mt-2 text-xs" style={{ color: 'var(--k-mute)' }}>{changeLabel}</p>
         )}
       </div>
     </motion.div>

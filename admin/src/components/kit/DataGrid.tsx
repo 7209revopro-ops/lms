@@ -13,15 +13,19 @@
      the server's rules still decide. A refused save puts the old value back
      and says why; the last save can be undone.
 
-   Every row given is filtered, so give it every row. Where a page has only
-   some of them, pass `total` and the table says so.
+   Rows come a page at a time from the server (`server`, see server-rows.ts),
+   or all at once (`rows`) and are paged here. Filters and sorting always look
+   through every row, not only the page on screen.
 ───────────────────────────────────────────────────────────── */
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent as RPointer, type ReactNode } from 'react'
-import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, ChevronDown, Columns3, Download, EyeOff, Filter, Loader2, Pencil, Pin, PinOff, Undo2, X } from 'lucide-react'
+import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, ChevronDown, ChevronLeft, ChevronRight, Columns3, Download, EyeOff, Filter, Loader2, Pencil, Pin, PinOff, Undo2, X } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { useIsMobile } from '@/hooks/useIsMobile'
 import { KButton, KEmpty, KIconButton, KInput, KSearch, KSelect } from './controls'
+import { AnimatePresence, motion } from 'framer-motion'
+import { SPRING } from './motion'
 import { KPopover } from './overlays'
+import { SIZES, usePageSize, type PageSize, type ServerRows } from './server-rows'
 import { conditionOn, filterOn, filterRows, isBlank, labelOf, mergeOrder, sortRows, toCsv, valuesOf, type ColumnFilter, type FilterOp, type Filters, type LogicColumn, type Sort } from './grid-logic'
 
 export interface CellEdit<T> {
@@ -47,18 +51,25 @@ interface Layout { order?: string[]; widths: Record<string, number>; hidden: str
 interface Props<T> {
   /** Names the saved layout; keep it the same between releases. */
   id: string; label: string
-  rows: T[]; columns: GridColumn<T>[]; rowId: (row: T) => string
+  /** Every row; or `server` for a page at a time. */
+  rows?: T[]; server?: ServerRows<T>
+  columns: GridColumn<T>[]; rowId: (row: T) => string
   search?: string; filters?: Filters; onFilters?: (f: Filters) => void
   onOpen?: (row: T) => void
   bulk?: (rows: T[], clear: () => void) => ReactNode
   loading?: boolean; error?: string; onRetry?: () => void
   empty?: ReactNode; total?: number
   frozen?: number; sort?: Sort; height?: string; exportName?: string
+  /** On a phone: a row drawn the page's own way, and a heading wherever its value changes from one row to the next. */
+  phoneCard?: (row: T) => ReactNode; phoneGroup?: (row: T) => string
 }
 
 const ROW = 46, HEAD = 42, TICK = 44, OVER = 8, MIN = 72, MAX = 640
 const store = (id: string) => `lms-grid:${id}`
 const clamp = (n: number) => Math.max(MIN, Math.min(MAX, Math.round(n)))
+const NONE: unknown[] = []
+/** The server's own words for what went wrong. */
+const said = (e: unknown) => (e as { response?: { data?: { error?: { message?: string } } } })?.response?.data?.error?.message
 const isLayout = (x: unknown): x is Layout => { const l = x as Layout | null; return !!l && typeof l === 'object' && !!l.widths && typeof l.widths === 'object' && Array.isArray(l.hidden) && typeof l.frozen === 'number' }
 
 /* On the window, not the heading: a release outside it, or after the browser took the pointer back, must still end the drag. */
@@ -68,7 +79,8 @@ function follow(move: (e: PointerEvent) => void, end: (e: PointerEvent) => void)
 }
 
 export function DataGrid<T>(props: Props<T>) {
-  const { id, label, rows, columns, rowId, search = '', onOpen, bulk, loading, error, onRetry, empty, total, height = '68vh', exportName } = props
+  const { id, label, server, columns, rowId, search = '', onOpen, bulk, empty, height = '68vh', exportName } = props
+  const rows = server?.rows ?? props.rows ?? (NONE as T[]), total = server?.total ?? props.total
   const fresh = useCallback((): Layout => ({ widths: {}, hidden: [], frozen: props.frozen ?? 1, sort: props.sort ?? null }), [props.frozen, props.sort?.id, props.sort?.dir]) // eslint-disable-line react-hooks/exhaustive-deps
   const [layout, setLayoutState] = useState<Layout>(fresh)
   /* After mount, not in useState: the server has no localStorage and the two first renders must agree. */
@@ -83,7 +95,26 @@ export function DataGrid<T>(props: Props<T>) {
   const order = useMemo(() => mergeOrder(layout.order, columns.map(c => c.id)), [layout.order, columns])
   const shown = useMemo(() => order.map(x => columns.find(c => c.id === x)!).filter(c => c.main || !layout.hidden.includes(c.id)), [order, columns, layout.hidden])
   const filtered = useMemo(() => filterRows(rows, columns, filters, search), [rows, columns, filters, search])
-  const list = useMemo(() => sortRows(filtered, columns, layout.sort), [filtered, columns, layout.sort])
+  const sorted = useMemo(() => sortRows(filtered, columns, layout.sort), [filtered, columns, layout.sort])
+
+  /* ── Pages ── */
+  const [menu, setMenu] = useState<string | null>(null)
+  const [size, setSize] = usePageSize(id), [ownPage, setOwnPage] = useState(1)
+  /* The page's own order is the server's; any other has to look at every row, and so do a filter and a column's list of values. */
+  const looks = !!search.trim() || columns.some(c => filterOn(filters[c.id])) || (!!layout.sort && (layout.sort.id !== props.sort?.id || layout.sort.dir !== props.sort?.dir))
+  const needs = looks || !!menu?.startsWith('col:'), needAll = server?.needAll
+  useEffect(() => { needAll?.(needs) }, [needAll, needs])
+  /** Rows of one page only, while every row is needed: they are on their way. */
+  const waits = !!server && needs && !server.whole
+  const loading = server ? server.loading && !server.error || (looks && waits && !server.error) : props.loading
+  const error = server ? (server.error ? said(server.error) ?? 'The server did not answer. Try again in a moment.' : undefined) : props.error, onRetry = server ? server.refetch : props.onRetry
+  const paged = !!server && !server.whole, count = paged ? server.total : sorted.length
+  const pages = Math.max(1, size ? Math.ceil(count / size) : 1), page = Math.min(paged ? server.page : ownPage, pages)
+  const setPage = (n: number) => { if (paged) server.setPage(n); else setOwnPage(n); setPicked(new Set()); setAt(null); if (box.current) box.current.scrollTop = 0 }
+  const list = useMemo(() => (paged || !size ? sorted : sorted.slice((page - 1) * size, page * size)), [paged, sorted, size, page])
+  /* Other words or filters start at the first page; so does leaving the server's pages for every row. */
+  const asked = JSON.stringify([filters, search, layout.sort, paged])
+  useEffect(() => { setOwnPage(1) }, [asked])
 
   const [picked, setPicked] = useState<Set<string>>(new Set())
   /* Only rows still in the list: a bulk action must never reach one that a filter has hidden. */
@@ -195,7 +226,7 @@ export function DataGrid<T>(props: Props<T>) {
 
   /* ── Headings: drag the edge to size, the heading to move ── */
   const [drag, setDrag] = useState<{ id: string; over: number } | null>(null)
-  const size = (e: RPointer<HTMLElement>, c: GridColumn<T>) => {
+  const stretch = (e: RPointer<HTMLElement>, c: GridColumn<T>) => {
     e.preventDefault(); e.stopPropagation()
     const el = e.currentTarget, from = e.clientX, w0 = widthOf(c)
     let w = w0
@@ -246,16 +277,21 @@ export function DataGrid<T>(props: Props<T>) {
   }
   const sortBy = (cid: string, dir?: 'asc' | 'desc') => setLayout(l => ({ ...l, sort: dir ? { id: cid, dir } : l.sort?.id !== cid ? { id: cid, dir: 'asc' } : l.sort.dir === 'asc' ? { id: cid, dir: 'desc' } : null }))
 
-  const [menu, setMenu] = useState<string | null>(null)
   const anchor = useRef<HTMLElement | null>(null)
   const openMenu = (key: string, el: HTMLElement) => { anchor.current = el; setMenu(m => (m === key ? null : key)) }
   const closeMenu = useCallback(() => setMenu(null), [])
   const menuCol = menu?.startsWith('col:') ? columns.find(c => c.id === menu.slice(4)) : undefined
   const onFilters = columns.filter(c => filterOn(filters[c.id]))
 
-  const save = () => {
+  const [exporting, setExporting] = useState(false)
+  const save = async () => {
+    let out = sorted
+    if (paged) {
+      setExporting(true)
+      try { out = await server.every() } catch { setProblem('The export could not read every row. Try again.'); return } finally { setExporting(false) }
+    }
     const a = document.createElement('a')
-    a.href = URL.createObjectURL(new Blob(['\ufeff' + toCsv(list, shown)], { type: 'text/csv;charset=utf-8' }))
+    a.href = URL.createObjectURL(new Blob(['\ufeff' + toCsv(out, shown)], { type: 'text/csv;charset=utf-8' }))
     a.download = `${exportName ?? id}.csv`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000)
   }
 
@@ -269,16 +305,16 @@ export function DataGrid<T>(props: Props<T>) {
     <section aria-label={label} className="min-w-0">
       {/* ── What is filtered, and the table's own tools ── */}
       <div className="mb-2.5 flex flex-wrap items-center gap-2">
-        {onFilters.map(c => (
-          <span key={c.id} className="inline-flex min-h-8 items-center rounded-full bg-k-tint pl-3 pr-1 text-[13px] font-semibold text-k-link">
+        <AnimatePresence initial={false} mode="popLayout">{onFilters.map(c => (
+          <motion.span layout key={c.id} initial={{ opacity: 0, scale: 0.85 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.85 }} transition={SPRING} className="inline-flex min-h-8 items-center rounded-full bg-k-tint pl-3 pr-1 text-[13px] font-semibold text-k-link">
             <button type="button" onClick={e => openMenu(`col:${c.id}`, e.currentTarget)}>{c.header}: {filterWords(filters[c.id]!)}</button>
             <button type="button" aria-label={`Remove the ${c.header} filter`} onClick={() => setFilter(c.id, undefined)} className="ml-1 grid h-6 w-6 place-items-center rounded-full hover:bg-k-card"><X size={13} /></button>
-          </span>
-        ))}
+          </motion.span>
+        ))}</AnimatePresence>
         {onFilters.length > 1 && <button type="button" onClick={() => setFilters({})} className="min-h-8 px-1 text-[13px] font-semibold text-k-link hover:underline">Clear all</button>}
         <span className="flex-1" />
         <KButton small tone="quiet" icon={<Columns3 size={16} />} aria-expanded={menu === 'cols'} onClick={e => openMenu('cols', e.currentTarget)}>{phone ? 'Sort and filter' : 'Columns'}</KButton>
-        {exportName && <KButton small tone="quiet" icon={<Download size={16} />} disabled={!list.length} onClick={save}>Export</KButton>}
+        {exportName && <KButton small tone="quiet" icon={<Download size={16} />} disabled={!list.length} busy={exporting} onClick={() => void save()}>Export</KButton>}
       </div>
 
       {/* ── The table ── */}
@@ -287,9 +323,9 @@ export function DataGrid<T>(props: Props<T>) {
           : loading ? <div role="status" aria-label="Loading" className="divide-y divide-k-line">{Array.from({ length: 8 }, (_, i) => <div key={i} className="flex h-[46px] items-center gap-6 px-4">{[28, 18, 14, 12].map(w => <span key={w} className="h-3 animate-pulse rounded bg-k-raise" style={{ width: `${w}%` }} />)}</div>)}</div>
           : !rows.length ? empty ?? <KEmpty title="Nothing here yet" />
           : !list.length ? <KEmpty icon={<Filter size={26} />} title="No rows match" body={onFilters.length ? 'Remove a filter to see more.' : 'Try other words in the search.'} action={onFilters.length ? <KButton onClick={() => setFilters({})}>Clear filters</KButton> : undefined} />
-          : phone ? <PhoneRows list={list} columns={shown} rowId={rowId} cellOf={cellOf} onOpen={onOpen} />
+          : phone ? <PhoneRows list={list} columns={shown} rowId={rowId} cellOf={cellOf} onOpen={onOpen} card={props.phoneCard} group={props.phoneGroup} />
           : (
-            <div ref={box} role="grid" aria-label={label} tabIndex={0} aria-rowcount={list.length + 1} aria-colcount={shown.length + (bulk ? 1 : 0)} aria-multiselectable={bulk ? true : undefined}
+            <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.2 }} ref={box} role="grid" aria-label={label} tabIndex={0} aria-rowcount={list.length + 1} aria-colcount={shown.length + (bulk ? 1 : 0)} aria-multiselectable={bulk ? true : undefined}
               aria-activedescendant={pos && pos.r >= first && pos.r < last && pos.c >= 0 ? `${id}-${pos.r}-${pos.c}` : undefined}
               onKeyDown={onKey} className="relative overflow-auto outline-offset-[-2px]" style={{ maxHeight: height }}>
               <div style={{ width: full, minWidth: '100%' }}>
@@ -311,7 +347,7 @@ export function DataGrid<T>(props: Props<T>) {
                         </button>
                         <button type="button" aria-label={`${c.header}: sort, filter and more${f ? ', filtered' : ''}`} aria-expanded={menu === `col:${c.id}`} onClick={e => openMenu(`col:${c.id}`, e.currentTarget)}
                           className={cn('ml-0.5 grid h-7 w-6 flex-none place-items-center rounded-[6px] hover:bg-k-raise hover:text-k-ink', f && 'bg-k-tint text-k-link')}>{f ? <Filter size={13} fill="currentColor" /> : <ChevronDown size={14} />}</button>
-                        <span aria-hidden onPointerDown={e => size(e, c)} onDoubleClick={() => fit(c)} title="Drag to size, double click to fit"
+                        <span aria-hidden onPointerDown={e => stretch(e, c)} onDoubleClick={() => fit(c)} title="Drag to size, double click to fit"
                           className={cn('absolute -right-1 top-0 z-10 h-full w-2 cursor-col-resize touch-none after:absolute after:inset-y-2.5 after:left-[3px] after:w-px after:bg-k-line hover:after:inset-y-0 hover:after:w-0.5 hover:after:bg-k-blue', live?.id === c.id && 'after:!inset-y-0 after:!bg-k-blue')} />
                       </div>
                     )
@@ -347,27 +383,28 @@ export function DataGrid<T>(props: Props<T>) {
                 })}
                 <div style={{ height: Math.max(0, list.length - last) * ROW }} aria-hidden />
               </div>
-            </div>
+            </motion.div>
           )}
       </div>
 
       {/* ── Under the table: how many, what went wrong, undo ── */}
       <div className="mt-2 flex min-h-8 flex-wrap items-center gap-x-4 gap-y-1 text-[13px] text-k-mute">
-        {!loading && !error && <span>{list.length === rows.length ? `${rows.length.toLocaleString('en-US')} ${rows.length === 1 ? 'row' : 'rows'}` : `${list.length.toLocaleString('en-US')} of ${rows.length.toLocaleString('en-US')} rows`}</span>}
-        {total !== undefined && total > rows.length && <span className="font-semibold text-k-amber">Only the first {rows.length.toLocaleString('en-US')} of {total.toLocaleString('en-US')} are loaded, so filters and sorting leave the rest out.</span>}
+        {!loading && !error && count > 0 && <Pager count={count} of={looks && total !== undefined ? Math.max(total, rows.length) : looks ? rows.length : count} page={page} pages={pages} size={size} busy={!!server?.fetching} label={label} go={setPage} setSize={n => { setSize(n); setPage(1) }} />}
+        {!paged && total !== undefined && total > rows.length && !waits && <span className="font-semibold text-k-amber">Only the first {rows.length.toLocaleString('en-US')} of {total.toLocaleString('en-US')} are loaded, so filters and sorting leave the rest out.</span>}
         <span role="alert" className="font-semibold text-k-red">{problem}</span>
         <span role="status" className="inline-flex items-center gap-1.5">{undo && <>{undo.header} saved{undo.name && ` for ${undo.name}`}.<button type="button" onClick={undoLast} className="inline-flex min-h-7 items-center gap-1 px-1 font-semibold text-k-link hover:underline"><Undo2 size={13} aria-hidden />Undo</button></>}</span>
       </div>
 
-      {bulk && chosen.length > 0 && !phone && (
-        <div role="region" aria-label="Selected rows" className="fixed bottom-5 left-1/2 z-40 flex max-w-[calc(100vw-32px)] -translate-x-1/2 flex-wrap items-center gap-2.5 rounded-[14px] border border-k-line bg-k-card px-3.5 py-2.5 shadow-[var(--k-shadow)]">
+      <AnimatePresence>{bulk && chosen.length > 0 && !phone && (
+        <motion.div initial={{ opacity: 0, y: 40 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 40 }} transition={SPRING} role="region" aria-label="Selected rows" className="fixed inset-x-0 bottom-[calc(var(--dock,0px)+20px)] z-40 mx-auto flex w-fit max-w-[calc(100vw-32px)] flex-wrap items-center gap-2.5 rounded-[14px] border border-k-line bg-k-card px-3.5 py-2.5 shadow-[var(--k-shadow)]">
           <b>{chosen.length} selected</b>{bulk(chosen, () => setPicked(new Set()))}<KIconButton label="Clear selection" onClick={() => setPicked(new Set())}><X size={16} /></KIconButton>
-        </div>
-      )}
+        </motion.div>
+      )}</AnimatePresence>
 
       {/* ── Menus ── */}
       <KPopover anchor={anchor} open={!!menuCol} onClose={closeMenu} label={menuCol ? `${menuCol.header} column` : ''} className="w-[290px]">
-        {menuCol && <ColumnMenu key={menuCol.id} column={menuCol} rows={filterRows(rows, columns, filters, search, menuCol.id)} filter={filters[menuCol.id]} setFilter={f => setFilter(menuCol.id, f)} close={closeMenu}
+        {menuCol && waits && <p role="status" className="flex items-center gap-2 p-4 text-k-mute"><Loader2 size={15} aria-hidden className="animate-spin" />Getting every row</p>}
+        {menuCol && !waits && <ColumnMenu key={menuCol.id} column={menuCol} rows={filterRows(rows, columns, filters, search, menuCol.id)} filter={filters[menuCol.id]} setFilter={f => setFilter(menuCol.id, f)} close={closeMenu}
           tools={<>
             <Item icon={<ArrowUp size={15} />} on={layout.sort?.id === menuCol.id && layout.sort.dir === 'asc'} go={() => { sortBy(menuCol.id, 'asc'); closeMenu() }}>{menuCol.type === 'number' ? 'Sort smallest first' : menuCol.type === 'date' ? 'Sort oldest first' : 'Sort A to Z'}</Item>
             <Item icon={<ArrowDown size={15} />} on={layout.sort?.id === menuCol.id && layout.sort.dir === 'desc'} go={() => { sortBy(menuCol.id, 'desc'); closeMenu() }}>{menuCol.type === 'number' ? 'Sort largest first' : menuCol.type === 'date' ? 'Sort newest first' : 'Sort Z to A'}</Item>
@@ -390,6 +427,35 @@ export function DataGrid<T>(props: Props<T>) {
       </KPopover>
     </section>
   )
+}
+
+/** Which rows are on screen, how many a page has, and the way to the others. */
+function Pager({ count, of, page, pages, size, busy, label, go, setSize }: { count: number; /** Before filters. */ of: number; page: number; pages: number; size: PageSize; busy: boolean; label: string; go: (n: number) => void; setSize: (n: PageSize) => void }) {
+  const n = (x: number) => x.toLocaleString('en-US'), from = size ? (page - 1) * size + 1 : 1, to = size ? Math.min(count, page * size) : count
+  /* First, last, and the ones around this page. */
+  const near = [...new Set([1, page - 1, page, page + 1, pages])].filter(p => p >= 1 && p <= pages)
+  return (
+    <nav aria-label={`Pages of ${label}`} className="flex w-full flex-wrap items-center gap-x-4 gap-y-2">
+      <label className="flex items-center gap-2">Rows per page
+        <KSelect value={size} onChange={e => setSize(Number(e.target.value) as PageSize)} className="!min-h-9 w-auto !py-1 text-[13px] max-md:!min-h-11">{SIZES.map(s => <option key={s} value={s}>{s}</option>)}<option value={0}>All</option></KSelect>
+      </label>
+      <span aria-live="polite" className="inline-flex items-center gap-2 tabular-nums">{pages > 1 ? `${n(from)} to ${n(to)} of ${n(count)}` : `${n(count)} ${count === 1 ? 'row' : 'rows'}`}{of > count && `, filtered from ${n(of)}`}{busy && <Loader2 size={14} aria-label="Loading" className="animate-spin" />}</span>
+      {pages > 1 && <span className="ml-auto flex items-center gap-1 max-md:ml-0 max-md:w-full max-md:justify-between">
+        <KIconButton label="Previous page" disabled={page <= 1} onClick={() => go(page - 1)}><ChevronLeft size={17} /></KIconButton>
+        {near.map((p, i) => <span key={p} className="contents">{i > 0 && p - near[i - 1]! > 1 && <span aria-hidden>…</span>}
+          <button type="button" aria-label={`Page ${p}`} aria-current={p === page ? 'page' : undefined} onClick={() => go(p)} className={cn('min-h-9 min-w-9 rounded-[8px] px-2 font-semibold tabular-nums max-md:min-h-11 max-md:min-w-11', p === page ? 'bg-k-tint text-k-link' : 'text-k-ink2 hover:bg-k-raise')}>{n(p)}</button></span>)}
+        <KIconButton label="Next page" disabled={page >= pages} onClick={() => go(page + 1)}><ChevronRight size={17} /></KIconButton>
+      </span>}
+    </nav>
+  )
+}
+
+/** The same pager for a list that is not a table: cards, an inbox. */
+export function KPager<T>({ id, label, server }: { id: string; label: string; server: ServerRows<T> }) {
+  const [size, setSize] = usePageSize(id)
+  if (!server.total) return null
+  const pages = Math.max(1, size ? Math.ceil(server.total / size) : 1)
+  return <div className="text-[13px] text-k-mute"><Pager count={server.total} of={server.total} page={Math.min(server.page, pages)} pages={pages} size={size} busy={server.fetching} label={label} go={server.setPage} setSize={n => { setSize(n); server.setPage(1) }} /></div>
 }
 
 function filterWords(f: ColumnFilter): string {
@@ -472,16 +538,37 @@ function CellEditor({ kind, label, start, typed, options, bad, onDone, onCancel 
     : <input {...p} type={kind === 'number' ? 'text' : kind} inputMode={kind === 'number' ? 'decimal' : undefined} onChange={e => setV(e.target.value)} />
 }
 
-/** On a phone each row is a card, a hundred at a time. Changing a value there is done from the row's own page. */
-function PhoneRows<T>({ list, columns, rowId, cellOf, onOpen }: { list: T[]; columns: GridColumn<T>[]; rowId: (r: T) => string; cellOf: (c: GridColumn<T>, r: T) => ReactNode; onOpen?: (r: T) => void }) {
-  const [n, setN] = useState(100)
-  const main = columns.find(c => c.main) ?? columns[0]!, rest = columns.filter(c => c !== main)
+/** On a phone each row is a short card: its name and status, the first few filled-in values, and the rest behind "More".
+ *  A hundred at a time. Changing a value there is done from the row's own page. */
+function PhoneRows<T>({ list, columns, rowId, cellOf, onOpen, card, group }: { list: T[]; columns: GridColumn<T>[]; rowId: (r: T) => string; cellOf: (c: GridColumn<T>, r: T) => ReactNode; onOpen?: (r: T) => void; card?: (r: T) => ReactNode; group?: (r: T) => string }) {
+  const [n, setN] = useState(100), [open, setOpen] = useState<Record<string, boolean>>({})
+  const main = columns.find(c => c.main) ?? columns[0]!, status = columns.find(c => c.id === 'status' && c !== main), acts = columns.filter(c => c.noFilter && c !== main)
+  const rest = columns.filter(c => c !== main && c !== status && !c.noFilter)
+  /* A name and its value side by side, as many to a line as fit; a long text takes the line, and wraps once "More" is open. */
+  const Field = (c: GridColumn<T>, r: T, whole: boolean) => { const wide = (c.width ?? 0) >= 230; return <div key={c.id} className={cn('flex min-w-0 max-w-full items-baseline gap-1.5', (wide || whole) && 'basis-full')}><dt className="flex-none text-[13px] text-k-mute">{c.header}</dt><dd className={cn('min-w-0', whole ? 'break-words' : wide ? 'line-clamp-2 break-words' : 'truncate')}>{cellOf(c, r)}</dd></div> }
+  let last: string | undefined
   return <>
-    <ul className="divide-y divide-k-line">{list.slice(0, n).map(r => (
-      <li key={rowId(r)} className="px-4 py-3">
-        {onOpen ? <button type="button" onClick={() => onOpen(r)} className="min-h-8 text-left text-[15px] font-bold text-k-link">{cellOf(main, r)}</button> : <p className="text-[15px] font-bold">{cellOf(main, r)}</p>}
-        <dl className="mt-1 grid grid-cols-[minmax(90px,auto)_minmax(0,1fr)] gap-x-3 gap-y-1">{rest.map(c => <div key={c.id} className="contents"><dt className="text-k-mute">{c.header}</dt><dd className="min-w-0 break-words">{cellOf(c, r)}</dd></div>)}</dl>
-      </li>))}</ul>
+    <ul>{list.slice(0, n).map(r => {
+      const id = rowId(r), g = group?.(r), head = g !== undefined && g !== last ? g : undefined; last = g
+      const full = rest.filter(c => !isBlank(c.value(r))), top = full.length <= 5 ? full : full.slice(0, 4), more = full.slice(top.length), on = !!open[id]
+      return (
+        <li key={id} className="border-b border-k-line last:border-b-0">
+          {head !== undefined && <h3 className="sticky top-0 z-[1] border-b border-k-line bg-k-raise px-4 py-1.5 text-[13px] font-bold text-k-ink2">{head}</h3>}
+          {card ? card(r) : (
+            <div className="px-4 py-3">
+              <div className="flex items-start gap-2">
+                {onOpen ? <button type="button" onClick={() => onOpen(r)} className="min-h-8 min-w-0 flex-1 break-words text-left text-[15px] font-bold text-k-link">{cellOf(main, r)}</button> : <p className="min-w-0 flex-1 break-words text-[15px] font-bold">{cellOf(main, r)}</p>}
+                {status && <span className="flex-none pt-1">{cellOf(status, r)}</span>}
+              </div>
+              {top.length > 0 && <dl className="mt-0.5 flex flex-wrap gap-x-5 gap-y-1">{top.map(c => Field(c, r, on))}{on && more.map(c => Field(c, r, true))}</dl>}
+              {(acts.length > 0 || more.length > 0) && <div className="mt-0.5 flex items-center gap-2">
+                {acts.map(c => <span key={c.id} className="min-w-0">{cellOf(c, r)}</span>)}
+                {more.length > 0 && <button type="button" aria-expanded={on} onClick={() => setOpen(o => ({ ...o, [id]: !on }))} className="ml-auto inline-flex min-h-11 flex-none items-center gap-1 px-1 text-[13px] font-semibold text-k-link">{on ? 'Less' : `${more.length} more`}<ChevronDown size={15} aria-hidden className={cn('transition-transform', on && 'rotate-180')} /></button>}
+              </div>}
+            </div>
+          )}
+        </li>)
+    })}</ul>
     {list.length > n && <div className="border-t border-k-line p-3 text-center"><KButton onClick={() => setN(n + 100)}>Show 100 more</KButton></div>}
   </>
 }

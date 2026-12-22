@@ -8,17 +8,19 @@
    (POST /admin/class-verification/:id). Re-submitting edits it.
 ───────────────────────────────────────────────────────────── */
 import { use, useEffect, useMemo, useState } from 'react'
-import Link from 'next/link'
-import { ArrowLeft, CheckCircle2, Star, Phone, UserCheck, UserX, Search, Download } from 'lucide-react'
+import { CheckCircle2, Star, Phone, UserCheck, UserX, Download } from 'lucide-react'
 import { useVerifyClass, useSubmitVerification, type VerifyStudent } from '@/lib/api/classVerification'
 import { useToast } from '@/store/ui.store'
 import Spinner from '@/components/ui/Spinner'
+import { BackLink, LinkButton } from '@/components/courses/LinkButton'
+import { KButton, KEmpty, KField, KInput, KNotice, KPageHeader, KSearch, KSelect, KStatus } from '@/components/kit'
 
 type Mark = { status: 'attended' | 'missed'; note: string }
 
 const when = (iso: string) => new Date(iso).toLocaleString('en-US', { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })
-const muted = { color: 'rgba(255,255,255,0.45)' }
-const box = { background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.08)' }
+const BOX = 'rounded-[14px] border border-k-line bg-k-card'
+const AREA = 'w-full rounded-[10px] border border-k-line bg-k-card px-3 py-2 disabled:opacity-50'
+const TD = 'px-4 py-2.5 max-md:block max-md:px-0 max-md:py-0'
 
 /* What the LMS saw, before the mentor's mark: joined (and how), or not. */
 function joinedLabel(s: VerifyStudent): string {
@@ -39,7 +41,6 @@ function downloadCsv(name: string, head: string[], rows: unknown[][]) {
 }
 const dubai = (iso: string) => new Date(iso).toLocaleString('en-GB', { timeZone: 'Asia/Dubai', day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: true })
 const NONE = '__none__'
-const selectStyle = { background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(255,255,255,0.1)' }
 
 export default function VerifyClassPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params)
@@ -90,12 +91,7 @@ export default function VerifyClassPage({ params }: { params: Promise<{ id: stri
 
   if (isLoading) return <div className="flex justify-center py-24"><Spinner size={24} /></div>
   if (isError || !cls) {
-    return (
-      <div className="py-24 text-center">
-        <p className="text-sm" style={{ color: '#F87171' }}>Class not found, or not yours to verify.</p>
-        <Link href="/class-verification" className="mt-3 inline-block text-sm font-semibold" style={{ color: '#A78BFA' }}>Back to Class Verification</Link>
-      </div>
-    )
+    return <KEmpty title="Class not found, or not yours to verify." action={<LinkButton href="/class-verification">Back to class verification</LinkButton>} />
   }
 
   const present = Object.values(marks).filter(m => m.status === 'attended').length
@@ -117,13 +113,13 @@ export default function VerifyClassPage({ params }: { params: Promise<{ id: stri
   }
 
   async function onSubmit() {
-    if (!rating) { toast.error('Give the class a rating (1–5) first.'); return }
+    if (!rating) { toast.error('Give the class a rating, 1 to 5, first.'); return }
     try {
       const r = await submit.mutateAsync({
         marks: Object.entries(marks).map(([bookingId, m]) => ({ bookingId, status: m.status, ...(m.note.trim() ? { note: m.note.trim() } : {}) })),
         rating, topics: topics.trim(), issues: issues.trim(),
       })
-      toast.success(`Attendance verified — ${r.marked} student${r.marked === 1 ? '' : 's'} saved`)
+      toast.success(`Attendance verified, ${r.marked} student${r.marked === 1 ? '' : 's'} saved`)
     } catch (err) {
       const msg = (err as { response?: { data?: { error?: { message?: string } } } })?.response?.data?.error?.message
       toast.error(msg ?? 'Could not save the verification.')
@@ -131,132 +127,74 @@ export default function VerifyClassPage({ params }: { params: Promise<{ id: stri
   }
 
   return (
-    <div className="space-y-5">
-      <Link href="/class-verification" className="inline-flex items-center gap-1.5 text-sm" style={muted}>
-        <ArrowLeft size={14} />Class Verification
-      </Link>
-
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h1 className="text-xl font-bold text-white">{cls.title}</h1>
-          <p className="mt-1 text-sm" style={muted}>
-            {when(cls.scheduledStart)} · {cls.durationMins} min · {cls.course?.title ?? '—'} · {cls.isOnline ? 'Online' : `In person${cls.location ? ` — ${[cls.location, cls.room].filter(Boolean).join(' · ')}` : ''}`}
-            {cls.mentor ? ` · ${cls.mentor.name}` : ''}
-          </p>
-        </div>
-        <span className="rounded-full px-3 py-1 text-xs font-semibold"
-          style={cls.status === 'verified'
-            ? { background: 'rgba(74,222,128,0.12)', color: '#4ADE80' }
-            : cls.status === 'overdue' ? { background: 'rgba(248,113,113,0.12)', color: '#F87171' } : { background: 'rgba(251,191,36,0.12)', color: '#FBBF24' }}>
-          {cls.status === 'verified' ? `Verified${cls.verifiedBy ? ` by ${cls.verifiedBy}` : ''}${cls.verifiedAt ? ` · ${when(cls.verifiedAt)}` : ''}` : cls.status === 'overdue' ? 'Overdue' : 'Waiting for verification'}
-        </span>
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-5">
+      <div className="grid gap-1">
+        <BackLink href="/class-verification">Class verification</BackLink>
+        <KPageHeader title={cls.title} note={[when(cls.scheduledStart), `${cls.durationMins} min`, cls.course?.title, cls.isOnline ? 'online' : `in person${cls.location ? ` at ${[cls.location, cls.room].filter(Boolean).join(', ')}` : ''}`, cls.mentor?.name].filter(Boolean).join(', ')}>
+          <KStatus tone={cls.status === 'verified' ? 'green' : cls.status === 'overdue' ? 'red' : 'amber'}>
+            {cls.status === 'verified' ? `Verified${cls.verifiedBy ? ` by ${cls.verifiedBy}` : ''}${cls.verifiedAt ? `, ${when(cls.verifiedAt)}` : ''}` : cls.status === 'overdue' ? 'Overdue' : 'Waiting for verification'}
+          </KStatus>
+        </KPageHeader>
       </div>
 
-      {!cls.ended && (
-        <p className="rounded-xl px-4 py-3 text-sm" style={{ background: 'rgba(251,191,36,0.08)', color: '#FBBF24' }}>
-          This class has not ended yet — attendance can be verified once it has.
-        </p>
-      )}
+      {!cls.ended && <KNotice tone="amber">This class has not ended yet. Attendance can be verified once it has.</KNotice>}
 
-      <div className="overflow-hidden rounded-2xl" style={box}>
-        <div className="flex items-center justify-between px-4 py-3" style={{ borderBottom: '1px solid rgba(255,255,255,0.06)' }}>
-          <p className="text-sm font-semibold text-white">Students ({cls.students.length})</p>
-          <p className="text-xs" style={muted}><span style={{ color: '#4ADE80' }}>{present} present</span> · <span style={{ color: '#F87171' }}>{cls.students.length - present} absent</span></p>
+      <section className={BOX}>
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-k-line px-4 py-3">
+          <h2 className="text-base font-bold">Students ({cls.students.length})</h2>
+          <p className="font-semibold"><span className="text-k-green">{present} present</span>, <span className="text-k-red">{cls.students.length - present} absent</span></p>
         </div>
         {cls.students.length > 0 && (
-          <div className="flex flex-wrap items-center gap-2 px-4 py-3" style={{ borderBottom: '1px solid rgba(255,255,255,0.06)' }}>
-            <label className="flex items-center gap-1.5 rounded-lg px-2.5 py-1.5" style={selectStyle}>
-              <Search size={13} style={muted} />
-              <input value={q} onChange={e => setQ(e.target.value)} placeholder="Name, email, phone, code"
-                className="w-52 bg-transparent text-xs text-white outline-none" />
-            </label>
-            <select value={fAtt} onChange={e => setFAtt(e.target.value as typeof fAtt)} className="rounded-lg px-2.5 py-1.5 text-xs text-white outline-none" style={selectStyle}>
-              <option value="">All attendance</option>
-              <option value="attended">Present</option>
-              <option value="missed">Absent</option>
-            </select>
-            <select value={fJoin} onChange={e => setFJoin(e.target.value as typeof fJoin)} className="rounded-lg px-2.5 py-1.5 text-xs text-white outline-none" style={selectStyle}>
-              <option value="">LMS saw: all</option>
-              <option value="joined">Joined</option>
-              <option value="none">No join recorded</option>
-            </select>
-            <select value={fCs} onChange={e => setFCs(e.target.value)} className="rounded-lg px-2.5 py-1.5 text-xs text-white outline-none" style={selectStyle}>
-              <option value="">All CS</option>
-              <option value={NONE}>No CS</option>
+          <div className="flex flex-wrap items-center gap-2.5 border-b border-k-line px-4 py-3">
+            <KSearch label="Name, email, phone, code" value={q} onChange={setQ} className="w-full sm:w-60" />
+            <KSelect aria-label="Attendance" value={fAtt} onChange={e => setFAtt(e.target.value as typeof fAtt)} className="w-auto">
+              <option value="">All attendance</option><option value="attended">Present</option><option value="missed">Absent</option>
+            </KSelect>
+            <KSelect aria-label="What the LMS saw" value={fJoin} onChange={e => setFJoin(e.target.value as typeof fJoin)} className="w-auto">
+              <option value="">LMS saw: all</option><option value="joined">Joined</option><option value="none">No join recorded</option>
+            </KSelect>
+            <KSelect aria-label="CS" value={fCs} onChange={e => setFCs(e.target.value)} className="w-auto max-w-[200px]">
+              <option value="">All CS</option><option value={NONE}>No CS</option>
               {csChoices.map(c => <option key={c} value={c}>{c}</option>)}
-            </select>
-            <select value={fTeam} onChange={e => setFTeam(e.target.value)} className="rounded-lg px-2.5 py-1.5 text-xs text-white outline-none" style={selectStyle}>
-              <option value="">All teams</option>
-              <option value={NONE}>No team</option>
+            </KSelect>
+            <KSelect aria-label="Team" value={fTeam} onChange={e => setFTeam(e.target.value)} className="w-auto max-w-[200px]">
+              <option value="">All teams</option><option value={NONE}>No team</option>
               {teamChoices.map(t => <option key={t} value={t}>{t}</option>)}
-            </select>
-            {filtered && (
-              <button type="button" onClick={() => { setQ(''); setFAtt(''); setFJoin(''); setFCs(''); setFTeam('') }}
-                className="text-xs font-semibold" style={{ color: '#A78BFA' }}>Clear filters</button>
-            )}
-            <span className="ml-auto text-xs" style={muted}>Showing {shown.length.toLocaleString()} of {cls.students.length.toLocaleString()}</span>
-            <button type="button" onClick={onExport} disabled={shown.length === 0}
-              className="flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-40"
-              style={{ background: 'rgba(16,185,129,0.18)', border: '1px solid rgba(16,185,129,0.35)' }}>
-              <Download size={13} />Export to Excel
-            </button>
+            </KSelect>
+            {filtered && <KButton tone="quiet" onClick={() => { setQ(''); setFAtt(''); setFJoin(''); setFCs(''); setFTeam('') }}>Clear filters</KButton>}
+            <span className="flex-1" />
+            <span className="text-[13px] text-k-mute">Showing {shown.length.toLocaleString()} of {cls.students.length.toLocaleString()}</span>
+            <KButton icon={<Download size={15} />} onClick={onExport} disabled={!shown.length}>Export to Excel</KButton>
           </div>
         )}
-        {cls.students.length === 0 ? (
-          <p className="py-10 text-center text-sm" style={muted}>Nobody was booked on this class.</p>
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm">
-              <thead>
-                <tr className="text-[11px] uppercase tracking-wide" style={muted}>
-                  <th className="px-4 py-2.5 font-semibold">Student</th>
-                  <th className="px-4 py-2.5 font-semibold">Phone</th>
-                  <th className="px-4 py-2.5 font-semibold">CS (CS Portal)</th>
-                  <th className="px-4 py-2.5 font-semibold">LMS saw</th>
-                  <th className="px-4 py-2.5 font-semibold">Attendance</th>
-                  <th className="px-4 py-2.5 font-semibold">Note</th>
-                </tr>
-              </thead>
-              <tbody>
-                {shown.length === 0 && (
-                  <tr><td colSpan={6} className="py-10 text-center text-sm" style={muted}>No students match these filters.</td></tr>
-                )}
+        {!cls.students.length ? <KEmpty title="Nobody was booked on this class." /> : !shown.length ? <KEmpty title="No students match these filters." /> : (
+          <div className="md:overflow-x-auto">
+            {/* A register of fields, so a table on a computer and a stack of students on a phone. */}
+            <table className="w-full text-left max-md:block">
+              <thead className="max-md:hidden"><tr className="text-[13px] text-k-mute">{['Student', 'Phone', 'CS in the CS Portal', 'LMS saw', 'Attendance', 'Note'].map(h => <th key={h} className="whitespace-nowrap px-4 py-2.5 font-semibold">{h}</th>)}</tr></thead>
+              <tbody className="max-md:block">
                 {shown.map(s => {
                   const m = marks[s.bookingId] ?? { status: 'missed' as const, note: '' }
                   return (
-                    <tr key={s.bookingId} style={{ borderTop: '1px solid rgba(255,255,255,0.06)' }}>
-                      <td className="px-4 py-2.5">
-                        <p className="font-semibold text-white">{s.name}</p>
-                        <p className="text-xs" style={muted}>{s.email ?? ''}{s.studentCode ? ` · ${s.studentCode}` : ''}</p>
-                      </td>
-                      <td className="px-4 py-2.5 text-xs" style={{ color: 'rgba(255,255,255,0.7)' }}>
-                        {s.phone ? <a href={`tel:${s.phone}`} className="inline-flex items-center gap-1 hover:underline"><Phone size={11} />{s.phone}</a> : '—'}
-                      </td>
-                      <td className="px-4 py-2.5 text-xs" style={{ color: 'rgba(255,255,255,0.7)' }}>
-                        {s.cs ?? (s.csOpen ? 'No CS yet' : '—')}{s.team ? <span style={muted}> · {s.team}</span> : null}
-                      </td>
-                      <td className="px-4 py-2.5 text-xs" style={{ color: s.joinedAt ? '#34D399' : 'rgba(255,255,255,0.4)' }}>{joinedLabel(s)}</td>
-                      <td className="px-4 py-2.5">
-                        <div className="inline-flex overflow-hidden rounded-lg" style={{ border: '1px solid rgba(255,255,255,0.1)' }}>
+                    <tr key={s.bookingId} className="border-t border-k-line max-md:grid max-md:gap-1.5 max-md:px-4 max-md:py-3">
+                      <td className={TD}><b>{s.name}</b><p className="break-all text-[13px] text-k-mute">{[s.email, s.studentCode].filter(Boolean).join(', ')}</p></td>
+                      <td className={`${TD} whitespace-nowrap`}>{s.phone ? <a href={`tel:${s.phone}`} className="inline-flex items-center gap-1 hover:text-k-link hover:underline max-md:min-h-11"><Phone size={13} aria-hidden />{s.phone}</a> : <span className="text-k-mute max-md:hidden">—</span>}</td>
+                      <td className={TD}>{[s.cs ?? (s.csOpen ? 'No CS yet' : ''), s.team].filter(Boolean).join(', ') || <span className="text-k-mute max-md:hidden">—</span>}</td>
+                      <td className={`${TD} ${s.joinedAt ? 'text-k-green' : 'text-k-mute'}`}>{joinedLabel(s)}</td>
+                      <td className={TD}>
+                        <div role="group" aria-label={`Attendance of ${s.name}`} className="inline-flex overflow-hidden rounded-[10px] border border-k-line max-md:w-full">
                           {(['attended', 'missed'] as const).map(v => {
-                            const on = m.status === v
-                            const Icon = v === 'attended' ? UserCheck : UserX
+                            const on = m.status === v, Icon = v === 'attended' ? UserCheck : UserX
                             return (
-                              <button key={v} type="button" disabled={!cls.ended} onClick={() => setMark(s.bookingId, { status: v })}
-                                className="flex items-center gap-1 px-2.5 py-1 text-xs font-semibold disabled:opacity-40"
-                                style={{ background: on ? (v === 'attended' ? 'rgba(16,185,129,0.18)' : 'rgba(239,68,68,0.18)') : 'transparent',
-                                         color: on ? (v === 'attended' ? '#10B981' : '#EF4444') : 'rgba(255,255,255,0.45)' }}>
-                                <Icon size={12} />{v === 'attended' ? 'Present' : 'Absent'}
+                              <button key={v} type="button" aria-pressed={on} disabled={!cls.ended} onClick={() => setMark(s.bookingId, { status: v })}
+                                className={`flex min-h-9 flex-1 items-center justify-center gap-1.5 px-3 text-[13px] font-semibold disabled:opacity-50 max-md:min-h-11 ${on ? (v === 'attended' ? 'bg-k-green-bg text-k-green' : 'bg-k-red-bg text-k-red') : 'text-k-mute hover:bg-k-raise'}`}>
+                                <Icon size={14} aria-hidden />{v === 'attended' ? 'Present' : 'Absent'}
                               </button>
                             )
                           })}
                         </div>
                       </td>
-                      <td className="px-4 py-2.5">
-                        <input value={m.note} maxLength={500} disabled={!cls.ended} onChange={e => setMark(s.bookingId, { note: e.target.value })}
-                          placeholder="Optional" className="w-44 rounded-lg px-2.5 py-1 text-xs text-white outline-none disabled:opacity-40"
-                          style={{ background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(255,255,255,0.1)' }} />
-                      </td>
+                      <td className={TD}><KInput aria-label={`Note about ${s.name}`} value={m.note} maxLength={500} disabled={!cls.ended} onChange={e => setMark(s.bookingId, { note: e.target.value })} placeholder="Optional note" className="min-w-[180px]" /></td>
                     </tr>
                   )
                 })}
@@ -264,37 +202,24 @@ export default function VerifyClassPage({ params }: { params: Promise<{ id: stri
             </table>
           </div>
         )}
-      </div>
+      </section>
 
-      <div className="space-y-4 rounded-2xl p-5" style={box}>
-        <p className="text-sm font-semibold text-white">Class review</p>
+      <section className={`grid gap-4 p-5 ${BOX}`}>
+        <h2 className="text-base font-bold">Class review</h2>
         <div>
-          <p className="mb-1.5 text-xs" style={muted}>How did the class go?</p>
+          <p className="mb-1 font-semibold">How did the class go?</p>
           <div className="flex gap-1">
             {[1, 2, 3, 4, 5].map(n => (
-              <button key={n} type="button" disabled={!cls.ended} onClick={() => setRating(n)} aria-label={`${n} of 5`} className="disabled:opacity-40">
-                <Star size={24} fill={n <= rating ? '#F59E0B' : 'none'} style={{ color: n <= rating ? '#F59E0B' : 'rgba(255,255,255,0.25)' }} />
+              <button key={n} type="button" disabled={!cls.ended} onClick={() => setRating(n)} aria-label={`${n} of 5`} aria-pressed={rating === n} className="grid h-11 w-9 place-items-center disabled:opacity-50">
+                <Star size={26} fill={n <= rating ? 'currentColor' : 'none'} className={n <= rating ? 'text-k-amber' : 'text-k-mute'} />
               </button>
             ))}
           </div>
         </div>
-        <label className="block">
-          <span className="mb-1.5 block text-xs" style={muted}>Topics covered</span>
-          <textarea value={topics} onChange={e => setTopics(e.target.value)} maxLength={2000} rows={2} disabled={!cls.ended}
-            className="w-full rounded-xl px-3 py-2 text-sm text-white outline-none disabled:opacity-40" style={{ background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(255,255,255,0.1)' }} />
-        </label>
-        <label className="block">
-          <span className="mb-1.5 block text-xs" style={muted}>Issues (optional)</span>
-          <textarea value={issues} onChange={e => setIssues(e.target.value)} maxLength={2000} rows={2} disabled={!cls.ended} placeholder="Audio, connection, students who left early…"
-            className="w-full rounded-xl px-3 py-2 text-sm text-white outline-none disabled:opacity-40" style={{ background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(255,255,255,0.1)' }} />
-        </label>
-        <button type="button" onClick={() => { void onSubmit() }} disabled={!cls.ended || submit.isPending}
-          className="flex items-center gap-2 rounded-xl px-5 py-2.5 text-sm font-semibold text-white disabled:opacity-40"
-          style={{ background: 'linear-gradient(135deg,#10B981,#059669)' }}>
-          {submit.isPending ? <Spinner size={13} /> : <CheckCircle2 size={15} />}
-          {cls.status === 'verified' ? 'Save changes' : 'Verify attendance'}
-        </button>
-      </div>
+        <KField label="Topics covered"><textarea value={topics} onChange={e => setTopics(e.target.value)} maxLength={2000} rows={2} disabled={!cls.ended} className={AREA} /></KField>
+        <KField label="Issues" hint="Optional"><textarea value={issues} onChange={e => setIssues(e.target.value)} maxLength={2000} rows={2} disabled={!cls.ended} placeholder="Audio, connection, students who left early" className={AREA} /></KField>
+        <KButton tone="main" className="w-fit" busy={submit.isPending} disabled={!cls.ended} icon={<CheckCircle2 size={16} />} onClick={() => void onSubmit()}>{cls.status === 'verified' ? 'Save changes' : 'Verify attendance'}</KButton>
+      </section>
     </div>
   )
 }

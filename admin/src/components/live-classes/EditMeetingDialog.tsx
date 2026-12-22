@@ -43,33 +43,33 @@ export function EditMeetingDialog({ id, onClose }: { id: string; onClose: () => 
     } catch (e) { setErr(refusal(e, 'Could not save it')) }
   }
 
-  const field = 'w-full rounded-lg border border-white/10 bg-transparent px-3 py-2 text-sm text-white outline-none [color-scheme:dark] focus:border-white/25'
-  const label = 'mb-1 block text-xs font-semibold text-white/50'
+  const field = 'w-full rounded-lg border border-k-line bg-k-card px-3 py-2 text-sm text-k-ink outline-none focus:border-k-line'
+  const label = 'mb-1 block text-xs font-semibold text-k-mute'
   const notFound = (error as { response?: { status?: number } } | null)?.response?.status === 404
 
   return (
-    <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/60 p-4" onClick={onClose}>
-      <div className="w-full max-w-md space-y-3 rounded-2xl border border-white/10 bg-[#0d1117] p-5 text-white" onClick={e => e.stopPropagation()}>
+    <div className="k-sheet k-pop fixed inset-0 z-[60] flex items-center justify-center bg-black/60 p-4" role="dialog" aria-modal="true" onClick={onClose}>
+      <div className="w-full max-w-md space-y-3 rounded-2xl border border-k-line bg-k-card p-5 text-k-ink" onClick={e => e.stopPropagation()}>
         <div className="flex items-center justify-between">
           <p className="text-lg font-semibold">Edit meeting</p>
-          <button type="button" onClick={onClose} aria-label="Close" className="rounded-lg p-1 text-white/50 hover:bg-white/10"><X size={16} /></button>
+          <button type="button" onClick={onClose} aria-label="Close" className="rounded-lg p-1 text-k-mute hover:bg-k-raise"><X size={16} /></button>
         </div>
 
-        {isLoading && <p className="py-6 text-center text-sm text-white/40">Loading…</p>}
+        {isLoading && <p className="py-6 text-center text-sm text-k-mute">Loading…</p>}
         {error && (
-          <p className="rounded-lg border border-red-500/30 bg-red-500/10 px-3 py-2 text-sm text-red-300">
+          <p className="rounded-lg border border-k-red-line bg-k-red-bg px-3 py-2 text-sm text-k-red">
             {notFound ? 'Only the person who booked this meeting, or an admin, can change it.' : refusal(error, 'Could not load this meeting')}
           </p>
         )}
 
         {done ? (
           <>
-            <p className="rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-sm text-emerald-300">{done}</p>
-            <div className="flex justify-end"><button type="button" onClick={onClose} className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white">Done</button></div>
+            <p className="rounded-lg border border-k-green-line bg-k-green-bg px-3 py-2 text-sm text-k-green">{done}</p>
+            <div className="flex justify-end"><button type="button" onClick={onClose} className="rounded-lg bg-k-blue px-4 py-2 text-sm font-medium text-white">Done</button></div>
           </>
         ) : m && (
           <>
-            <p className="text-xs text-white/45">
+            <p className="text-xs text-k-mute">
               With {m.mentorName || m.mentorEmail}
               {m.attendees.length > 0 && <> · {m.attendees.map(a => a.name).join(', ')}</>}
             </p>
@@ -88,10 +88,10 @@ export function EditMeetingDialog({ id, onClose }: { id: string; onClose: () => 
                   onChange={e => set('durationMins', Number(e.target.value))} />
               </div>
             </div>
-            <div className="flex gap-1 rounded-lg border border-white/10 p-1 text-xs font-semibold">
+            <div className="flex gap-1 rounded-lg border border-k-line p-1 text-xs font-semibold">
               {([[false, 'Online'], [true, 'In person']] as const).map(([v, l]) => (
                 <button key={l} type="button" onClick={() => set('inPerson', v)}
-                  className={`flex-1 rounded-md px-3 py-1.5 ${f.inPerson === v ? 'bg-white/10 text-white' : 'text-white/40'}`}>{l}</button>
+                  className={`flex-1 rounded-md px-3 py-1.5 ${f.inPerson === v ? 'bg-k-raise text-k-ink' : 'text-k-mute'}`}>{l}</button>
               ))}
             </div>
             {f.inPerson ? (
@@ -109,12 +109,12 @@ export function EditMeetingDialog({ id, onClose }: { id: string; onClose: () => 
               <label className={label} htmlFor="mt-notes">Notes</label>
               <textarea id="mt-notes" rows={2} className={field} value={f.notes} onChange={e => set('notes', e.target.value)} />
             </div>
-            <p className="text-[11px] text-white/35">A new time, title or place emails the mentor and everyone in the meeting.</p>
-            {err && <p className="text-sm text-red-400">{err}</p>}
+            <p className="text-xs text-k-mute">A new time, title or place emails the mentor and everyone in the meeting.</p>
+            {err && <p className="text-sm text-k-red">{err}</p>}
             <div className="flex justify-end gap-2">
-              <button type="button" onClick={onClose} className="rounded-lg px-4 py-2 text-sm text-white/60 hover:bg-white/5">Close</button>
+              <button type="button" onClick={onClose} className="rounded-lg px-4 py-2 text-sm text-k-ink2 hover:bg-k-raise">Close</button>
               <button type="button" onClick={submit} disabled={save.isPending}
-                className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white disabled:opacity-60">
+                className="rounded-lg bg-k-blue px-4 py-2 text-sm font-medium text-white disabled:opacity-60">
                 {save.isPending ? 'Saving…' : 'Save changes'}
               </button>
             </div>

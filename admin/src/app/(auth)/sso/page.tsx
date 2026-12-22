@@ -2,9 +2,9 @@
 
 import { Suspense, useEffect, useRef, useState } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
-import { AlertCircle, ArrowRight } from 'lucide-react'
+import { ArrowRight } from 'lucide-react'
 import Link from 'next/link'
-import { AuthShell } from '@/components/auth/AuthShell'
+import { AUTH_LINK, AuthHeading, AuthShell } from '@/components/auth/AuthShell'
 import Spinner from '@/components/ui/Spinner'
 import { api } from '@/lib/axios'
 
@@ -62,31 +62,16 @@ function Redeem() {
 
   if (error) {
     return (
-      <div className="space-y-4 text-center">
-        <AlertCircle className="mx-auto h-8 w-8 text-red-500" />
-        <div>
-          <p className="font-medium">Could not sign you in</p>
-          {/* The server's own words. It knows whether the token was spent, the
-              account is unknown here, or the portal could not be reached — and
-              each of those needs a different thing done about it. */}
-          <p className="mt-1 text-sm text-muted-foreground">{error}</p>
-        </div>
-        <Link
-          href="/login"
-          className="inline-flex items-center gap-1.5 text-sm text-primary hover:underline"
-        >
-          Sign in with your email instead <ArrowRight className="h-3.5 w-3.5" />
-        </Link>
-      </div>
+      <>
+        {/* The server's own words: it knows whether the link was already used, the
+            account is unknown here, or the portal could not be reached. */}
+        <AuthHeading title="Could not sign you in">{error}</AuthHeading>
+        <Link href="/login" className={AUTH_LINK}>Sign in with your email instead <ArrowRight size={15} /></Link>
+      </>
     )
   }
 
-  return (
-    <div className="space-y-4 text-center">
-      <Spinner />
-      <p className="text-sm text-muted-foreground">Signing you in…</p>
-    </div>
-  )
+  return <div role="status" className="grid justify-items-center gap-3 py-6 text-k-mute"><Spinner size={24} />Signing you in…</div>
 }
 
 export default function SsoPage() {

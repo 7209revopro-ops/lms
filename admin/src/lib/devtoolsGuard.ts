@@ -34,8 +34,9 @@
        background throttling makes any timing meaningless.
 
    SAFETY VALVES — deliberately kept, so this cannot brick the app:
-     • never runs outside production
-     • NEXT_PUBLIC_DEVTOOLS_GUARD=off disables it entirely
+     • never runs outside production, nor on localhost / 127.0.0.1
+     • it is off by default; only NEXT_PUBLIC_DEVTOOLS_GUARD=on (set when the
+       admin is built) turns it on
      • it navigates only; it does NOT end the session, so a false positive
        costs a place on the page, not a login or progress. Recovery is
        re-entering the URL — the blank page offers no way back, which is the
@@ -72,9 +73,14 @@ Object.defineProperty(bait, 'id', {
 
 export function guardEnabled(): boolean {
   if (typeof window === 'undefined') return false
-  if (process.env.NEXT_PUBLIC_DEVTOOLS_GUARD === 'off') return false
+  /* Off unless asked for: the admin is used by staff, who need DevTools to
+     report and look into problems. NEXT_PUBLIC_DEVTOOLS_GUARD=on brings it back. */
+  if (process.env.NEXT_PUBLIC_DEVTOOLS_GUARD !== 'on') return false
   /* Never in dev — the team has to be able to work on the app. */
   if (process.env.NODE_ENV !== 'production') return false
+  /* Nor on a copy running on this computer: a production build served locally
+     for testing has to be open to DevTools too. */
+  if (/^(localhost|127\.0\.0\.1|\[::1\])$/.test(window.location.hostname) || window.location.hostname.endsWith('.localhost')) return false
   return true
 }
 

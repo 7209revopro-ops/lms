@@ -28,12 +28,12 @@ import { Share2 } from 'lucide-react'
 
 /* The accent, exported so a row or card can tint its edge to match without
    copying the literal and drifting. */
-export const CROSS_ACCENT_RGB = '167,139,250'
+export const CROSS_ACCENT_COLOR = 'var(--k-violet)'
 export const crossAccent = {
-  bg:     `rgba(${CROSS_ACCENT_RGB},0.16)`,
-  border: `1px solid rgba(${CROSS_ACCENT_RGB},0.38)`,
-  text:   '#C4B5FD',
-  edge:   `rgba(${CROSS_ACCENT_RGB},0.55)`,
+  bg:     `color-mix(in srgb, ${CROSS_ACCENT_COLOR} 16%, transparent)`,
+  border: `1px solid color-mix(in srgb, ${CROSS_ACCENT_COLOR} 38%, transparent)`,
+  text:   'var(--k-violet)',
+  edge:   `color-mix(in srgb, ${CROSS_ACCENT_COLOR} 55%, transparent)`,
 } as const
 
 export function CrossAcademyBadge({
@@ -46,7 +46,7 @@ export function CrossAcademyBadge({
   size?: 'sm' | 'md'
   icon?: boolean
 }) {
-  const pad = size === 'md' ? 'px-2 py-1 text-[10px] gap-1.5' : 'px-1.5 py-0.5 text-[9px] gap-1'
+  const pad = size === 'md' ? 'px-2 py-1 text-xs gap-1.5' : 'px-1.5 py-0.5 text-xs gap-1'
   return (
     <span
       className={`inline-flex items-center whitespace-nowrap rounded-md font-semibold ${pad}`}

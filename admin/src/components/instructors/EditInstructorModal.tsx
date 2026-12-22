@@ -18,11 +18,11 @@ import { useBackdropClose } from '@/hooks/useBackdropClose'
 
 /* ── Category options ───────────────────────────────── */
 const CATS = [
-  { value: '4x-trading',        label: 'FOREX Trading',     color: '#fb923c', Icon: TrendingUp },
-  { value: 'jura',              label: 'JURA',              color: '#8B5CF6', Icon: TrendingUp },
-  { value: 'cma',               label: 'CMA',              color: '#14B8A6', Icon: TrendingUp },
-  { value: 'digital-marketing', label: 'Digital Marketing', color: '#60a5fa', Icon: BarChart2 },
-  { value: 'ai',                label: 'AI',                color: '#c084fc', Icon: Cpu },
+  { value: '4x-trading',        label: 'FOREX Trading',     color: 'var(--k-amber)', Icon: TrendingUp },
+  { value: 'jura',              label: 'JURA',              color: 'var(--k-violet)', Icon: TrendingUp },
+  { value: 'cma',               label: 'CMA',              color: 'var(--k-teal)', Icon: TrendingUp },
+  { value: 'digital-marketing', label: 'Digital Marketing', color: 'var(--k-link)', Icon: BarChart2 },
+  { value: 'ai',                label: 'AI',                color: 'var(--k-violet)', Icon: Cpu },
 ] as const
 
 interface Props {
@@ -125,14 +125,14 @@ export function EditInstructorModal({ user, onClose, onSuccess }: Props) {
     }
   }
 
-  const base   = 'w-full rounded-xl py-2.5 pl-9 pr-4 text-sm text-white outline-none transition-all placeholder:text-white/25'
-  const iStyle = { background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(255,255,255,0.09)' } as React.CSSProperties
+  const base   = 'w-full rounded-xl py-2.5 pl-9 pr-4 text-sm text-k-ink outline-none transition-all placeholder:text-k-mute'
+  const iStyle = { background: 'var(--k-card)', border: '1px solid var(--k-line)' } as React.CSSProperties
   const iFocus = (e: React.FocusEvent<HTMLInputElement | HTMLTextAreaElement>) => {
-    e.currentTarget.style.border    = '1px solid rgba(0,87,184,0.5)'
-    e.currentTarget.style.boxShadow = '0 0 0 3px rgba(0,87,184,0.10)'
+    e.currentTarget.style.border    = '1px solid var(--k-blue-line)'
+    e.currentTarget.style.boxShadow = '0 0 0 3px var(--k-blue-line)'
   }
   const iBlur = (e: React.FocusEvent<HTMLInputElement | HTMLTextAreaElement>) => {
-    e.currentTarget.style.border    = '1px solid rgba(255,255,255,0.09)'
+    e.currentTarget.style.border    = '1px solid var(--k-line)'
     e.currentTarget.style.boxShadow = 'none'
   }
 
@@ -140,7 +140,7 @@ export function EditInstructorModal({ user, onClose, onSuccess }: Props) {
     <AnimatePresence>
       <motion.div
         initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
-        className="fixed inset-0 z-50 flex items-center justify-center p-4"
+        className="k-sheet fixed inset-0 z-50 flex items-center justify-center p-4" role="dialog" aria-modal="true"
         style={{ background: 'rgba(0,0,0,0.72)', backdropFilter: 'blur(4px)' }}
         {...backdrop}
       >
@@ -150,19 +150,19 @@ export function EditInstructorModal({ user, onClose, onSuccess }: Props) {
           exit={{ opacity: 0, scale: 0.96, y: 8 }}
           onClick={e => e.stopPropagation()}
           className="flex w-full max-w-md flex-col rounded-2xl shadow-2xl"
-          style={{ background: '#161829', border: '1px solid rgba(255,255,255,0.10)', maxHeight: '90vh' }}
+          style={{ background: 'var(--k-card)', border: '1px solid var(--k-line)', maxHeight: '90vh' }}
         >
           {/* Header */}
           <div className="flex flex-shrink-0 items-center justify-between gap-3 px-6 py-4"
-            style={{ borderBottom: '1px solid rgba(255,255,255,0.08)' }}>
+            style={{ borderBottom: '1px solid var(--k-line)' }}>
             <div className="flex items-center gap-3">
               <div className="flex h-9 w-9 items-center justify-center rounded-xl"
-                style={{ background: 'rgba(0,87,184,0.20)', border: '1px solid rgba(0,87,184,0.30)' }}>
-                <GraduationCap size={17} style={{ color: '#60a5fa' }} />
+                style={{ background: 'var(--k-tint)', border: '1px solid var(--k-blue-line)' }}>
+                <GraduationCap size={17} style={{ color: 'var(--k-link)' }} />
               </div>
               <div>
-                <h2 className="text-base font-bold text-white">Edit Instructor</h2>
-                <p className="mt-0.5 truncate text-xs" style={{ color: 'rgba(255,255,255,0.38)' }}>{user.email}</p>
+                <h2 className="text-base font-bold text-k-ink">Edit instructor</h2>
+                <p className="mt-0.5 truncate text-xs" style={{ color: 'var(--k-mute)' }}>{user.email}</p>
               </div>
             </div>
             <Button type="button" variant="ghost" size="icon" onClick={onClose} className="flex-shrink-0">
@@ -180,22 +180,22 @@ export function EditInstructorModal({ user, onClose, onSuccess }: Props) {
                   <div
                     className="h-20 w-20 cursor-pointer overflow-hidden rounded-full transition-opacity hover:opacity-80 flex items-center justify-center"
                     style={{
-                      background: 'rgba(255,255,255,0.08)',
-                      border: avatarPreview ? '2px solid #3b82f6' : '2px solid rgba(255,255,255,0.12)',
-                      boxShadow: avatarPreview ? '0 0 0 3px rgba(59,130,246,0.12)' : undefined,
+                      background: 'var(--k-raise)',
+                      border: avatarPreview ? '2px solid var(--k-link)' : '2px solid var(--k-line)',
+                      boxShadow: avatarPreview ? '0 0 0 3px var(--k-blue-line)' : undefined,
                     }}
                     onClick={() => fileRef.current?.click()}
                   >
                     <AvatarImg src={avatarPreview} className="h-full w-full object-cover"
-                      fallback={<User size={28} style={{ color: 'rgba(255,255,255,0.3)' }} />} />
+                      fallback={<User size={28} style={{ color: 'var(--k-mute)' }} />} />
                   </div>
                   <button type="button" onClick={() => fileRef.current?.click()}
                     className="absolute bottom-0 right-0 flex h-6 w-6 items-center justify-center rounded-full transition-colors hover:brightness-110"
-                    style={{ background: '#0057b8', border: '2px solid #161829' }}>
+                    style={{ background: 'var(--k-blue)', border: '2px solid var(--k-line)' }}>
                     <Camera size={11} className="text-white" />
                   </button>
                 </div>
-                <span className="text-[10px]" style={{ color: 'rgba(255,255,255,0.32)' }}>
+                <span className="text-xs" style={{ color: 'var(--k-mute)' }}>
                   {avatarPreview ? 'Click to change photo' : 'Upload profile photo'}
                 </span>
                 <input ref={fileRef} type="file" accept="image/*" className="hidden"
@@ -209,11 +209,11 @@ export function EditInstructorModal({ user, onClose, onSuccess }: Props) {
 
               {/* Name */}
               <div>
-                <label className="mb-1.5 block text-[10px] font-semibold uppercase tracking-widest"
-                  style={{ color: 'rgba(255,255,255,0.32)' }}>Full Name</label>
+                <label className="mb-1.5 block text-xs font-semibold uppercase tracking-widest"
+                  style={{ color: 'var(--k-mute)' }}>Full name</label>
                 <div className="relative">
                   <User size={13} className="absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
-                    style={{ color: 'rgba(255,255,255,0.25)' }} />
+                    style={{ color: 'var(--k-mute)' }} />
                   <input value={name} onChange={e => setName(e.target.value)}
                     required minLength={2} maxLength={100} placeholder="Full name"
                     className={base} style={iStyle} onFocus={iFocus} onBlur={iBlur} />
@@ -222,11 +222,11 @@ export function EditInstructorModal({ user, onClose, onSuccess }: Props) {
 
               {/* Email */}
               <div>
-                <label className="mb-1.5 block text-[10px] font-semibold uppercase tracking-widest"
-                  style={{ color: 'rgba(255,255,255,0.32)' }}>Email Address</label>
+                <label className="mb-1.5 block text-xs font-semibold uppercase tracking-widest"
+                  style={{ color: 'var(--k-mute)' }}>Email address</label>
                 <div className="relative">
                   <Mail size={13} className="absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
-                    style={{ color: 'rgba(255,255,255,0.25)' }} />
+                    style={{ color: 'var(--k-mute)' }} />
                   <input value={email} onChange={e => setEmail(e.target.value)}
                     type="email" required placeholder="email@example.com"
                     className={base} style={iStyle} onFocus={iFocus} onBlur={iBlur} />
@@ -235,28 +235,28 @@ export function EditInstructorModal({ user, onClose, onSuccess }: Props) {
 
               {/* Gmail for Google Meet */}
               <div>
-                <label className="mb-1.5 block text-[10px] font-semibold uppercase tracking-widest"
-                  style={{ color: 'rgba(255,255,255,0.32)' }}>
-                  Gmail for Google Meet <span className="normal-case tracking-normal" style={{ color: 'rgba(255,255,255,0.22)' }}>(optional)</span>
+                <label className="mb-1.5 block text-xs font-semibold uppercase tracking-widest"
+                  style={{ color: 'var(--k-mute)' }}>
+                  Gmail for Google Meet <span className="normal-case tracking-normal" style={{ color: 'var(--k-mute)' }}>(optional)</span>
                 </label>
                 <div className="relative">
                   <Mail size={13} className="absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
-                    style={{ color: 'rgba(255,255,255,0.25)' }} />
+                    style={{ color: 'var(--k-mute)' }} />
                   <input value={meetEmail} onChange={e => setMeetEmail(e.target.value)}
                     type="email" placeholder="name@gmail.com"
                     className={base} style={iStyle} onFocus={iFocus} onBlur={iBlur} />
                 </div>
-                <p className="mt-1 text-[11px]" style={{ color: meetEmailHint(meetEmail, email).color }}>
+                <p className="mt-1 text-xs" style={{ color: meetEmailHint(meetEmail, email).color }}>
                   {meetEmailHint(meetEmail, email).text}
                 </p>
               </div>
 
               {/* Role toggle */}
               <div>
-                <label className="mb-1.5 block text-[10px] font-semibold uppercase tracking-widest"
-                  style={{ color: 'rgba(255,255,255,0.32)' }}>Role</label>
+                <label className="mb-1.5 block text-xs font-semibold uppercase tracking-widest"
+                  style={{ color: 'var(--k-mute)' }}>Role</label>
                 <div className="flex gap-1.5 rounded-xl p-1.5"
-                  style={{ background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.07)' }}>
+                  style={{ background: 'var(--k-raise)', border: '1px solid var(--k-line)' }}>
                   {(['instructor', 'admin'] as const).map(r => (
                     <button key={r} type="button"
                       onClick={() => {
@@ -273,14 +273,14 @@ export function EditInstructorModal({ user, onClose, onSuccess }: Props) {
                       style={role === r
                         ? {
                             background: r === 'instructor'
-                              ? 'linear-gradient(135deg,#0057b8,#0041a3)'
-                              : 'linear-gradient(135deg,#7c3aed,#6d28d9)',
-                            color: 'white',
+                              ? 'var(--k-blue)'
+                              : 'var(--k-violet-fill)',
+                            color: '#fff',
                             boxShadow: r === 'instructor'
-                              ? '0 2px 10px rgba(0,87,184,0.38)'
-                              : '0 2px 10px rgba(124,58,237,0.38)',
+                              ? 'none'
+                              : 'none',
                           }
-                        : { color: 'rgba(255,255,255,0.32)' }
+                        : { color: 'var(--k-mute)' }
                       }>
                       {r === 'instructor' ? <GraduationCap size={12} /> : <ShieldCheck size={12} />}
                       {r === 'instructor' ? 'Instructor' : 'Admin'}
@@ -302,19 +302,19 @@ export function EditInstructorModal({ user, onClose, onSuccess }: Props) {
               {role === 'instructor' && (mayShare || shared) && (
                 <label
                   className={`flex items-start gap-3 rounded-xl px-3 py-3 transition-colors ${canLend ? 'cursor-pointer' : 'cursor-default'}`}
-                  style={{ background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.08)' }}>
+                  style={{ background: 'var(--k-card)', border: '1px solid var(--k-line)' }}>
                   <input
                     type="checkbox"
                     checked={shared}
                     disabled={!canLend}
                     onChange={e => setShared(e.target.checked)}
-                    className="mt-0.5 h-4 w-4 flex-shrink-0 accent-[var(--color-primary,#0057B8)] disabled:opacity-40"
+                    className="mt-0.5 h-4 w-4 flex-shrink-0 accent-k-blue disabled:opacity-40"
                   />
                   <span className="min-w-0">
-                    <span className="block text-[13px] font-semibold" style={{ color: 'rgba(255,255,255,0.88)' }}>
+                    <span className="block text-[13px] font-semibold" style={{ color: 'var(--k-ink)' }}>
                       Available to both organizations
                     </span>
-                    <span className="mt-0.5 block text-[11px] leading-relaxed" style={{ color: 'rgba(255,255,255,0.45)' }}>
+                    <span className="mt-0.5 block text-xs leading-relaxed" style={{ color: 'var(--k-mute)' }}>
                       {canLend
                         ? 'Both academies can see this instructor and schedule classes for them. This account still belongs to this academy.'
                         : 'Shared by the academy that owns this account. Only they can change it.'}
@@ -325,8 +325,8 @@ export function EditInstructorModal({ user, onClose, onSuccess }: Props) {
 
               {/* Category chips */}
               <div>
-                <label className="mb-1.5 block text-[10px] font-semibold uppercase tracking-widest"
-                  style={{ color: 'rgba(255,255,255,0.32)' }}>Program Category *</label>
+                <label className="mb-1.5 block text-xs font-semibold uppercase tracking-widest"
+                  style={{ color: 'var(--k-mute)' }}>Program category *</label>
                 <div className="flex flex-wrap gap-2">
                   {CATS.map(({ value, label, color, Icon }) => {
                     const active = category === value
@@ -334,8 +334,8 @@ export function EditInstructorModal({ user, onClose, onSuccess }: Props) {
                       <button key={value} type="button" onClick={() => { setCategory(value); setCategoryError(null) }}
                         className="flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold transition-all"
                         style={active
-                          ? { background: `${color}18`, border: `1px solid ${color}45`, color }
-                          : { background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.08)', color: 'rgba(255,255,255,0.32)' }
+                          ? { background: `color-mix(in srgb, ${color} 9%, transparent)`, border: `1px solid color-mix(in srgb, ${color} 27%, transparent)`, color }
+                          : { background: 'var(--k-raise)', border: '1px solid var(--k-line)', color: 'var(--k-mute)' }
                         }>
                         <Icon size={11} />{label}
                       </button>
@@ -343,7 +343,7 @@ export function EditInstructorModal({ user, onClose, onSuccess }: Props) {
                   })}
                 </div>
                 {categoryError && (
-                  <p className="mt-1.5 flex items-center gap-1 text-xs" style={{ color: '#f87171' }}>
+                  <p className="mt-1.5 flex items-center gap-1 text-xs" style={{ color: 'var(--k-red)' }}>
                     <AlertCircle size={10} />{categoryError}
                   </p>
                 )}
@@ -351,11 +351,11 @@ export function EditInstructorModal({ user, onClose, onSuccess }: Props) {
 
               {/* Headline */}
               <div>
-                <label className="mb-1.5 block text-[10px] font-semibold uppercase tracking-widest"
-                  style={{ color: 'rgba(255,255,255,0.32)' }}>Headline</label>
+                <label className="mb-1.5 block text-xs font-semibold uppercase tracking-widest"
+                  style={{ color: 'var(--k-mute)' }}>Headline</label>
                 <div className="relative">
                   <FileText size={13} className="absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
-                    style={{ color: 'rgba(255,255,255,0.25)' }} />
+                    style={{ color: 'var(--k-mute)' }} />
                   <input value={headline} onChange={e => setHeadline(e.target.value)}
                     maxLength={255} placeholder="e.g. Senior Trader & Educator"
                     className={base} style={iStyle} onFocus={iFocus} onBlur={iBlur} />
@@ -364,20 +364,20 @@ export function EditInstructorModal({ user, onClose, onSuccess }: Props) {
 
               {/* Bio */}
               <div>
-                <label className="mb-1.5 block text-[10px] font-semibold uppercase tracking-widest"
-                  style={{ color: 'rgba(255,255,255,0.32)' }}>Bio</label>
+                <label className="mb-1.5 block text-xs font-semibold uppercase tracking-widest"
+                  style={{ color: 'var(--k-mute)' }}>Bio</label>
                 <textarea value={bio} onChange={e => setBio(e.target.value)}
                   rows={3} maxLength={2000} placeholder="Short instructor bio…"
-                  className="w-full rounded-xl px-3 py-2.5 text-sm text-white outline-none transition-all placeholder:text-white/25 resize-none"
+                  className="w-full rounded-xl px-3 py-2.5 text-sm text-k-ink outline-none transition-all placeholder:text-k-mute resize-none"
                   style={iStyle} onFocus={iFocus} onBlur={iBlur} />
               </div>
             </div>
 
             {/* Footer */}
             <div className="sticky bottom-0 flex-shrink-0 px-6 pb-5 pt-3"
-              style={{ background: '#161829', borderTop: '1px solid rgba(255,255,255,0.06)' }}>
+              style={{ background: 'var(--k-card)', borderTop: '1px solid var(--k-line)' }}>
               {error && (
-                <p className="mb-3 flex items-center gap-1.5 text-xs" style={{ color: '#f87171' }}>
+                <p className="mb-3 flex items-center gap-1.5 text-xs" style={{ color: 'var(--k-red)' }}>
                   <AlertCircle size={11} />{error}
                 </p>
               )}

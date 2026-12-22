@@ -1,7 +1,8 @@
 'use client'
 
 import { useMemo, useState } from 'react'
-import { Search, Users } from 'lucide-react'
+import { Search } from 'lucide-react'
+import { KButton, KDialog, KNotice } from '@/components/kit'
 import { useBookMeeting, useMentorCalendar, wallInZone, refusal, type CalendarMentor } from '@/lib/api/mentorCalendar'
 
 /* A staff meeting with several mentors in it, from the Mentor Calendar's "Staff meeting" button (the user, 2026-11-14:
@@ -81,7 +82,7 @@ export function StaffMeetingDialog({ mentors, team, myEmail, days, tz, onClose }
   const times = useMemo(() => Array.from({ length: 48 }, (_, i) => {
     const m = i * SLOT
     const who = diaries.filter(d => d.busy.some(b => m < b.to && b.from < m + duration)).map(d => d.p.name)
-    return { value: hhmm(m), label: who.length ? `${hhmm(m)} · ${who[0]} busy${who.length > 1 ? ` +${who.length - 1}` : ''}` : hhmm(m) }
+    return { value: hhmm(m), label: who.length ? `${hhmm(m)}, ${who[0]} busy${who.length > 1 ? ` +${who.length - 1}` : ''}` : hhmm(m) }
   }), [diaries, duration])
 
   const found = useMemo(() => {
@@ -115,16 +116,16 @@ export function StaffMeetingDialog({ mentors, team, myEmail, days, tz, onClose }
     } catch (e) { setErr(refusal(e, 'Could not book it')) }
   }
 
-  const field = 'w-full rounded-lg border border-white/10 bg-transparent px-3 py-2 text-sm outline-none'
-  const label = 'mb-1 block text-xs text-white/60'
+  const field = 'w-full min-h-10 rounded-[10px] border border-k-line bg-k-card px-3 py-2'
+  const label = 'mb-1 block text-[13px] font-semibold'
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4" onClick={onClose}>
-      <div className="max-h-[92vh] w-full max-w-xl space-y-3 overflow-y-auto rounded-2xl border border-white/10 bg-[#0d1117] p-5" onClick={e => e.stopPropagation()} data-testid="staff-meeting-dialog">
-        <p className="flex items-center gap-2 text-lg font-semibold"><Users className="h-5 w-5 text-blue-400" />Book a staff meeting</p>
+    <KDialog open onClose={onClose} title="Book a staff meeting"
+      footer={<><KButton onClick={onClose}>Cancel</KButton>{owner && <KButton tone="main" busy={book.isPending} disabled={!ready} onClick={() => void submit()}>Book for {people.length} and email them</KButton>}</>}>
+      <div className="grid gap-3.5" data-testid="staff-meeting-dialog">
         {!owner ? (
-          <p className="text-sm text-white/60">There is no mentor you can book a staff meeting for.</p>
+          <p className="text-sm text-k-ink2">There is no mentor you can book a staff meeting for.</p>
         ) : <>
-          <input className={field} placeholder="Title — weekly team meeting…" value={f.title} onChange={e => set('title', e.target.value)} />
+          <input className={field} aria-label="Title" placeholder="Title, such as weekly team meeting" value={f.title} onChange={e => set('title', e.target.value)} />
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
             <label className="col-span-2"><span className={label}>Day</span>
               <select className={field} value={f.day} onChange={e => set('day', e.target.value)}>
@@ -147,47 +148,47 @@ export function StaffMeetingDialog({ mentors, team, myEmail, days, tz, onClose }
                 setTicked(prev => { const n = new Set(prev); n.delete(e.target.value); n.add(was); return n })
                 setOwnerEmail(e.target.value)
               }}>
-                {invitable.map(m => <option key={m.id} value={lower(m.email)}>{m.name}{academyTag(m) ? ` · ${academyTag(m)}` : ''}</option>)}
+                {invitable.map(m => <option key={m.id} value={lower(m.email)}>{m.name}{academyTag(m) ? `, ${academyTag(m)}` : ''}</option>)}
               </select>
             </label>
           )}
 
           <div className="flex items-center justify-between">
-            <span className="text-sm font-medium">Mentors in the meeting <span className="text-white/40">({people.length})</span></span>
-            <span className="flex gap-2 text-xs">
-              <button type="button" className="text-blue-400 hover:underline" onClick={() => setTicked(new Set(invitable.map(m => lower(m.email))))}>Select all</button>
-              <button type="button" className="text-white/60 hover:underline" onClick={() => setTicked(new Set())}>Clear</button>
+            <span className="text-sm font-medium">Mentors in the meeting <span className="text-k-mute">({people.length})</span></span>
+            <span className="flex gap-3 font-semibold">
+              <button type="button" className="min-h-9 text-k-link hover:underline" onClick={() => setTicked(new Set(invitable.map(m => lower(m.email))))}>Select all</button>
+              <button type="button" className="min-h-9 text-k-ink2 hover:underline" onClick={() => setTicked(new Set())}>Clear</button>
             </span>
           </div>
-          <ul className="max-h-56 divide-y divide-white/5 overflow-y-auto rounded-lg border border-white/10" data-testid="staff-meeting-team">
+          <ul className="max-h-56 divide-y divide-k-line overflow-y-auto rounded-lg border border-k-line" data-testid="staff-meeting-team">
             {[owner, ...invitable.filter(m => m.id !== owner.id)].map((m, i) => {
               const own = i === 0, on = own || ticked.has(lower(m.email)), clash = on ? clashOf(m) : null
               return (
                 <li key={m.id}>
-                  <label className={`flex items-center gap-2 px-3 py-1.5 text-sm ${own ? '' : 'cursor-pointer'}`}>
+                  <label className={`flex items-center gap-2 px-3 py-1.5 max-md:min-h-11 ${own ? '' : 'cursor-pointer'}`}>
                     <input type="checkbox" className="h-4 w-4" checked={on} disabled={own}
                       onChange={() => setTicked(prev => { const n = new Set(prev); const k = lower(m.email); if (n.has(k)) n.delete(k); else n.add(k); return n })} />
-                    <span className="min-w-0 flex-1 truncate">{m.name}{own && <span className="text-xs text-white/40"> · the meeting is in their name</span>}</span>
-                    {academyTag(m) && <span className={`shrink-0 rounded border px-1.5 py-0.5 text-[10px] ${inBangalore(m) ? 'border-amber-500/30 text-amber-300' : 'border-sky-500/30 text-sky-300'}`}>{academyTag(m)}</span>}
+                    <span className="min-w-0 flex-1 truncate">{m.name}{own && <span className="text-xs text-k-mute">, the meeting is in their name</span>}</span>
+                    {academyTag(m) && <span className={`shrink-0 rounded border px-1.5 py-0.5 text-xs ${inBangalore(m) ? 'border-k-amber-line text-k-amber' : 'border-k-blue-line text-k-link'}`}>{academyTag(m)}</span>}
                     {on && (clash
-                      ? <span className={`shrink-0 rounded px-1.5 py-0.5 text-xs ${clash.kind === 'off' ? 'bg-amber-500/15 text-amber-300' : 'bg-rose-500/15 text-rose-300'}`}>
-                          {clash.kind === 'off' ? 'Not available' : `Busy · ${clash.kind}: ${clash.what}`} · {hhmm(clash.from)}–{hhmm(Math.min(clash.to, 1440))}
+                      ? <span className={`max-w-[45%] rounded px-1.5 py-0.5 text-xs ${clash.kind === 'off' ? 'bg-k-amber-bg text-k-amber' : 'bg-k-red-bg text-k-red'}`}>
+                          {clash.kind === 'off' ? 'Not available' : `Busy, ${clash.kind}: ${clash.what}`}, {hhmm(clash.from)}–{hhmm(Math.min(clash.to, 1440))}
                         </span>
-                      : <span className="shrink-0 rounded bg-emerald-500/15 px-1.5 py-0.5 text-xs text-emerald-300">Free</span>)}
+                      : <span className="shrink-0 rounded bg-k-green-bg px-1.5 py-0.5 text-xs text-k-green">Free</span>)}
                   </label>
                 </li>
               )
             })}
           </ul>
           {clashes.length > 0 && (
-            <p className="rounded-lg bg-rose-500/10 px-3 py-2 text-sm text-rose-300" data-testid="staff-meeting-busy">
+            <p className="rounded-lg bg-k-red-bg px-3 py-2 text-sm text-k-red" data-testid="staff-meeting-busy">
               {clashes.length} of the {people.length} {clashes.length === 1 ? 'is' : 'are'} busy at {f.time}: {clashes.map(x => x.p.name).join(', ')}. Untick them, or pick another time.
             </p>
           )}
-          {people.length < 2 && <p className="rounded-lg bg-amber-500/10 px-3 py-2 text-sm text-amber-300">Tick at least one more mentor for a staff meeting.</p>}
+          {people.length < 2 && <p className="rounded-lg bg-k-amber-bg px-3 py-2 text-sm text-k-amber">Tick at least one more mentor for a staff meeting.</p>}
 
           {/* Find free time: every start between two times when everybody ticked is free. */}
-          <div className="space-y-2 rounded-lg border border-white/10 p-3">
+          <div className="space-y-2 rounded-lg border border-k-line p-3">
             <div className="grid grid-cols-2 items-end gap-2 sm:grid-cols-4">
               <label className="col-span-2 sm:col-span-1"><span className={label}>Look in</span>
                 <select className={field} value={finder?.scope ?? 'day'} onChange={e => setFinder(x => ({ from: '09:00', to: '18:00', ...(x ?? {}), scope: e.target.value as 'day' | 'week' }))}>
@@ -197,27 +198,27 @@ export function StaffMeetingDialog({ mentors, team, myEmail, days, tz, onClose }
               <label><span className={label}>Between</span><input type="time" step={1800} className={field} value={finder?.from ?? '09:00'} onChange={e => setFinder(x => ({ scope: 'day', to: '18:00', ...(x ?? {}), from: e.target.value }))} /></label>
               <label><span className={label}>And</span><input type="time" step={1800} className={field} value={finder?.to ?? '18:00'} onChange={e => setFinder(x => ({ scope: 'day', from: '09:00', ...(x ?? {}), to: e.target.value }))} /></label>
               <button type="button" onClick={() => setFinder(x => (x ? null : { scope: 'day', from: '09:00', to: '18:00' }))}
-                className="col-span-2 flex items-center justify-center gap-1.5 rounded-lg border border-white/10 px-3 py-2 text-sm hover:bg-white/5 sm:col-span-1">
+                className="col-span-2 flex items-center justify-center gap-1.5 rounded-lg border border-k-line px-3 py-2 text-sm hover:bg-k-raise sm:col-span-1">
                 <Search className="h-3.5 w-3.5" />{finder ? 'Hide free time' : 'Find free time'}
               </button>
             </div>
             {finder && (
               <div className="space-y-2" data-testid="staff-meeting-free">
                 {found.every(d => d.free.length === 0) && (
-                  <p className="text-sm text-white/60">No time between {finder.from} and {finder.to} when all {people.length} are free for {duration} minutes. Widen the times, look in the 7 days, or untick somebody.</p>
+                  <p className="text-sm text-k-ink2">No time between {finder.from} and {finder.to} when all {people.length} are free for {duration} minutes. Widen the times, look in the 7 days, or untick somebody.</p>
                 )}
                 {found.filter(d => d.free.length > 0 || finder.scope === 'day').map(d => (
                   <div key={d.day} className="space-y-1">
-                    {finder.scope === 'week' && <p className="text-xs font-semibold text-white/70">{dayLabel(d.day)}</p>}
+                    {finder.scope === 'week' && <p className="text-xs font-semibold text-k-ink2">{dayLabel(d.day)}</p>}
                     <div className="flex flex-wrap gap-1.5">
                       {d.free.map(t => (
                         <button key={t} type="button" onClick={() => setF(x => ({ ...x, day: d.day, time: t }))}
-                          className={`rounded-md border px-2 py-1 text-xs tabular-nums ${d.day === f.day && t === f.time ? 'border-blue-400 bg-blue-500/20 text-blue-200' : 'border-emerald-500/40 bg-emerald-500/10 text-emerald-300 hover:bg-emerald-500/20'}`}>{t}</button>
+                          className={`min-h-8 rounded-md border px-2.5 text-[13px] tabular-nums max-md:min-h-11 ${d.day === f.day && t === f.time ? 'border-k-link bg-k-tint text-k-link' : 'border-k-green-line bg-k-green-bg text-k-green hover:bg-k-green-bg'}`}>{t}</button>
                       ))}
                     </div>
                     {finder.scope === 'day' && d.blocked.length > 0 && (
-                      <ul className="space-y-0.5 text-xs text-white/60">
-                        {d.blocked.map((b, i) => <li key={i}><span className="tabular-nums">{hhmm(b.from)}–{hhmm(Math.min(b.to, 1440))}</span> · <span className="font-medium text-white/80">{b.who}</span> · {b.kind === 'off' ? 'not available' : `${b.kind}: ${b.what}`}</li>)}
+                      <ul className="space-y-0.5 text-xs text-k-ink2">
+                        {d.blocked.map((b, i) => <li key={i}><span className="tabular-nums">{hhmm(b.from)}–{hhmm(Math.min(b.to, 1440))}</span> <span className="font-semibold text-k-ink">{b.who}</span>: {b.kind === 'off' ? 'not available' : `${b.kind}: ${b.what}`}</li>)}
                       </ul>
                     )}
                   </div>
@@ -226,24 +227,16 @@ export function StaffMeetingDialog({ mentors, team, myEmail, days, tz, onClose }
             )}
           </div>
 
-          <div className="grid grid-cols-2 gap-2">
-            <input className={field} placeholder="Anybody else — name (optional)" value={f.guestName} onChange={e => set('guestName', e.target.value)} />
-            <input className={field} placeholder="Their email" value={f.guestEmail} onChange={e => set('guestEmail', e.target.value)} />
+          <div className="grid gap-2 sm:grid-cols-2">
+            <input className={field} aria-label="Anybody else" placeholder="Anybody else, name (optional)" value={f.guestName} onChange={e => set('guestName', e.target.value)} />
+            <input className={field} aria-label="Their email" placeholder="Their email" value={f.guestEmail} onChange={e => set('guestEmail', e.target.value)} />
           </div>
           <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={f.inPerson} onChange={e => set('inPerson', e.target.checked)} />In person (no Meet link)</label>
-          {f.inPerson && <input className={field} placeholder="Where — room or office" value={f.location} onChange={e => set('location', e.target.value)} />}
-          <textarea className={field} rows={2} placeholder="Notes (optional) — goes in the emails" value={f.notes} onChange={e => set('notes', e.target.value)} />
-          {err && <p className="text-sm text-rose-400">{err}</p>}
+          {f.inPerson && <input className={field} aria-label="Where" placeholder="Where, room or office" value={f.location} onChange={e => set('location', e.target.value)} />}
+          <textarea className={field} rows={2} aria-label="Notes" placeholder="Notes (optional), they go in the emails" value={f.notes} onChange={e => set('notes', e.target.value)} />
+          {err && <KNotice tone="red">{err}</KNotice>}
         </>}
-        <div className="flex justify-end gap-2">
-          <button type="button" onClick={onClose} className="rounded-lg border border-white/10 px-4 py-2 text-sm">Cancel</button>
-          {owner && (
-            <button type="button" disabled={!ready || book.isPending} onClick={submit} className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white disabled:opacity-50">
-              {book.isPending ? 'Booking…' : `Book for ${people.length} — they are emailed`}
-            </button>
-          )}
-        </div>
       </div>
-    </div>
+    </KDialog>
   )
 }

@@ -16,10 +16,10 @@ import { SalesCrmBadge } from '@/components/ui/SalesCrmBadge'
 import { CsTag } from '@/components/ui/CsTag'
 
 const BOOKING_STATUS_STYLE: Record<string, { bg: string; color: string; label: string }> = {
-  booked:    { bg: 'rgba(16,185,129,0.12)',  color: '#34D399', label: 'Upcoming' },
-  attended:  { bg: 'rgba(99,102,241,0.15)',  color: '#818CF8', label: 'Attended' },
-  missed:    { bg: 'rgba(245,158,11,0.14)',  color: '#FCD34D', label: 'Missed' },
-  cancelled: { bg: 'rgba(255,255,255,0.05)', color: 'rgba(255,255,255,0.35)', label: 'Cancelled' },
+  booked:    { bg: 'var(--k-green-bg)',  color: 'var(--k-green)', label: 'Upcoming' },
+  attended:  { bg: 'var(--k-tint)',  color: 'var(--k-link)', label: 'Attended' },
+  missed:    { bg: 'var(--k-amber-bg)',  color: 'var(--k-amber)', label: 'Missed' },
+  cancelled: { bg: 'var(--k-raise)', color: 'var(--k-mute)', label: 'Cancelled' },
 }
 
 // Enrollment's populated courseId only reliably carries `_id` (the `id`
@@ -56,10 +56,10 @@ function StatTile({ icon: Icon, label, value, color, bg }: {
 }) {
   return (
     <div className="flex flex-col items-center gap-1.5 rounded-xl p-3 text-center"
-      style={{ background: bg, border: `1px solid ${color}30` }}>
+      style={{ background: bg, border: `1px solid color-mix(in srgb, ${color} 19%, transparent)` }}>
       <Icon size={15} />
-      <p className="text-lg font-bold text-white leading-none">{value}</p>
-      <p className="text-[10px] font-medium leading-none" style={{ color: 'rgba(255,255,255,0.4)' }}>{label}</p>
+      <p className="text-lg font-bold text-k-ink leading-none">{value}</p>
+      <p className="text-xs font-medium leading-none" style={{ color: 'var(--k-mute)' }}>{label}</p>
     </div>
   )
 }
@@ -98,7 +98,7 @@ export function StudentHistoryModal({ user, onClose }: Props) {
     <AnimatePresence>
       <motion.div
         initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
-        className="fixed inset-0 z-50 flex items-center justify-end"
+        className="k-sheet fixed inset-0 z-50 flex items-center justify-end" role="dialog" aria-modal="true"
         style={{ background: 'rgba(0,0,0,0.55)' }}
         {...backdrop}
       >
@@ -107,30 +107,30 @@ export function StudentHistoryModal({ user, onClose }: Props) {
           transition={{ type: 'spring', stiffness: 320, damping: 34 }}
           onClick={e => e.stopPropagation()}
           className="flex h-full w-full max-w-md flex-col shadow-2xl overflow-y-auto"
-          style={{ background: '#161829', borderLeft: '1px solid rgba(255,255,255,0.09)' }}
+          style={{ background: 'var(--k-card)', borderLeft: '1px solid var(--k-line)' }}
         >
           {/* Header */}
           <div className="flex items-start justify-between gap-3 p-6"
-            style={{ borderBottom: '1px solid rgba(255,255,255,0.07)' }}>
+            style={{ borderBottom: '1px solid var(--k-line)' }}>
             <div className="flex items-center gap-4">
               <div className="relative flex h-16 w-16 flex-shrink-0 items-center justify-center overflow-hidden rounded-2xl"
-                style={{ background: 'rgba(0,87,184,0.15)', border: '2px solid rgba(0,87,184,0.25)' }}>
+                style={{ background: 'var(--k-tint)', border: '2px solid var(--k-blue-line)' }}>
                 <AvatarImg src={user.avatarUrl}
                   className="h-full w-full object-cover"
-                  fallback={<span className="text-2xl font-bold" style={{ color: '#0057b8' }}>{user.name[0]?.toUpperCase()}</span>} />
+                  fallback={<span className="text-2xl font-bold" style={{ color: 'var(--k-link)' }}>{user.name[0]?.toUpperCase()}</span>} />
               </div>
               <div className="min-w-0">
-                <h2 className="text-lg font-bold text-white truncate" style={{ fontFamily: 'Bricolage Grotesque, sans-serif' }}>
+                <h2 className="text-lg font-bold text-k-ink truncate" style={{ }}>
                   {user.name}
                 </h2>
-                <p className="mt-0.5 flex items-center gap-1 text-xs truncate" style={{ color: 'rgba(255,255,255,0.4)' }}>
+                <p className="mt-0.5 flex items-center gap-1 text-xs truncate" style={{ color: 'var(--k-mute)' }}>
                   <Mail size={11} />{user.email}
                 </p>
                 <div className="mt-2 flex items-center gap-1.5 flex-wrap">
-                  <span className="inline-flex items-center gap-1 rounded-lg px-2 py-0.5 text-[11px] font-semibold"
+                  <span className="inline-flex items-center gap-1 rounded-lg px-2 py-0.5 text-xs font-semibold"
                     style={user.isActive
-                      ? { background: 'rgba(74,222,128,0.12)', color: '#4ADE80' }
-                      : { background: 'rgba(255,255,255,0.06)', color: 'rgba(255,255,255,0.4)' }}>
+                      ? { background: 'var(--k-green-bg)', color: 'var(--k-green)' }
+                      : { background: 'var(--k-raise)', color: 'var(--k-mute)' }}>
                     {user.isActive ? <CheckCircle2 size={10} /> : <XCircle size={10} />}
                     {user.isActive ? 'Active' : 'Inactive'}
                   </span>
@@ -140,8 +140,8 @@ export function StudentHistoryModal({ user, onClose }: Props) {
               </div>
             </div>
             <button onClick={onClose}
-              className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-xl transition-colors hover:bg-white/10"
-              style={{ color: 'rgba(255,255,255,0.4)' }}>
+              className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-xl transition-colors hover:bg-k-raise"
+              style={{ color: 'var(--k-mute)' }}>
               <X size={15} />
             </button>
           </div>
@@ -150,47 +150,47 @@ export function StudentHistoryModal({ user, onClose }: Props) {
             {/* Stat tiles */}
             <div className="grid grid-cols-4 gap-2">
               <StatTile icon={ShoppingBag} label="Purchased" value={(orders ?? []).filter(o => o.status === 'paid').length}
-                color="#60A5FA" bg="rgba(96,165,250,0.10)" />
+                color="var(--k-link)" bg="var(--k-tint)" />
               <StatTile icon={Video} label="Booked" value={bookedCount}
-                color="#34D399" bg="rgba(16,185,129,0.08)" />
+                color="var(--k-green)" bg="var(--k-green-bg)" />
               <StatTile icon={CheckCircle2} label="Attended" value={attendedCount}
-                color="#818CF8" bg="rgba(99,102,241,0.10)" />
+                color="var(--k-link)" bg="var(--k-tint)" />
               <StatTile icon={XCircle} label="Missed" value={missedCount}
-                color="#FCD34D" bg="rgba(245,158,11,0.08)" />
+                color="var(--k-amber)" bg="var(--k-amber-bg)" />
             </div>
 
             {/* Courses (purchased + enrolled) */}
             <div>
-              <p className="mb-3 text-[10px] font-semibold uppercase tracking-widest" style={{ color: 'rgba(255,255,255,0.25)' }}>
+              <p className="mb-3 text-xs font-semibold uppercase tracking-widest" style={{ color: 'var(--k-mute)' }}>
                 <BookOpen size={11} className="inline mr-1.5" />Courses
               </p>
               {loading ? (
-                <div className="flex items-center gap-2 text-xs" style={{ color: 'rgba(255,255,255,0.35)' }}>
+                <div className="flex items-center gap-2 text-xs" style={{ color: 'var(--k-mute)' }}>
                   <Spinner size={11} />Loading…
                 </div>
               ) : courseRows.length === 0 && ordersWithoutEnrollment.length === 0 ? (
-                <p className="text-xs" style={{ color: 'rgba(255,255,255,0.3)' }}>No course purchases or enrollments yet.</p>
+                <p className="text-xs" style={{ color: 'var(--k-mute)' }}>No course purchases or enrollments yet.</p>
               ) : (
                 <div className="space-y-2">
                   {courseRows.map(({ enrollment: e, order: o }) => (
                     <div key={e._id ?? e.id} className="rounded-xl p-2.5"
-                      style={{ background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.07)' }}>
+                      style={{ background: 'var(--k-card)', border: '1px solid var(--k-line)' }}>
                       <div className="flex items-center gap-3">
                         <div className="h-8 w-12 flex-shrink-0 overflow-hidden rounded-lg"
-                          style={{ background: 'rgba(255,255,255,0.08)' }}>
+                          style={{ background: 'var(--k-raise)' }}>
                           {e.courseId?.thumbnailUrl && (
                             <img src={e.courseId.thumbnailUrl} alt="" className="h-full w-full object-cover" />
                           )}
                         </div>
                         <div className="min-w-0 flex-1">
-                          <p className="truncate text-xs font-semibold text-white">{e.courseId?.title ?? '—'}</p>
-                          <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[10px]"
-                            style={{ color: 'rgba(255,255,255,0.4)' }}>
+                          <p className="truncate text-xs font-semibold text-k-ink">{e.courseId?.title ?? '—'}</p>
+                          <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs"
+                            style={{ color: 'var(--k-mute)' }}>
                             {/* Which sales CRM sold it, where finance enrolled them. */}
                             <SalesCrmBadge crm={e.salesCrm} />
                             {typeof e.progressPercent === 'number' && <span>{e.progressPercent}% complete</span>}
                             {e.blockedLessons.length > 0 && (
-                              <span style={{ color: '#F87171' }}>
+                              <span style={{ color: 'var(--k-red)' }}>
                                 {e.blockedLessons.length} module{e.blockedLessons.length !== 1 ? 's' : ''} blocked
                               </span>
                             )}
@@ -205,23 +205,23 @@ export function StudentHistoryModal({ user, onClose }: Props) {
                       {/* The enrolment's money as finance approved it — shown
                           for information; finance is the record of payments. */}
                       {e.feeSummary && (
-                        <div className="mt-2 rounded-lg px-2.5 py-2 text-[10px]"
-                          style={{ background: 'rgba(96,165,250,0.06)', border: '1px solid rgba(96,165,250,0.15)', color: 'rgba(255,255,255,0.55)' }}>
+                        <div className="mt-2 rounded-lg px-2.5 py-2 text-xs"
+                          style={{ background: 'var(--k-tint)', border: '1px solid var(--k-blue-line)', color: 'var(--k-ink2)' }}>
                           <div className="flex flex-wrap gap-x-3 gap-y-0.5">
-                            <span>Fee <b className="text-white">{fmtMoney(e.feeSummary.feeMinor, e.feeSummary.currency)}</b></span>
-                            <span>Paid <b style={{ color: '#4ADE80' }}>{fmtMoney(e.feeSummary.paidMinor, e.feeSummary.currency)}</b></span>
-                            <span>Balance <b style={{ color: e.feeSummary.balanceMinor > 0 ? '#FCD34D' : '#4ADE80' }}>{fmtMoney(e.feeSummary.balanceMinor, e.feeSummary.currency)}</b></span>
+                            <span>Fee <b className="text-k-ink">{fmtMoney(e.feeSummary.feeMinor, e.feeSummary.currency)}</b></span>
+                            <span>Paid <b style={{ color: 'var(--k-green)' }}>{fmtMoney(e.feeSummary.paidMinor, e.feeSummary.currency)}</b></span>
+                            <span>Balance <b style={{ color: e.feeSummary.balanceMinor > 0 ? 'var(--k-amber)' : 'var(--k-green)' }}>{fmtMoney(e.feeSummary.balanceMinor, e.feeSummary.currency)}</b></span>
                           </div>
                           <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-0.5">
                             {e.feeSummary.bonus && (
                               <span className="inline-flex items-center gap-1">
                                 <Gift size={10} />
-                                Bonus {e.feeSummary.bonus.given ? <b className="text-white">{fmtMoney(e.feeSummary.bonus.amountMinor, e.feeSummary.bonus.currency ?? (e.salesCrm ? 'USD' : e.feeSummary.currency))}</b> : 'none'}
+                                Bonus {e.feeSummary.bonus.given ? <b className="text-k-ink">{fmtMoney(e.feeSummary.bonus.amountMinor, e.feeSummary.bonus.currency ?? (e.salesCrm ? 'USD' : e.feeSummary.currency))}</b> : 'none'}
                               </span>
                             )}
                             {e.feeSummary.receipt?.url && (
                               <a href={e.feeSummary.receipt.url} target="_blank" rel="noopener noreferrer"
-                                className="inline-flex items-center gap-1 hover:underline" style={{ color: '#60A5FA' }}>
+                                className="inline-flex items-center gap-1 hover:underline" style={{ color: 'var(--k-link)' }}>
                                 <Receipt size={10} />Receipt
                               </a>
                             )}
@@ -233,20 +233,20 @@ export function StudentHistoryModal({ user, onClose }: Props) {
                   ))}
                   {ordersWithoutEnrollment.map(o => (
                     <div key={o.id} className="rounded-xl p-2.5"
-                      style={{ background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.07)' }}>
+                      style={{ background: 'var(--k-card)', border: '1px solid var(--k-line)' }}>
                       <div className="flex items-center gap-3">
                         <div className="h-8 w-12 flex-shrink-0 overflow-hidden rounded-lg"
-                          style={{ background: 'rgba(255,255,255,0.08)' }}>
+                          style={{ background: 'var(--k-raise)' }}>
                           {o.courseId?.thumbnailUrl && (
                             <img src={o.courseId.thumbnailUrl} alt="" className="h-full w-full object-cover" />
                           )}
                         </div>
                         <div className="min-w-0 flex-1">
-                          <p className="truncate text-xs font-semibold text-white">{o.courseId?.title ?? '—'}</p>
-                          <div className="mt-0.5 text-[10px]" style={{ color: 'rgba(255,255,255,0.4)' }}>
+                          <p className="truncate text-xs font-semibold text-k-ink">{o.courseId?.title ?? '—'}</p>
+                          <div className="mt-0.5 text-xs" style={{ color: 'var(--k-mute)' }}>
                             {fmtMoney(o.amount, o.currency)} · {o.gateway} · {fmtDate(o.createdAt)}
                             {' · '}
-                            <span style={{ color: o.status === 'paid' ? '#4ADE80' : 'rgba(255,255,255,0.4)' }}>{o.status}</span>
+                            <span style={{ color: o.status === 'paid' ? 'var(--k-green)' : 'var(--k-mute)' }}>{o.status}</span>
                           </div>
                         </div>
                       </div>
@@ -258,27 +258,27 @@ export function StudentHistoryModal({ user, onClose }: Props) {
 
             {/* Class booking history */}
             <div>
-              <p className="mb-3 text-[10px] font-semibold uppercase tracking-widest" style={{ color: 'rgba(255,255,255,0.25)' }}>
+              <p className="mb-3 text-xs font-semibold uppercase tracking-widest" style={{ color: 'var(--k-mute)' }}>
                 <Video size={11} className="inline mr-1.5" />Class Booking History
               </p>
               {bookingsLoading ? (
-                <div className="flex items-center gap-2 text-xs" style={{ color: 'rgba(255,255,255,0.35)' }}>
+                <div className="flex items-center gap-2 text-xs" style={{ color: 'var(--k-mute)' }}>
                   <Spinner size={11} />Loading…
                 </div>
               ) : bookings.length === 0 ? (
-                <p className="text-xs" style={{ color: 'rgba(255,255,255,0.3)' }}>No classes booked yet.</p>
+                <p className="text-xs" style={{ color: 'var(--k-mute)' }}>No classes booked yet.</p>
               ) : (
                 <div className="space-y-2">
                   {bookings.map(b => {
                     const st = BOOKING_STATUS_STYLE[b.status] ?? BOOKING_STATUS_STYLE['booked']
                     return (
                       <div key={b.id} className="rounded-xl p-2.5"
-                        style={{ background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.07)' }}>
+                        style={{ background: 'var(--k-card)', border: '1px solid var(--k-line)' }}>
                         <div className="flex items-start justify-between gap-2">
                           <div className="min-w-0 flex-1">
-                            <p className="truncate text-xs font-semibold text-white">{b.liveClassId?.title ?? '—'}</p>
-                            <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[10px]"
-                              style={{ color: 'rgba(255,255,255,0.4)' }}>
+                            <p className="truncate text-xs font-semibold text-k-ink">{b.liveClassId?.title ?? '—'}</p>
+                            <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs"
+                              style={{ color: 'var(--k-mute)' }}>
                               <span className="inline-flex items-center gap-1">
                                 <Calendar size={9} />{fmtDateTime(b.liveClassId?.scheduledStart)}
                               </span>
@@ -299,7 +299,7 @@ export function StudentHistoryModal({ user, onClose }: Props) {
                               )}
                             </div>
                           </div>
-                          <span className="flex-shrink-0 inline-flex items-center rounded-lg px-2 py-0.5 text-[10px] font-semibold"
+                          <span className="flex-shrink-0 inline-flex items-center rounded-lg px-2 py-0.5 text-xs font-semibold"
                             style={{ background: st.bg, color: st.color }}>
                             {st.label}
                           </span>
@@ -308,7 +308,7 @@ export function StudentHistoryModal({ user, onClose }: Props) {
                     )
                   })}
                   {totalCount > bookings.length && (
-                    <p className="text-[10px]" style={{ color: 'rgba(255,255,255,0.3)' }}>
+                    <p className="text-xs" style={{ color: 'var(--k-mute)' }}>
                       +{totalCount - bookings.length} earlier bookings not shown.
                     </p>
                   )}

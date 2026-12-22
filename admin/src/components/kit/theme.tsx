@@ -1,11 +1,12 @@
 'use client'
 import './kit.css'
-import { useSyncExternalStore, type ReactNode } from 'react'
+import { useEffect, useSyncExternalStore, type ReactNode } from 'react'
+import { MotionConfig } from 'framer-motion'
 import { cn } from '@/lib/utils'
+import { THEME_KEY as KEY } from './theme-script'
 
 /* Light or dark, kept per browser. Light to start with (redesign plan, 2026-12-22). */
 export type KitTheme = 'light' | 'dark'
-const KEY = 'lms-admin-theme'
 const listeners = new Set<() => void>()
 let memory: KitTheme | null = null
 
@@ -25,7 +26,14 @@ export function setKitTheme(t: KitTheme) {
 }
 export const useKitTheme = () => useSyncExternalStore<KitTheme>(subscribe, read, () => 'light')
 
-/** Wraps anything redesigned. Dialogs and menus render inside it, so they keep its colours. */
+/** Once, round the whole app. The colours sit on <body class="kit">, so pop-ups drawn outside the page have them too. */
+export function KitProvider({ children }: { children: ReactNode }) {
+  const theme = useKitTheme()
+  useEffect(() => { document.body.dataset.theme = theme }, [theme])
+  return <MotionConfig reducedMotion="user">{children}</MotionConfig>
+}
+
+/** A page or a bar of the frame, on the page's background. */
 export function KitRoot({ children, className }: { children: ReactNode; className?: string }) {
-  return <div className={cn('kit bg-k-page', className)} data-theme={useKitTheme()}>{children}</div>
+  return <div className={cn('bg-k-page', className)}>{children}</div>
 }

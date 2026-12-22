@@ -534,7 +534,24 @@ export async function createProgram(input: Record<string, any>, actor: Actor) {
 }
 
 export async function listPrograms(actor: Actor, opts: { studentEmails?: string[]; mine?: boolean } = {}) {
-  const { ProgramModel, UserModel } = await import('@/models/schema.ts')
+  const rows = await (await import('@/models/schema.ts')).ProgramModel.find(await programsOf(actor, opts)).sort({ createdAt: -1 }).limit(300).lean()
+  return Promise.all(rows.map(present))
+}
+
+/** One page of the same list, and how many there are. */
+export async function pageOfPrograms(actor: Actor, page: { offset: number; per_page: number }, activeOnly = false) {
+  const { ProgramModel } = await import('@/models/schema.ts')
+  const q = { ...await programsOf(actor), ...(activeOnly ? { status: 'active' } : {}) }
+  const [rows, total] = await Promise.all([
+    ProgramModel.find(q).sort({ createdAt: -1, _id: -1 }).skip(page.offset).limit(page.per_page).lean(),
+    ProgramModel.countDocuments(q),
+  ])
+  return { docs: await Promise.all(rows.map(present)), total }
+}
+
+/** Which programs this person may see. */
+async function programsOf(actor: Actor, opts: { studentEmails?: string[] } = {}): Promise<Record<string, unknown>> {
+  const { UserModel } = await import('@/models/schema.ts')
   const q: Record<string, unknown> = {}
   if (actor.organizationId) q['organizationId'] = new Types.ObjectId(actor.organizationId)
   if (actor.role === 'instructor' && actor.id) q['$or'] = [{ instructorId: new Types.ObjectId(actor.id) }, { createdById: new Types.ObjectId(actor.id) }]
@@ -543,8 +560,7 @@ export async function listPrograms(actor: Actor, opts: { studentEmails?: string[
     const ids = (await UserModel.find({ email: { $in: opts.studentEmails.map(e => e.toLowerCase()) }, role: 'student' }).select('_id mergedInto').lean() as any[]).map(u => u.mergedInto ?? u._id)
     q['studentIds'] = { $in: ids }
   }
-  const rows = await ProgramModel.find(q).sort({ createdAt: -1 }).limit(300).lean()
-  return Promise.all(rows.map(present))
+  return q
 }
 
 export async function getProgram(id: string, actor: Actor) {

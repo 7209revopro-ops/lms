@@ -1,6 +1,7 @@
 'use client'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { api } from '@/lib/axios'
+import type { AllRows } from '@/lib/api/allPages'
 import type { TetraCs } from '@/lib/api/tetraCs'
 
 export interface AdminStats {
@@ -123,19 +124,6 @@ export interface AdminOrder {
   updatedAt?:              string
 }
 
-export function useAdminOrders(page = 1, status = 'all', gateway = 'all', q = '') {
-  return useQuery({
-    queryKey: ['admin', 'orders', page, status, gateway, q],
-    queryFn: async () => {
-      const res = await api.get<{ success: true; data: AdminOrder[]; meta: any }>(
-        '/admin/orders', { params: { page, per_page: 20, status, gateway, ...(q.trim() && { q: q.trim() }) } },
-      )
-      return { orders: res.data.data, meta: res.data.meta }
-    },
-    staleTime: 30_000,
-  })
-}
-
 export interface GatewayBreakdownRow {
   gateway:    string
   total:      number
@@ -182,19 +170,6 @@ export interface AdminCoupon {
   createdAt:     string
 }
 
-export function useAdminCoupons(page = 1) {
-  return useQuery({
-    queryKey: ['admin', 'coupons', page],
-    queryFn: async () => {
-      const res = await api.get<{ success: true; data: AdminCoupon[]; meta: any }>(
-        '/admin/coupons', { params: { page, per_page: 20 } },
-      )
-      return { coupons: res.data.data, meta: res.data.meta }
-    },
-    staleTime: 30_000,
-  })
-}
-
 /* ─── Admin learning paths (6.6) ─────────────────── */
 export interface AdminLearningPathCourse {
   courseId:       string | { id: string; title: string; slug: string; thumbnailUrl?: string }
@@ -215,18 +190,12 @@ export interface AdminLearningPath {
   createdAt:      string
 }
 
-export function useAdminLearningPaths(page = 1) {
-  return useQuery({
-    queryKey: ['admin', 'learning-paths', page],
-    queryFn: async () => {
-      /* Backend returns { success, data: { paths: [...], meta: {...} } } */
-      const res = await api.get<{ success: true; data: { paths: AdminLearningPath[]; meta: any } }>(
-        '/learning-paths/admin/list', { params: { page, per_page: 20 } },
-      )
-      return { paths: res.data.data.paths, meta: res.data.data.meta }
-    },
-    staleTime: 30_000,
-  })
+/** One page of them, for the table. Its own reader: this route answers { success, data: { paths: [...], meta: {...} } }. */
+export async function readLearningPaths(page: number, perPage: number): Promise<AllRows<AdminLearningPath>> {
+  const { data } = (await api.get<{ success: true; data: { paths: AdminLearningPath[]; meta: { total_count: number } } }>(
+    '/learning-paths/admin/list', { params: { page, per_page: perPage } },
+  )).data
+  return { rows: data.paths, total: data.meta.total_count }
 }
 
 export function useCreateLearningPath() {

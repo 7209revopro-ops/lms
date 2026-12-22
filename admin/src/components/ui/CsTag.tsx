@@ -13,7 +13,7 @@
 import { Headset } from 'lucide-react'
 import type { TetraCs } from '@/lib/api/tetraCs'
 
-const COLOR = '#2DD4BF'
+const COLOR = 'var(--k-teal)'
 
 /** "CS 2- AB · Falcons", "No CS yet · Delta Open Students" — "" when there is nothing to say. */
 export function csLabel(cs?: TetraCs | null): string {
@@ -38,15 +38,15 @@ export function CsTag({ cs, variant = 'line', className = '' }: {
     : 'Not in CS Portal'
   if (!label) {
     return variant === 'cell'
-      ? <span className={`text-xs ${className}`} style={{ color: 'rgba(255,255,255,0.25)' }} title={title}>—</span>
+      ? <span className={`text-xs ${className}`} style={{ color: 'var(--k-mute)' }} title={title}>—</span>
       : null
   }
   const muted = cs?.open || !cs?.name
   if (variant === 'chip') {
     return (
       <span title={title}
-        className={`inline-flex max-w-full items-center gap-1 truncate whitespace-nowrap rounded-md px-1.5 py-0.5 text-[10px] font-semibold ${className}`}
-        style={{ background: `${COLOR}14`, color: muted ? 'rgba(45,212,191,0.65)' : COLOR, border: `1px solid ${COLOR}38` }}>
+        className={`inline-flex max-w-full items-center gap-1 truncate whitespace-nowrap rounded-md px-1.5 py-0.5 text-xs font-semibold ${className}`}
+        style={{ background: `color-mix(in srgb, ${COLOR} 8%, transparent)`, color: muted ? 'var(--k-teal)' : COLOR, border: `1px solid color-mix(in srgb, ${COLOR} 22%, transparent)` }}>
         <Headset size={10} strokeWidth={2.4} className="flex-shrink-0" />
         <span className="truncate">{label}</span>
       </span>
@@ -54,8 +54,8 @@ export function CsTag({ cs, variant = 'line', className = '' }: {
   }
   return (
     <span title={title}
-      className={`inline-flex max-w-full items-center gap-1 ${variant === 'cell' ? 'text-xs' : 'text-[11px]'} ${className}`}
-      style={{ color: muted ? 'rgba(45,212,191,0.6)' : COLOR }}>
+      className={`inline-flex max-w-full items-center gap-1 ${variant === 'cell' ? 'text-xs' : 'text-xs'} ${className}`}
+      style={{ color: muted ? 'var(--k-teal)' : COLOR }}>
       <Headset size={variant === 'cell' ? 12 : 11} strokeWidth={2.2} className="flex-shrink-0" />
       <span className="truncate">{label}</span>
     </span>

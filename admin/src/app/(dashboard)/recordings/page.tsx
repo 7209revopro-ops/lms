@@ -1,18 +1,15 @@
 'use client'
 
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { useQueryState } from '@/lib/useQueryState'
 import { useToast } from '@/store/ui.store'
-import { motion, AnimatePresence } from 'framer-motion'
-import {
-  Film, Search, Play, Clock, Calendar, User, BookOpen,
-  AlertCircle, X, ExternalLink, Loader2, Layers, Languages, RefreshCw,
-} from 'lucide-react'
-import Spinner from '@/components/ui/Spinner'
-import { useRecordings, useRecordingPlayback, useRecordingFilterChoices, useRefreshRecordings, recordingKeys, type RecordingRow } from '@/lib/api/recordings'
+import { ExternalLink, Film, Play, RefreshCw } from 'lucide-react'
+import { useRecordingPlayback, useRecordingFilterChoices, useRefreshRecordings, recordingKeys, type RecordingRow } from '@/lib/api/recordings'
 import { useCurrentUser } from '@/lib/api/user'
-import { useBackdropClose } from '@/hooks/useBackdropClose'
+import { useSettled } from '@/hooks/useSettled'
+import { getActiveTimeZone, isoToDatetimeLocal } from '@/lib/timezone'
+import { KFilters, DataGrid, KButton, KDialog, KEmpty, KInput, KNotice, KPageHeader, KSearch, KSelect, useServerRows, type GridColumn } from '@/components/kit'
 
 /* ── Class recordings ────────────────────────────────────
    Every interactive class is recorded from the moment the first person walks
@@ -38,73 +35,23 @@ function fmtWhen(iso: string | null, fallback: string): string {
   })
 }
 
-/* ── Player overlay ─────────────────────────────────── */
-function PlayerModal({ row, url, onClose }: { row: RecordingRow; url: string; onClose: () => void }) {
-  const backdrop = useBackdropClose(onClose)
+/* ── Player ─────────────────────────────────────────── */
+function Player({ row, url, onClose }: { row: RecordingRow; url: string; onClose: () => void }) {
   return (
-    <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
-      className="fixed inset-0 z-50 flex items-center justify-center p-4"
-      style={{ background: 'rgba(0,0,0,0.72)' }} {...backdrop}>
-      <motion.div
-        initial={{ opacity: 0, scale: 0.97, y: 10 }} animate={{ opacity: 1, scale: 1, y: 0 }}
-        exit={{ opacity: 0, scale: 0.97, y: 8 }} onClick={e => e.stopPropagation()}
-        className="w-full max-w-4xl overflow-hidden rounded-2xl"
-        style={{ background: '#161829', border: '1px solid rgba(255,255,255,0.10)' }}>
-        <div className="flex items-start justify-between gap-3 px-5 py-4"
-          style={{ borderBottom: '1px solid rgba(255,255,255,0.08)' }}>
-          <div className="min-w-0">
-            <h2 className="truncate text-sm font-bold text-white">{row.title}</h2>
-            <p className="mt-0.5 truncate text-[11px]" style={{ color: 'rgba(255,255,255,0.40)' }}>
-              {row.course?.title ?? 'No course'} · {fmtWhen(row.endedAt, row.scheduledStart)}
-            </p>
-          </div>
-          <button onClick={onClose}
-            className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-xl transition-colors hover:bg-white/10"
-            style={{ color: 'rgba(255,255,255,0.45)' }}>
-            <X size={15} />
-          </button>
-        </div>
-
-        <video src={url} controls autoPlay className="w-full" style={{ maxHeight: '70vh', background: '#000' }} />
-
-        <div className="flex items-center justify-between gap-3 px-5 py-3 text-[11px]"
-          style={{ borderTop: '1px solid rgba(255,255,255,0.08)', color: 'rgba(255,255,255,0.35)' }}>
-          <span>This link is temporary and expires. Reopen from here rather than sharing it.</span>
-          <a href={url} target="_blank" rel="noopener noreferrer"
-            className="flex flex-shrink-0 items-center gap-1 font-semibold"
-            style={{ color: '#0057b8' }}>
-            <ExternalLink size={11} />Open in a new tab
-          </a>
-        </div>
-      </motion.div>
-    </motion.div>
+    <KDialog open onClose={onClose} title={row.title}
+      footer={<a href={url} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-10 items-center gap-1.5 font-semibold text-k-link hover:underline"><ExternalLink size={15} aria-hidden />Open in a new tab</a>}>
+      <p className="mb-3 text-k-mute">{row.course?.title ?? 'No course'}, {fmtWhen(row.endedAt, row.scheduledStart)}</p>
+      <video src={url} controls autoPlay className="max-h-[60dvh] w-full rounded-[10px] bg-black" />
+      <p className="mt-3 text-[13px] text-k-mute">This link is temporary and expires. Reopen it from here rather than sharing it.</p>
+    </KDialog>
   )
 }
 
-/* ── A filter dropdown ──────────────────────────────── */
-function FilterSelect({ icon, label, value, options, onChange, disabled }: {
-  icon: React.ReactNode; label: string; value: string; options: { value: string; label: string }[]
-  onChange: (v: string) => void; disabled?: boolean
-}) {
-  return (
-    <label className={`flex items-center gap-1.5 rounded-xl px-2.5 py-1.5 ${disabled ? 'opacity-50' : ''}`}
-      style={{ background: value ? 'rgba(0,87,184,0.18)' : 'rgba(255,255,255,0.04)', border: `1px solid ${value ? 'rgba(0,87,184,0.45)' : 'rgba(255,255,255,0.08)'}`, color: 'rgba(255,255,255,0.55)' }}>
-      {icon}
-      <select value={value} disabled={disabled} onChange={e => onChange(e.target.value)} aria-label={label}
-        className="max-w-[12rem] truncate bg-transparent text-white outline-none [color-scheme:dark]">
-        <option value="">{label}</option>
-        {options.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
-      </select>
-    </label>
-  )
-}
 
-/* ── Page ───────────────────────────────────────────── */
 export default function RecordingsPage() {
   const { data: me } = useCurrentUser()
-  /* Search and page in the address bar (lib/useQueryState.ts). */
+  /* Search in the address bar (lib/useQueryState.ts). */
   const [search, setSearch]   = useQueryState('q', '', { history: 'replace' })
-  const [page,   setPage]     = useQueryState('page', 1)
   /* The filters (2026-11-27: "module based, course based, language based, instructor based and date range"), in the
      address bar too, so a filtered view can be shared. A module belongs to a course: changing the course clears it. */
   const [courseId,     setCourseId]     = useQueryState('course', '', { history: 'replace' })
@@ -115,13 +62,12 @@ export default function RecordingsPage() {
   const [to,           setTo]           = useQueryState('to', '', { history: 'replace' })
   const { data: choices } = useRecordingFilterChoices(courseId)
   const filtered = !!(search || courseId || sectionId || language || instructorId || from || to)
-  const clearAll = () => { setSearch(''); setCourseId(''); setSectionId(''); setLanguage(''); setInstructorId(''); setFrom(''); setTo(''); setPage(1) }
+  const clearAll = () => { setSearch(''); setCourseId(''); setSectionId(''); setLanguage(''); setInstructorId(''); setFrom(''); setTo('') }
   const [playing, setPlaying] = useState<{ row: RecordingRow; url: string } | null>(null)
   const [failed,  setFailed]  = useState<string | null>(null)
 
-  const { data, isLoading, isError } = useRecordings(page, { search, courseId, sectionId, language, instructorId, from, to })
-  const rows = data?.rows ?? []
-  const total = data?.total ?? null
+  const asked = useSettled(search)
+  const server = useServerRows<RecordingRow>({ id: 'recordings', queryKey: recordingKeys.all, url: '/admin/recordings', params: Object.fromEntries(Object.entries({ search: asked, courseId, sectionId, language, instructorId, from, to }).filter(([, v]) => v !== '')) })
   const playback = useRecordingPlayback()
 
   /* "Check for new recordings": the server looks in the background, so the list is refreshed a minute later and
@@ -135,9 +81,9 @@ export default function RecordingsPage() {
   const checkNew = () => {
     refresh.mutate(undefined, {
       onSuccess: r => {
-        if (r.running) toast.info('Already checking — new recordings will appear shortly.')
+        if (r.running) toast.info('Already checking. New recordings will appear shortly.')
         else if (!r.started) toast.info('No classes from the last 48 hours are waiting for a recording.')
-        else toast.success(`Looking for ${r.classes} recording${r.classes === 1 ? '' : 's'} — the list refreshes in a minute.`)
+        else toast.success(`Looking for ${r.classes} recording${r.classes === 1 ? '' : 's'}. The list refreshes in a minute.`)
         if (r.started || r.running) {
           setResting(true)
           const again = () => { void qc.invalidateQueries({ queryKey: recordingKeys.all }) }
@@ -158,173 +104,59 @@ export default function RecordingsPage() {
     })
   }
 
+  const busyWith = playback.isPending ? playback.variables : null
+  const columns = useMemo<GridColumn<RecordingRow>[]>(() => [
+    { id: 'title', header: 'Class', main: true, width: 290, value: r => r.title },
+    { id: 'when', header: 'Recorded', type: 'date', width: 200, value: r => isoToDatetimeLocal(r.endedAt ?? r.scheduledStart, getActiveTimeZone()), text: r => fmtWhen(r.endedAt, r.scheduledStart) },
+    { id: 'length', header: 'Length', type: 'number', width: 150, value: r => Math.round((r.recordingSecs ?? r.durationMins * 60) / 60), text: r => fmtDuration(r.recordingSecs, r.durationMins) },
+    { id: 'course', header: 'Course', width: 210, value: r => r.course?.title },
+    { id: 'module', header: 'Module', width: 180, value: r => r.section?.title },
+    { id: 'mentor', header: 'Instructor', width: 170, value: r => r.instructor?.name },
+    { id: 'language', header: 'Language', width: 120, value: r => r.language },
+    { id: 'actions', header: 'Actions', noFilter: true, width: 165, value: () => '', cell: r => (
+      <span onClick={e => e.stopPropagation()}>
+        {/* A Google Meet recording (in Drive) or the in-app stream's: its own link, opened as it is. */}
+        {r.recordingUrl
+          ? <a href={r.recordingUrl} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-8 items-center gap-1.5 rounded-[10px] border border-k-line bg-k-card px-2.5 text-[13px] font-semibold hover:bg-k-raise max-md:min-h-11"><ExternalLink size={14} aria-hidden />{/drive\.google\.com/.test(r.recordingUrl) ? 'Open in Drive' : 'Open'}</a>
+          : <KButton small icon={<Play size={14} />} busy={busyWith === r.id} disabled={!!busyWith} onClick={() => watch(r)} className="max-md:min-h-11">{busyWith === r.id ? 'Preparing' : 'Watch'}</KButton>}
+      </span>
+    ) },
+  ], [busyWith]) // eslint-disable-line react-hooks/exhaustive-deps
+  const pick = (label: string, all: string, value: string, set: (v: string) => void, options: { value: string; label: string }[], disabled = false) => (
+    <KSelect aria-label={label} value={value} disabled={disabled} onChange={e => set(e.target.value)} className="w-auto max-w-[210px]">
+      <option value="">{all}</option>{options.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
+    </KSelect>
+  )
+
   return (
-    <div className="mx-auto max-w-6xl">
-      <div className="mb-5 flex items-center gap-3">
-        <div className="flex h-11 w-11 items-center justify-center rounded-2xl"
-          style={{ background: 'rgba(0,87,184,0.15)' }}>
-          <Film size={19} style={{ color: '#0057b8' }} />
-        </div>
-        <div>
-          <h1 className="text-xl font-bold text-white"
-            style={{ fontFamily: 'Bricolage Grotesque, sans-serif' }}>Class Recordings</h1>
-          <p className="text-xs" style={{ color: 'rgba(255,255,255,0.40)' }}>
-            {me?.role === 'super_admin'
-              ? 'Every recorded class, across all academies'
-              : 'Recorded classes in your academy'}
-          </p>
-        </div>
-        {me?.role !== 'instructor' && <button type="button" onClick={checkNew} disabled={refresh.isPending || resting}
-          title="Ask Google now for recordings of Meet classes that ended in the last 48 hours"
-          className="ml-auto flex items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-semibold text-white disabled:opacity-50"
-          style={{ background: 'rgba(0,87,184,0.25)', border: '1px solid rgba(0,87,184,0.5)' }}>
-          <RefreshCw size={13} className={refresh.isPending || resting ? 'animate-spin' : ''} />
-          {resting ? 'Checking…' : 'Check for new recordings'}
-        </button>}
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-5">
+      <KPageHeader title="Class recordings" note={me?.role === 'super_admin' ? 'Every recorded class, across all academies.' : 'Recorded classes in your academy.'}><span className="flex flex-wrap items-center gap-2.5 max-sm:w-full">
+        {me?.role !== 'instructor' && <KButton busy={refresh.isPending || resting} icon={<RefreshCw size={16} />} onClick={checkNew} title="Ask Google now for recordings of Meet classes that ended in the last 48 hours">{resting ? 'Checking' : 'Check for new recordings'}</KButton>}
+      </span></KPageHeader>
+
+      <div className="flex flex-wrap items-center gap-2.5">
+        <KSearch label="Search by class title" value={search} onChange={setSearch} className="max-sm:min-w-[150px] max-sm:flex-1 sm:w-64" />
+        <KFilters on={[courseId, sectionId, language, instructorId, from || to].filter(Boolean).length} onClear={clearAll}>
+        {pick('Course', 'All courses', courseId, v => { setCourseId(v); setSectionId('') }, (choices?.courses ?? []).map(c => ({ value: c.id, label: c.title })))}
+        {pick('Module', courseId ? 'All modules' : 'Module, pick a course first', sectionId, setSectionId, (choices?.sections ?? []).map(x => ({ value: x.id, label: x.title })), !courseId)}
+        {pick('Language', 'All languages', language, setLanguage, (choices?.languages ?? []).map(l => ({ value: l, label: l })))}
+        {pick('Instructor', 'All instructors', instructorId, setInstructorId, (choices?.instructors ?? []).map(u => ({ value: u.id, label: u.name })))}
+        <span className="flex items-center gap-2 max-sm:w-full">
+          <KInput type="date" aria-label="From" value={from} max={to || undefined} onChange={e => setFrom(e.target.value)} className="sm:w-[145px]" />
+          <span className="text-k-mute">to</span>
+          <KInput type="date" aria-label="To" value={to} min={from || undefined} onChange={e => setTo(e.target.value)} className="sm:w-[145px]" />
+        </span>
+        {filtered && <KButton tone="quiet" onClick={clearAll} className="max-sm:hidden">Clear filters</KButton>}
+        </KFilters>
       </div>
 
-      <div className="mb-4 flex items-center gap-2 rounded-2xl px-3 py-2"
-        style={{ background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.08)' }}>
-        <Search size={14} style={{ color: 'rgba(255,255,255,0.35)' }} />
-        <input
-          value={search}
-          onChange={e => { setSearch(e.target.value); setPage(1) }}
-          placeholder="Search by class title…"
-          className="w-full bg-transparent text-sm text-white outline-none placeholder:text-white/30" />
-      </div>
+      {failed && <KNotice tone="red">{failed}</KNotice>}
 
-      <div className="mb-4 flex flex-wrap items-center gap-2 text-xs">
-        <FilterSelect icon={<BookOpen size={12} />} label="All courses" value={courseId}
-          onChange={v => { setCourseId(v); setSectionId(''); setPage(1) }}
-          options={(choices?.courses ?? []).map(c => ({ value: c.id, label: c.title }))} />
-        <FilterSelect icon={<Layers size={12} />} label={courseId ? 'All modules' : 'Module — pick a course'} value={sectionId}
-          disabled={!courseId} onChange={v => { setSectionId(v); setPage(1) }}
-          options={(choices?.sections ?? []).map(x => ({ value: x.id, label: x.title }))} />
-        <FilterSelect icon={<Languages size={12} />} label="All languages" value={language}
-          onChange={v => { setLanguage(v); setPage(1) }}
-          options={(choices?.languages ?? []).map(l => ({ value: l, label: l }))} />
-        <FilterSelect icon={<User size={12} />} label="All instructors" value={instructorId}
-          onChange={v => { setInstructorId(v); setPage(1) }}
-          options={(choices?.instructors ?? []).map(u => ({ value: u.id, label: u.name }))} />
-        <label className="flex items-center gap-1.5 rounded-xl px-2.5 py-1.5"
-          style={{ background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.08)', color: 'rgba(255,255,255,0.55)' }}>
-          <Calendar size={12} />
-          <input type="date" aria-label="From" value={from} max={to || undefined}
-            onChange={e => { setFrom(e.target.value); setPage(1) }}
-            className="bg-transparent text-white outline-none [color-scheme:dark]" />
-          <span>to</span>
-          <input type="date" aria-label="To" value={to} min={from || undefined}
-            onChange={e => { setTo(e.target.value); setPage(1) }}
-            className="bg-transparent text-white outline-none [color-scheme:dark]" />
-        </label>
-        {filtered && (
-          <button type="button" onClick={clearAll}
-            className="rounded-xl px-2.5 py-1.5 font-semibold" style={{ color: '#93C5FD' }}>Clear filters</button>
-        )}
-        {total != null && (
-          <span className="ml-auto" style={{ color: 'rgba(255,255,255,0.45)' }}>
-            {total} recording{total === 1 ? '' : 's'}
-          </span>
-        )}
-      </div>
+      <DataGrid id="recordings" label="Recordings" server={server} columns={columns} rowId={r => r.id}
+        exportName="recordings"
+        empty={<KEmpty icon={<Film size={26} />} title={filtered ? 'No recordings match these filters' : 'No recordings yet'} body="Classes appear here once their recording is ready: in-app classes a few minutes after they end, Google Meet classes once the recording reaches Google Drive (usually 15 to 40 minutes)." />} />
 
-      {failed && (
-        <div className="mb-4 flex items-start gap-2 rounded-xl px-3 py-2.5 text-xs"
-          style={{ background: 'rgba(248,113,113,0.10)', border: '1px solid rgba(248,113,113,0.25)', color: '#FCA5A5' }}>
-          <AlertCircle size={14} className="mt-0.5 flex-shrink-0" />
-          <span>{failed}</span>
-        </div>
-      )}
-
-      {isLoading && (
-        <div className="flex items-center justify-center gap-3 py-20">
-          <Spinner size={18} /><span className="text-sm" style={{ color: 'rgba(255,255,255,0.45)' }}>Loading recordings…</span>
-        </div>
-      )}
-
-      {isError && (
-        <div className="py-20 text-center">
-          <AlertCircle size={28} className="mx-auto mb-3" style={{ color: '#EF4444' }} />
-          <p className="text-sm font-semibold text-white">Couldn’t load recordings</p>
-        </div>
-      )}
-
-      {!isLoading && !isError && rows.length === 0 && (
-        <div className="rounded-2xl py-20 text-center"
-          style={{ background: 'rgba(255,255,255,0.02)', border: '1px solid rgba(255,255,255,0.07)' }}>
-          <Film size={28} className="mx-auto mb-3" style={{ color: 'rgba(255,255,255,0.25)' }} />
-          <p className="text-sm font-semibold text-white">
-            {filtered ? 'No recordings match these filters' : 'No recordings yet'}
-          </p>
-          <p className="mx-auto mt-1.5 max-w-sm text-[11px] leading-relaxed"
-            style={{ color: 'rgba(255,255,255,0.35)' }}>
-            Classes appear here once their recording is ready: in-app classes a few
-            minutes after they end, Google Meet classes once the recording reaches
-            Google Drive (usually 15–40 minutes).
-          </p>
-        </div>
-      )}
-
-      {!isLoading && !isError && rows.length > 0 && (
-        <div className="space-y-2">
-          {rows.map(row => (
-            <div key={row.id}
-              className="flex items-center gap-4 rounded-2xl px-4 py-3"
-              style={{ background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.07)' }}>
-              <div className="min-w-0 flex-1">
-                <p className="truncate text-sm font-semibold text-white">{row.title}</p>
-                <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px]"
-                  style={{ color: 'rgba(255,255,255,0.40)' }}>
-                  <span className="flex items-center gap-1"><Calendar size={10} />{fmtWhen(row.endedAt, row.scheduledStart)}</span>
-                  <span className="flex items-center gap-1"><Clock size={10} />{fmtDuration(row.recordingSecs, row.durationMins)}</span>
-                  {row.course && <span className="flex items-center gap-1"><BookOpen size={10} />{row.course.title}</span>}
-                  {row.section && <span className="flex items-center gap-1"><Layers size={10} />{row.section.title}</span>}
-                  {row.instructor && <span className="flex items-center gap-1"><User size={10} />{row.instructor.name}</span>}
-                  {row.language && <span className="flex items-center gap-1"><Languages size={10} />{row.language}</span>}
-                </div>
-              </div>
-
-              {/* A Google Meet recording (in Drive) or the in-app stream's: its own link, opened as it is. */}
-              {row.recordingUrl ? (
-                <a href={row.recordingUrl} target="_blank" rel="noopener noreferrer"
-                  className="flex flex-shrink-0 items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-bold text-white"
-                  style={{ background: 'linear-gradient(135deg, #16A34A, #15803D)' }}>
-                  <ExternalLink size={12} />{/drive\.google\.com/.test(row.recordingUrl) ? 'Open in Drive' : 'Open'}
-                </a>
-              ) : (
-              <motion.button
-                whileHover={{ scale: 1.03 }} whileTap={{ scale: 0.97 }}
-                onClick={() => watch(row)}
-                disabled={playback.isPending}
-                className="flex flex-shrink-0 items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-bold text-white disabled:opacity-50"
-                style={{ background: 'linear-gradient(135deg, #0057b8, #003d80)' }}>
-                {playback.isPending && playback.variables === row.id
-                  ? <><Loader2 size={12} className="animate-spin" />Preparing…</>
-                  : <><Play size={12} />Watch</>}
-              </motion.button>
-              )}
-            </div>
-          ))}
-        </div>
-      )}
-
-      {!isLoading && !isError && (rows.length === 20 || page > 1) && (
-        <div className="mt-4 flex items-center justify-center gap-2">
-          <button onClick={() => setPage(p => Math.max(1, p - 1))} disabled={page === 1}
-            className="rounded-xl px-3 py-1.5 text-xs font-semibold disabled:opacity-40"
-            style={{ background: 'rgba(255,255,255,0.05)', color: 'rgba(255,255,255,0.7)' }}>Previous</button>
-          <span className="px-2 text-xs" style={{ color: 'rgba(255,255,255,0.4)' }}>Page {page}</span>
-          <button onClick={() => setPage(p => p + 1)} disabled={rows.length < 20}
-            className="rounded-xl px-3 py-1.5 text-xs font-semibold disabled:opacity-40"
-            style={{ background: 'rgba(255,255,255,0.05)', color: 'rgba(255,255,255,0.7)' }}>Next</button>
-        </div>
-      )}
-
-      <AnimatePresence>
-        {playing && (
-          <PlayerModal row={playing.row} url={playing.url} onClose={() => setPlaying(null)} />
-        )}
-      </AnimatePresence>
+      {playing && <Player row={playing.row} url={playing.url} onClose={() => setPlaying(null)} />}
     </div>
   )
 }

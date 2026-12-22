@@ -7,19 +7,19 @@ export function AcademiesSwitch({ value, onChange }: { value: boolean; onChange:
   const opt = (on: boolean, label: string) => (
     <button type="button" onClick={() => onChange(on)}
       className="flex-1 rounded-lg px-3 py-2 text-xs font-semibold transition-all"
-      style={{ background: value === on ? '#2F6BFF' : 'rgba(255,255,255,0.04)', color: value === on ? '#fff' : 'rgba(255,255,255,0.6)' }}>
+      style={{ background: value === on ? 'var(--k-blue)' : 'var(--k-raise)', color: value === on ? '#fff' : 'var(--k-ink2)' }}>
       {label}
     </button>
   )
   return (
     <div>
-      <label className="mb-1 block text-[10px] font-semibold uppercase tracking-widest" style={{ color: 'rgba(255,255,255,0.35)' }}>Academies</label>
-      <div className="flex gap-1 rounded-xl p-1" style={{ background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.08)' }}>
+      <label className="mb-1 block text-[13px] font-semibold" style={{ color: 'var(--k-ink2)' }}>Academies</label>
+      <div className="flex gap-1 rounded-xl p-1" style={{ background: 'var(--k-card)', border: '1px solid var(--k-line)' }}>
         {opt(false, 'This academy')}
         {opt(true, 'Both academies')}
       </div>
       {value && (
-        <p className="mt-1 text-[11px]" style={{ color: 'rgba(255,255,255,0.4)' }}>
+        <p className="mt-1 text-xs" style={{ color: 'var(--k-mute)' }}>
           Students of both academies on this course can book it — one shared set of seats.
         </p>
       )}

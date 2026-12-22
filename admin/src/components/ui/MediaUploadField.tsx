@@ -32,10 +32,10 @@ import Spinner from '@/components/ui/Spinner'
 
 /* ── Shared styling tokens (match admin dark theme) ── */
 const BASE_INPUT =
-  'w-full rounded-lg px-3 py-2 text-sm text-white outline-none transition-all placeholder:opacity-30'
-const DARK_BG   = 'rgba(0,0,0,0.28)'
-const BORDER    = '1px solid rgba(255,255,255,0.09)'
-const FOCUS_BORDER = '1px solid rgba(0,87,184,0.65)'
+  'w-full rounded-lg px-3 py-2 text-sm text-k-ink outline-none transition-all placeholder:opacity-30'
+const DARK_BG   = 'var(--k-raise)'
+const BORDER    = '1px solid var(--k-line)'
+const FOCUS_BORDER = '1px solid var(--k-blue-line)'
 
 function humanSize(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`
@@ -246,10 +246,10 @@ export function MediaUploadField({
             className={`${BASE_INPUT} pr-1`}
             style={{
               background: DARK_BG,
-              border: (error || uploadErr) ? '1px solid rgba(239,68,68,0.55)' : BORDER,
+              border: (error || uploadErr) ? '1px solid var(--k-red-line)' : BORDER,
             }}
             onFocus={e  => { e.currentTarget.style.border = FOCUS_BORDER }}
-            onBlur={e   => { e.currentTarget.style.border = (error || uploadErr) ? '1px solid rgba(239,68,68,0.55)' : BORDER }}
+            onBlur={e   => { e.currentTarget.style.border = (error || uploadErr) ? '1px solid var(--k-red-line)' : BORDER }}
           />
           {/* Upload button */}
           <button
@@ -258,7 +258,7 @@ export function MediaUploadField({
             disabled={disabled || isUploading}
             title={`Upload ${type === 'image' ? 'image' : 'video'}`}
             className="flex-shrink-0 flex h-[34px] w-[34px] items-center justify-center rounded-lg transition-all disabled:opacity-40 hover:opacity-80"
-            style={{ background: 'rgba(0,87,184,0.15)', border: '1px solid rgba(0,87,184,0.30)', color: '#0057b8' }}
+            style={{ background: 'var(--k-tint)', border: '1px solid var(--k-blue-line)', color: 'var(--k-link)' }}
           >
             {isUploading
               ? <Spinner size={13} />
@@ -268,14 +268,14 @@ export function MediaUploadField({
         {/* Compact upload progress */}
         {uploading && (
           <div className="flex items-center gap-1.5 rounded-md px-2 py-1"
-            style={{ background: 'rgba(0,87,184,0.08)', border: '1px solid rgba(0,87,184,0.18)' }}>
+            style={{ background: 'var(--k-tint)', border: '1px solid var(--k-blue-line)' }}>
             <Spinner size={10} className="flex-shrink-0" />
-            <p className="flex-1 text-[10px] font-medium" style={{ color: 'rgba(255,255,255,0.7)' }}>
+            <p className="flex-1 text-xs font-medium" style={{ color: 'var(--k-ink2)' }}>
               {`Uploading… ${vidProgress}%`}
             </p>
             <button type="button" onClick={cancelUpload}
-              className="flex-shrink-0 text-[10px] font-semibold transition-opacity hover:opacity-70"
-              style={{ color: 'rgba(255,255,255,0.45)' }}>
+              className="flex-shrink-0 text-xs font-semibold transition-opacity hover:opacity-70"
+              style={{ color: 'var(--k-mute)' }}>
               Cancel
             </button>
           </div>
@@ -284,9 +284,9 @@ export function MediaUploadField({
         {(error || uploadErr) && (
           <motion.div initial={{ opacity: 0, y: -2 }} animate={{ opacity: 1, y: 0 }}
             className="flex items-start gap-1 rounded-md px-2 py-1"
-            style={{ background: 'rgba(239,68,68,0.08)', border: '1px solid rgba(239,68,68,0.20)' }}>
-            <AlertCircle size={10} className="mt-0.5 flex-shrink-0" style={{ color: '#EF4444' }} />
-            <p className="text-[10px] leading-snug break-all" style={{ color: '#EF4444' }}>
+            style={{ background: 'var(--k-red-bg)', border: '1px solid var(--k-red-line)' }}>
+            <AlertCircle size={10} className="mt-0.5 flex-shrink-0" style={{ color: 'var(--k-red)' }} />
+            <p className="text-xs leading-snug break-all" style={{ color: 'var(--k-red)' }}>
               {uploadErr ?? error}
             </p>
           </motion.div>
@@ -310,14 +310,14 @@ export function MediaUploadField({
       {/* Label */}
       {label && (
         <div>
-          <p className="text-sm font-semibold text-white">{label}</p>
-          {hint && <p className="mt-0.5 text-xs" style={{ color: 'rgba(255,255,255,0.4)' }}>{hint}</p>}
+          <p className="text-sm font-semibold text-k-ink">{label}</p>
+          {hint && <p className="mt-0.5 text-xs" style={{ color: 'var(--k-mute)' }}>{hint}</p>}
         </div>
       )}
 
       {/* Tab bar */}
       <div className="flex gap-1 rounded-xl p-1"
-        style={{ background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.06)' }}>
+        style={{ background: 'var(--k-raise)', border: '1px solid var(--k-line)' }}>
         {(['url', 'upload'] as const).map(t => (
           <button
             key={t}
@@ -326,9 +326,9 @@ export function MediaUploadField({
             disabled={disabled}
             className="flex flex-1 items-center justify-center gap-1.5 rounded-lg py-1.5 text-xs font-semibold transition-all"
             style={{
-              background: tab === t ? 'rgba(0,87,184,0.18)' : 'transparent',
-              color: tab === t ? '#0057b8' : 'rgba(255,255,255,0.45)',
-              border: tab === t ? '1px solid rgba(0,87,184,0.30)' : '1px solid transparent',
+              background: tab === t ? 'var(--k-tint)' : 'transparent',
+              color: tab === t ? 'var(--k-link)' : 'var(--k-mute)',
+              border: tab === t ? '1px solid var(--k-blue-line)' : '1px solid transparent',
             }}>
             {t === 'url' ? <Link size={11} /> : <Upload size={11} />}
             {t === 'url' ? 'Paste URL' : 'Upload file'}
@@ -345,7 +345,7 @@ export function MediaUploadField({
             transition={{ duration: 0.15 }}>
             <div className="relative">
               <Link size={13} className="absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
-                style={{ color: 'rgba(255,255,255,0.25)' }} />
+                style={{ color: 'var(--k-mute)' }} />
               <input
                 value={value}
                 onChange={e => onChange(e.target.value)}
@@ -354,10 +354,10 @@ export function MediaUploadField({
                 className={`${BASE_INPUT} pl-9`}
                 style={{
                   background: DARK_BG,
-                  border: error ? '1px solid rgba(239,68,68,0.55)' : BORDER,
+                  border: error ? '1px solid var(--k-red-line)' : BORDER,
                 }}
                 onFocus={e => { e.currentTarget.style.border = FOCUS_BORDER }}
-                onBlur={e  => { e.currentTarget.style.border = error ? '1px solid rgba(239,68,68,0.55)' : BORDER }}
+                onBlur={e  => { e.currentTarget.style.border = error ? '1px solid var(--k-red-line)' : BORDER }}
               />
             </div>
           </motion.div>
@@ -377,19 +377,19 @@ export function MediaUploadField({
                 onClick={disabled ? undefined : openPicker}
                 className="flex flex-col items-center gap-2 rounded-xl py-6 transition-all cursor-pointer"
                 style={{
-                  border: `1.5px dashed ${dragging ? '#0057b8' : 'rgba(255,255,255,0.12)'}`,
-                  background: dragging ? 'rgba(0,87,184,0.06)' : 'rgba(255,255,255,0.02)',
+                  border: `1.5px dashed ${dragging ? 'var(--k-link)' : 'var(--k-line)'}`,
+                  background: dragging ? 'var(--k-tint)' : 'var(--k-card)',
                 }}>
                 <div className="flex h-11 w-11 items-center justify-center rounded-2xl"
-                  style={{ background: 'rgba(0,87,184,0.10)', border: '1px solid rgba(0,87,184,0.20)' }}>
-                  <TypeIcon size={20} style={{ color: '#0057b8' }} />
+                  style={{ background: 'var(--k-tint)', border: '1px solid var(--k-blue-line)' }}>
+                  <TypeIcon size={20} style={{ color: 'var(--k-link)' }} />
                 </div>
                 <div className="text-center">
-                  <p className="text-sm font-semibold" style={{ color: 'rgba(255,255,255,0.8)' }}>
+                  <p className="text-sm font-semibold" style={{ color: 'var(--k-ink)' }}>
                     Drag & drop or{' '}
-                    <span style={{ color: '#0057b8' }}>browse</span>
+                    <span style={{ color: 'var(--k-link)' }}>browse</span>
                   </p>
-                  <p className="mt-0.5 text-xs" style={{ color: 'rgba(255,255,255,0.35)' }}>{hints}</p>
+                  <p className="mt-0.5 text-xs" style={{ color: 'var(--k-mute)' }}>{hints}</p>
                 </div>
               </div>
             )}
@@ -397,28 +397,28 @@ export function MediaUploadField({
             {/* Uploading state */}
             {uploading && (
               <div className="space-y-2 rounded-xl px-4 py-3"
-                style={{ background: 'rgba(0,87,184,0.07)', border: '1px solid rgba(0,87,184,0.18)' }}>
+                style={{ background: 'var(--k-tint)', border: '1px solid var(--k-blue-line)' }}>
                 <div className="flex items-center gap-3">
                   <Spinner size={16} className="flex-shrink-0" />
                   <div className="flex-1 min-w-0">
-                    <p className="truncate text-xs font-semibold" style={{ color: 'rgba(255,255,255,0.85)' }}>
+                    <p className="truncate text-xs font-semibold" style={{ color: 'var(--k-ink)' }}>
                       Uploading {lastFile?.name}…
                     </p>
-                    <p className="text-[10px]" style={{ color: 'rgba(255,255,255,0.4)' }}>
+                    <p className="text-xs" style={{ color: 'var(--k-mute)' }}>
                       {`${lastFile ? humanSize(lastFile.size) : ''} · ${vidProgress}%`}
                     </p>
                   </div>
                   <button type="button" onClick={cancelUpload}
-                    className="flex-shrink-0 rounded-lg px-2 py-1 text-[10px] font-semibold transition-opacity hover:opacity-70"
-                    style={{ background: 'rgba(255,255,255,0.06)', color: 'rgba(255,255,255,0.55)' }}>
+                    className="flex-shrink-0 rounded-lg px-2 py-1 text-xs font-semibold transition-opacity hover:opacity-70"
+                    style={{ background: 'var(--k-raise)', color: 'var(--k-ink2)' }}>
                     Cancel
                   </button>
                 </div>
                 {/* Upload progress bar */}
-                <div className="h-1 overflow-hidden rounded-full" style={{ background: 'rgba(255,255,255,0.08)' }}>
+                <div className="h-1 overflow-hidden rounded-full" style={{ background: 'var(--k-raise)' }}>
                   <motion.div
                     className="h-full rounded-full"
-                    style={{ background: 'linear-gradient(90deg,#0057b8,#003d80)' }}
+                    style={{ background: 'var(--k-blue)' }}
                     animate={{ width: `${vidProgress}%` }}
                     transition={{ duration: 0.3 }}
                   />
@@ -429,19 +429,19 @@ export function MediaUploadField({
             {/* Success state */}
             {uploadDone && !isUploading && (
               <div className="flex items-center gap-3 rounded-xl px-4 py-3"
-                style={{ background: 'rgba(74,222,128,0.06)', border: '1px solid rgba(74,222,128,0.20)' }}>
-                <CheckCircle2 size={16} className="flex-shrink-0" style={{ color: '#4ADE80' }} />
+                style={{ background: 'var(--k-green-bg)', border: '1px solid var(--k-green-line)' }}>
+                <CheckCircle2 size={16} className="flex-shrink-0" style={{ color: 'var(--k-green)' }} />
                 <div className="flex-1 min-w-0">
-                  <p className="truncate text-xs font-semibold" style={{ color: 'rgba(255,255,255,0.85)' }}>
+                  <p className="truncate text-xs font-semibold" style={{ color: 'var(--k-ink)' }}>
                     {lastFile?.name}
                   </p>
-                  <p className="text-[10px]" style={{ color: 'rgba(255,255,255,0.4)' }}>
+                  <p className="text-xs" style={{ color: 'var(--k-mute)' }}>
                     {lastFile ? humanSize(lastFile.size) : ''} · uploaded
                   </p>
                 </div>
                 <button type="button" onClick={clear}
-                  className="flex-shrink-0 rounded-md p-0.5 transition-colors hover:bg-white/10"
-                  style={{ color: 'rgba(255,255,255,0.35)' }}
+                  className="flex-shrink-0 rounded-md p-0.5 transition-colors hover:bg-k-raise"
+                  style={{ color: 'var(--k-mute)' }}
                   title="Remove file">
                   <X size={12} />
                 </button>
@@ -452,7 +452,7 @@ export function MediaUploadField({
             {uploadDone && !isUploading && (
               <button type="button" onClick={openPicker} disabled={disabled}
                 className="w-full rounded-lg py-1.5 text-xs font-semibold transition-all hover:opacity-80"
-                style={{ background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.08)', color: 'rgba(255,255,255,0.5)' }}>
+                style={{ background: 'var(--k-raise)', border: '1px solid var(--k-line)', color: 'var(--k-mute)' }}>
                 Replace file
               </button>
             )}
@@ -464,7 +464,7 @@ export function MediaUploadField({
       {type === 'image' && value && tab === 'url' && (
         <motion.div initial={{ opacity: 0, scale: 0.97 }} animate={{ opacity: 1, scale: 1 }}
           className="overflow-hidden rounded-xl"
-          style={{ maxWidth: 280, border: '1px solid rgba(255,255,255,0.07)' }}>
+          style={{ maxWidth: 280, border: '1px solid var(--k-line)' }}>
           <img src={value} alt="Preview" className="w-full object-cover" />
         </motion.div>
       )}
@@ -473,7 +473,7 @@ export function MediaUploadField({
       {type === 'image' && value && uploadDone && (
         <motion.div initial={{ opacity: 0, scale: 0.97 }} animate={{ opacity: 1, scale: 1 }}
           className="overflow-hidden rounded-xl"
-          style={{ maxWidth: 280, border: '1px solid rgba(255,255,255,0.07)' }}>
+          style={{ maxWidth: 280, border: '1px solid var(--k-line)' }}>
           <img src={value} alt="Preview" className="w-full object-cover" />
         </motion.div>
       )}
@@ -482,7 +482,7 @@ export function MediaUploadField({
       {(error || uploadErr) && (
         <motion.div initial={{ opacity: 0, y: -4 }} animate={{ opacity: 1, y: 0 }}
           className="flex items-center gap-1.5 text-xs"
-          style={{ color: '#EF4444' }}>
+          style={{ color: 'var(--k-red)' }}>
           <AlertCircle size={12} />
           {uploadErr ?? error}
         </motion.div>

@@ -117,34 +117,34 @@ export function QuizEditor({ lessonId, onClose }: Props) {
 
   if (isLoading) {
     return (
-      <div className="flex items-center gap-2 p-6 text-sm" style={{ color: 'rgba(255,255,255,0.45)' }}>
+      <div className="flex items-center gap-2 p-6 text-sm" style={{ color: 'var(--k-mute)' }}>
         <Spinner size={14} />Loading quiz…
       </div>
     )
   }
 
   return (
-    <div className="space-y-4 rounded-2xl p-4" style={{ background: 'rgba(255,255,255,0.025)', border: '1px solid rgba(255,255,255,0.07)' }}>
+    <div className="space-y-4 rounded-2xl p-4" style={{ background: 'var(--k-card)', border: '1px solid var(--k-line)' }}>
 
       {/* Header */}
       <div className="flex items-center justify-between">
-        <h3 className="text-sm font-bold text-white">Quiz Editor</h3>
+        <h3 className="text-sm font-bold text-k-ink">Quiz Editor</h3>
         <div className="flex items-center gap-2">
           {existing && (
             <button onClick={handleDelete} disabled={delQuiz.isPending}
-              className="flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-semibold transition-colors hover:bg-red-500/10"
-              style={{ color: '#EF4444', border: '1px solid rgba(239,68,68,0.2)' }}>
+              className="flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-semibold transition-colors hover:bg-k-red-bg"
+              style={{ color: 'var(--k-red)', border: '1px solid var(--k-red-line)' }}>
               <Trash2 size={12} />Delete quiz
             </button>
           )}
           <button onClick={onClose}
-            className="rounded-lg px-2.5 py-1.5 text-xs font-semibold transition-colors hover:bg-white/[0.08]"
-            style={{ color: 'rgba(255,255,255,0.5)', border: '1px solid rgba(255,255,255,0.08)' }}>
+            className="rounded-lg px-2.5 py-1.5 text-xs font-semibold transition-colors hover:bg-k-raise"
+            style={{ color: 'var(--k-mute)', border: '1px solid var(--k-line)' }}>
             Cancel
           </button>
           <button onClick={handleSave} disabled={upsert.isPending}
             className="flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold text-white transition-all disabled:opacity-60"
-            style={{ background: 'linear-gradient(135deg, #0057b8, #003d80)' }}>
+            style={{ background: 'var(--k-blue)' }}>
             {upsert.isPending ? <Spinner size={12} /> : <Save size={12} />}
             Save quiz
           </button>
@@ -154,25 +154,25 @@ export function QuizEditor({ lessonId, onClose }: Props) {
       {/* Settings row */}
       <div className="grid grid-cols-2 gap-3">
         <label className="space-y-1">
-          <span className="text-[11px] font-semibold uppercase tracking-widest" style={{ color: 'rgba(255,255,255,0.4)' }}>
+          <span className="text-[13px] font-semibold" style={{ color: 'var(--k-ink2)' }}>
             Pass threshold (%)
           </span>
           <input
             type="number" min={0} max={100} value={passPercent}
             onChange={e => setPassPercent(Number(e.target.value))}
-            className="w-full rounded-xl px-3 py-2 text-sm text-white outline-none transition-colors focus:ring-1"
-            style={{ background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(255,255,255,0.1)' }}
+            className="w-full rounded-xl px-3 py-2 text-sm text-k-ink outline-none transition-colors focus:ring-1"
+            style={{ background: 'var(--k-card)', border: '1px solid var(--k-line)' }}
           />
         </label>
         <label className="space-y-1">
-          <span className="text-[11px] font-semibold uppercase tracking-widest" style={{ color: 'rgba(255,255,255,0.4)' }}>
+          <span className="text-[13px] font-semibold" style={{ color: 'var(--k-ink2)' }}>
             Time limit (mins, optional)
           </span>
           <input
             type="number" min={1} placeholder="No limit" value={timeLimit}
             onChange={e => setTimeLimit(e.target.value)}
-            className="w-full rounded-xl px-3 py-2 text-sm text-white outline-none transition-colors focus:ring-1"
-            style={{ background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(255,255,255,0.1)' }}
+            className="w-full rounded-xl px-3 py-2 text-sm text-k-ink outline-none transition-colors focus:ring-1"
+            style={{ background: 'var(--k-card)', border: '1px solid var(--k-line)' }}
           />
         </label>
       </div>
@@ -197,11 +197,11 @@ export function QuizEditor({ lessonId, onClose }: Props) {
 
       {/* Add question buttons */}
       <div className="flex items-center gap-2 pt-1">
-        <span className="text-[11px]" style={{ color: 'rgba(255,255,255,0.3)' }}>Add:</span>
+        <span className="text-xs" style={{ color: 'var(--k-mute)' }}>Add:</span>
         {(['mcq', 'true_false', 'short'] as QuestionType[]).map(t => (
           <button key={t} onClick={() => addQuestion(t)}
-            className="flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-[11px] font-semibold transition-colors hover:bg-white/[0.08]"
-            style={{ color: 'rgba(255,255,255,0.5)', border: '1px solid rgba(255,255,255,0.08)' }}>
+            className="flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-semibold transition-colors hover:bg-k-raise"
+            style={{ color: 'var(--k-mute)', border: '1px solid var(--k-line)' }}>
             <Plus size={10} />
             {t === 'mcq' ? 'Multiple choice' : t === 'true_false' ? 'True/False' : 'Short answer'}
           </button>
@@ -228,31 +228,31 @@ function QuestionCard({ index, total, question: q, expanded, onToggle, onUpdate,
   const isEmpty = !q.text.trim()
 
   return (
-    <div className="rounded-xl overflow-hidden" style={{ border: `1px solid ${isEmpty && expanded ? 'rgba(239,68,68,0.3)' : 'rgba(255,255,255,0.07)'}` }}>
+    <div className="rounded-xl overflow-hidden" style={{ border: `1px solid ${isEmpty && expanded ? 'var(--k-red-line)' : 'var(--k-line)'}` }}>
       {/* Row header */}
       <div className="flex items-center gap-2 px-3 py-2.5"
-        style={{ background: expanded ? 'rgba(255,255,255,0.04)' : 'rgba(255,255,255,0.02)', cursor: 'pointer' }}
+        style={{ background: expanded ? 'var(--k-raise)' : 'var(--k-card)', cursor: 'pointer' }}
         onClick={onToggle}>
-        <GripVertical size={12} style={{ color: 'rgba(255,255,255,0.2)' }} />
-        <span className="flex h-5 w-5 flex-shrink-0 items-center justify-center rounded-full text-[10px] font-bold"
-          style={{ background: 'rgba(0,87,184,0.15)', color: '#0057b8' }}>
+        <GripVertical size={12} style={{ color: 'var(--k-mute)' }} />
+        <span className="flex h-5 w-5 flex-shrink-0 items-center justify-center rounded-full text-xs font-bold"
+          style={{ background: 'var(--k-tint)', color: 'var(--k-link)' }}>
           {index + 1}
         </span>
-        <span className="flex-1 truncate text-xs" style={{ color: q.text ? 'rgba(255,255,255,0.75)' : 'rgba(255,255,255,0.3)' }}>
+        <span className="flex-1 truncate text-xs" style={{ color: q.text ? 'var(--k-ink2)' : 'var(--k-mute)' }}>
           {q.text || `Question ${index + 1} — ${q.type}`}
         </span>
-        {isEmpty && <AlertTriangle size={11} style={{ color: '#EF4444' }} />}
+        {isEmpty && <AlertTriangle size={11} style={{ color: 'var(--k-red)' }} />}
         <div className="flex items-center gap-0.5" onClick={e => e.stopPropagation()}>
           <button onClick={onMoveUp} disabled={index === 0}
-            className="rounded p-0.5 transition-colors hover:bg-white/[0.08] disabled:opacity-20"
-            style={{ color: 'rgba(255,255,255,0.4)' }}><ChevronUp size={12} /></button>
+            className="rounded p-0.5 transition-colors hover:bg-k-raise disabled:opacity-20"
+            style={{ color: 'var(--k-mute)' }}><ChevronUp size={12} /></button>
           <button onClick={onMoveDown} disabled={index === total - 1}
-            className="rounded p-0.5 transition-colors hover:bg-white/[0.08] disabled:opacity-20"
-            style={{ color: 'rgba(255,255,255,0.4)' }}><ChevronDown size={12} /></button>
-          <button onClick={onRemove} className="rounded p-0.5 transition-colors hover:bg-red-500/10"
-            style={{ color: 'rgba(239,68,68,0.5)' }}><Trash2 size={12} /></button>
+            className="rounded p-0.5 transition-colors hover:bg-k-raise disabled:opacity-20"
+            style={{ color: 'var(--k-mute)' }}><ChevronDown size={12} /></button>
+          <button onClick={onRemove} className="rounded p-0.5 transition-colors hover:bg-k-red-bg"
+            style={{ color: 'var(--k-red)' }}><Trash2 size={12} /></button>
         </div>
-        {expanded ? <ChevronUp size={12} style={{ color: 'rgba(255,255,255,0.3)' }} /> : <ChevronDown size={12} style={{ color: 'rgba(255,255,255,0.3)' }} />}
+        {expanded ? <ChevronUp size={12} style={{ color: 'var(--k-mute)' }} /> : <ChevronDown size={12} style={{ color: 'var(--k-mute)' }} />}
       </div>
 
       {/* Expanded body */}
@@ -262,23 +262,23 @@ function QuestionCard({ index, total, question: q, expanded, onToggle, onUpdate,
             initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }}
             exit={{ height: 0, opacity: 0 }} transition={{ duration: 0.18 }}
             className="overflow-hidden">
-            <div className="space-y-3 border-t p-3" style={{ borderColor: 'rgba(255,255,255,0.06)' }}>
+            <div className="space-y-3 border-t p-3" style={{ borderColor: 'var(--k-line)' }}>
 
               {/* Question text */}
               <label className="block space-y-1">
-                <span className="text-[11px] font-semibold uppercase tracking-widest" style={{ color: 'rgba(255,255,255,0.4)' }}>Question</span>
+                <span className="text-[13px] font-semibold" style={{ color: 'var(--k-ink2)' }}>Question</span>
                 <textarea rows={2} value={q.text}
                   onChange={e => onUpdate({ text: e.target.value })}
                   placeholder="Enter question text…"
-                  className="w-full resize-none rounded-xl px-3 py-2 text-sm text-white outline-none"
-                  style={{ background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(255,255,255,0.1)' }}
+                  className="w-full resize-none rounded-xl px-3 py-2 text-sm text-k-ink outline-none"
+                  style={{ background: 'var(--k-card)', border: '1px solid var(--k-line)' }}
                 />
               </label>
 
               {/* Choices — MCQ */}
               {q.type === 'mcq' && (
                 <div className="space-y-2">
-                  <span className="text-[11px] font-semibold uppercase tracking-widest" style={{ color: 'rgba(255,255,255,0.4)' }}>
+                  <span className="text-[13px] font-semibold" style={{ color: 'var(--k-ink2)' }}>
                     Choices (click radio to mark correct)
                   </span>
                   {q.choices.map((c, ci) => (
@@ -287,10 +287,10 @@ function QuestionCard({ index, total, question: q, expanded, onToggle, onUpdate,
                         onClick={() => onUpdate({ correctAnswer: String(ci) })}
                         className="flex h-5 w-5 flex-shrink-0 items-center justify-center rounded-full transition-all"
                         style={{
-                          background: q.correctAnswer === String(ci) ? '#22C55E' : 'transparent',
-                          border: `2px solid ${q.correctAnswer === String(ci) ? '#22C55E' : 'rgba(255,255,255,0.2)'}`,
-                        }}>
-                        {q.correctAnswer === String(ci) && <Check size={9} className="text-white" />}
+                          background: q.correctAnswer === String(ci) ? 'var(--k-green-fill)' : 'transparent',
+                          border: `2px solid ${q.correctAnswer === String(ci) ? 'var(--k-green)' : 'var(--k-line)'}`,
+                         color: q.correctAnswer === String(ci) ? '#fff' : undefined }}>
+                        {q.correctAnswer === String(ci) && <Check size={9} className="text-k-ink" />}
                       </button>
                       <input value={c}
                         onChange={e => {
@@ -299,14 +299,14 @@ function QuestionCard({ index, total, question: q, expanded, onToggle, onUpdate,
                           onUpdate({ choices })
                         }}
                         placeholder={`Choice ${ci + 1}`}
-                        className="flex-1 rounded-xl px-3 py-1.5 text-sm text-white outline-none"
-                        style={{ background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(255,255,255,0.08)' }}
+                        className="flex-1 rounded-xl px-3 py-1.5 text-sm text-k-ink outline-none"
+                        style={{ background: 'var(--k-card)', border: '1px solid var(--k-line)' }}
                       />
                     </div>
                   ))}
                   <button onClick={() => onUpdate({ choices: [...q.choices, ''] })}
-                    className="flex items-center gap-1 text-[11px] transition-opacity hover:opacity-70"
-                    style={{ color: '#0057b8' }}>
+                    className="flex items-center gap-1 text-xs transition-opacity hover:opacity-70"
+                    style={{ color: 'var(--k-link)' }}>
                     <Plus size={10} />Add choice
                   </button>
                 </div>
@@ -315,13 +315,13 @@ function QuestionCard({ index, total, question: q, expanded, onToggle, onUpdate,
               {/* True/False */}
               {q.type === 'true_false' && (
                 <div className="flex items-center gap-3">
-                  <span className="text-[11px] font-semibold uppercase tracking-widest" style={{ color: 'rgba(255,255,255,0.4)' }}>Correct:</span>
+                  <span className="text-[13px] font-semibold" style={{ color: 'var(--k-ink2)' }}>Correct:</span>
                   {[['0', 'True'], ['1', 'False']].map(([val, label]) => (
                     <button key={val} onClick={() => onUpdate({ correctAnswer: val })}
                       className="flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold transition-colors"
                       style={q.correctAnswer === val
-                        ? { background: 'rgba(34,197,94,0.15)', border: '1px solid rgba(34,197,94,0.4)', color: '#22C55E' }
-                        : { background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.08)', color: 'rgba(255,255,255,0.5)' }}>
+                        ? { background: 'var(--k-green-bg)', border: '1px solid var(--k-green-line)', color: 'var(--k-green)' }
+                        : { background: 'var(--k-raise)', border: '1px solid var(--k-line)', color: 'var(--k-mute)' }}>
                       {q.correctAnswer === val && <Check size={10} />}
                       {label}
                     </button>
@@ -332,12 +332,12 @@ function QuestionCard({ index, total, question: q, expanded, onToggle, onUpdate,
               {/* Short answer */}
               {q.type === 'short' && (
                 <label className="block space-y-1">
-                  <span className="text-[11px] font-semibold uppercase tracking-widest" style={{ color: 'rgba(255,255,255,0.4)' }}>Expected answer (case-insensitive match)</span>
+                  <span className="text-[13px] font-semibold" style={{ color: 'var(--k-ink2)' }}>Expected answer (case-insensitive match)</span>
                   <input value={q.correctAnswer}
                     onChange={e => onUpdate({ correctAnswer: e.target.value })}
                     placeholder="Expected answer…"
-                    className="w-full rounded-xl px-3 py-1.5 text-sm text-white outline-none"
-                    style={{ background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(255,255,255,0.1)' }}
+                    className="w-full rounded-xl px-3 py-1.5 text-sm text-k-ink outline-none"
+                    style={{ background: 'var(--k-card)', border: '1px solid var(--k-line)' }}
                   />
                 </label>
               )}
@@ -345,20 +345,20 @@ function QuestionCard({ index, total, question: q, expanded, onToggle, onUpdate,
               {/* Points + explanation row */}
               <div className="grid grid-cols-2 gap-3">
                 <label className="space-y-1">
-                  <span className="text-[11px] font-semibold uppercase tracking-widest" style={{ color: 'rgba(255,255,255,0.4)' }}>Points</span>
+                  <span className="text-[13px] font-semibold" style={{ color: 'var(--k-ink2)' }}>Points</span>
                   <input type="number" min={1} value={q.points}
                     onChange={e => onUpdate({ points: Math.max(1, parseInt(e.target.value, 10) || 1) })}
-                    className="w-full rounded-xl px-3 py-1.5 text-sm text-white outline-none"
-                    style={{ background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(255,255,255,0.1)' }}
+                    className="w-full rounded-xl px-3 py-1.5 text-sm text-k-ink outline-none"
+                    style={{ background: 'var(--k-card)', border: '1px solid var(--k-line)' }}
                   />
                 </label>
                 <label className="space-y-1">
-                  <span className="text-[11px] font-semibold uppercase tracking-widest" style={{ color: 'rgba(255,255,255,0.4)' }}>Explanation (optional)</span>
+                  <span className="text-[13px] font-semibold" style={{ color: 'var(--k-ink2)' }}>Explanation (optional)</span>
                   <input value={q.explanation ?? ''}
                     onChange={e => onUpdate({ explanation: e.target.value })}
                     placeholder="Shown after submission…"
-                    className="w-full rounded-xl px-3 py-1.5 text-sm text-white outline-none"
-                    style={{ background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(255,255,255,0.1)' }}
+                    className="w-full rounded-xl px-3 py-1.5 text-sm text-k-ink outline-none"
+                    style={{ background: 'var(--k-card)', border: '1px solid var(--k-line)' }}
                   />
                 </label>
               </div>

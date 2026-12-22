@@ -11,77 +11,54 @@
    student's earlier meetings, a request opened with the 7-day check, and the
    inbox with a tab for where each stands (Converted among them).
 ───────────────────────────────────────────────────────────── */
-import { useEffect, useState } from 'react'
-import { CalendarClock, CalendarPlus, ChevronRight, Loader2, Search, ShieldAlert, X } from 'lucide-react'
+import { useState } from 'react'
+import { CalendarClock, X } from 'lucide-react'
 import { useToast } from '@/store/ui.store'
+import { useSettled } from '@/hooks/useSettled'
+import { isoToDatetimeLocal } from '@/lib/timezone'
 import {
   csError, useAskForMeeting, useMeetingRequestReview, useMeetingStudents, useMyMeetingRequests, useStudentMeetingHistory, useTakeBackRequest,
   type Eligibility, type MeetingRequest, type MeetingStudent,
 } from '@/lib/api/csMeetings'
+import { AREA } from '@/components/ui/pageParts'
+import { DataGrid, KButton, KDialog, KEmpty, KField, KIconButton, KInput, KNotice, KSearch, KSelect, KStatus, KTabs, ask, type GridColumn, type KTone } from '@/components/kit'
 
 export const MEETING_CATEGORIES: Array<[string, string]> = [['course_pitch', 'Course Pitch'], ['overview', 'Overview'], ['course_upgrade', 'Course Upgradation'], ['overall_assessment', 'Overall Assessment'], ['other', 'Other']]
 const CATEGORY_LABEL: Record<string, string> = Object.fromEntries(MEETING_CATEGORIES)
 /** The courses a Course Upgradation meeting is about (the CS Portal's course products). */
 export const UPGRADE_COURSES = ['DWT', 'MSNR', 'DSLP', 'DSLP PRO', 'DQMP', 'DGMP']
-export const categoryText = (category: string, course: string) => (category === 'course_upgrade' && course ? `Course Upgradation · ${course}` : CATEGORY_LABEL[category] || '')
+export const categoryText = (category: string, course: string) => (category === 'course_upgrade' && course ? `Course Upgradation, ${course}` : CATEGORY_LABEL[category] || '')
 export const STAGE_LABEL: Record<string, string> = { interested: 'Interested', follow_up: 'Follow-up', meeting_with: 'Meeting with mentor', revision: 'Revision', not_interested: 'Not interested' }
-const STAGE_TONE: Record<string, [string, string]> = {
-  interested: ['rgba(52,211,153,0.14)', '#34D399'], follow_up: ['rgba(251,191,36,0.14)', '#FBBF24'], meeting_with: ['rgba(129,140,248,0.16)', '#A5B4FC'],
-  revision: ['rgba(56,189,248,0.14)', '#7DD3FC'], not_interested: ['rgba(255,255,255,0.07)', 'rgba(255,255,255,0.6)'],
-}
+const STAGE_TONE: Record<string, KTone> = { interested: 'green', follow_up: 'amber', meeting_with: 'blue', revision: 'blue', not_interested: 'grey' }
 export function StageBadge({ stage, title }: { stage: string; title?: string }) {
   if (!stage) return null
-  const [bg, color] = STAGE_TONE[stage] ?? STAGE_TONE['not_interested']!
-  return <span title={title || undefined} className="whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-semibold" style={{ background: bg, color }}>{STAGE_LABEL[stage] ?? stage}</span>
+  return <span title={title || undefined}><KStatus tone={STAGE_TONE[stage] ?? 'grey'}>{STAGE_LABEL[stage] ?? stage}</KStatus></span>
 }
 
 /** Where a request stands (the CS Portal's viewsOf) — its tab and badge. */
-export const VIEWS: Array<[string, string, string, string]> = [
-  ['needs_review', 'Needs review', 'rgba(251,191,36,0.14)', '#FBBF24'],
-  ['escalated', 'Escalated', 'rgba(251,146,60,0.15)', '#FB923C'],
-  ['scheduled', 'Scheduled', 'rgba(96,165,250,0.14)', '#60A5FA'],
-  ['held', 'Held', 'rgba(255,255,255,0.08)', 'rgba(255,255,255,0.7)'],
-  ['follow_up', 'Follow-up', 'rgba(167,139,250,0.15)', '#A78BFA'],
-  ['converted', 'Converted', 'rgba(52,211,153,0.15)', '#34D399'],
-  ['blocked', 'Blocked', 'rgba(248,113,113,0.14)', '#F87171'],
-  ['rejected', 'Rejected', 'rgba(248,113,113,0.14)', '#F87171'],
-  ['cancelled', 'Taken back', 'rgba(255,255,255,0.07)', 'rgba(255,255,255,0.55)'],
-  ['meeting_cancelled', 'Meeting cancelled', 'rgba(248,113,113,0.14)', '#F87171'],
+export const VIEWS: Array<[string, string, KTone]> = [
+  ['needs_review', 'Needs review', 'amber'], ['escalated', 'Escalated', 'amber'], ['scheduled', 'Scheduled', 'blue'], ['held', 'Held', 'grey'], ['follow_up', 'Follow-up', 'amber'],
+  ['converted', 'Converted', 'green'], ['blocked', 'Blocked', 'red'], ['rejected', 'Rejected', 'red'], ['cancelled', 'Taken back', 'grey'], ['meeting_cancelled', 'Meeting cancelled', 'red'],
 ]
-const VIEW = Object.fromEntries(VIEWS.map(([k, l, bg, c]) => [k, { l, bg, c }]))
+const VIEW = Object.fromEntries(VIEWS.map(([k, l, t]) => [k, { l, t }]))
+const viewLabel = (view: string) => VIEW[view]?.l ?? view
 export function ViewBadge({ view }: { view: string }) {
-  const v = VIEW[view] ?? { l: view, bg: 'rgba(255,255,255,0.07)', c: 'rgba(255,255,255,0.6)' }
-  return <span className="whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-semibold" style={{ background: v.bg, color: v.c }}>{v.l}</span>
+  return <KStatus tone={VIEW[view]?.t ?? 'grey'}>{viewLabel(view)}</KStatus>
 }
-const STATUS_TEXT: Record<string, string> = { pending: 'Waiting for the CS', booking: 'Booking…', approved: 'Approved', rejected: 'Rejected', cancelled: 'Taken back', blocked: 'Blocked — 7-day rule' }
+const STATUS_TEXT: Record<string, string> = { pending: 'Waiting for the CS', booking: 'Booking', approved: 'Approved', rejected: 'Rejected', cancelled: 'Taken back', blocked: 'Blocked by the 7-day rule' }
 
 /** Online, in person (where), or left to the CS to confirm with the student. */
 export const modeText = (r: Pick<MeetingRequest, 'mode' | 'in_person' | 'location'>, withPlace = true) =>
-  r.mode === 'cs' ? 'CS to confirm online or in person' : r.in_person ? (withPlace && r.location ? `in person — ${r.location}` : 'in person') : 'online'
+  r.mode === 'cs' ? 'CS to confirm online or in person' : r.in_person ? (withPlace && r.location ? `in person at ${r.location}` : 'in person') : 'online'
 /** The CS Portal works in Dubai time. */
 export const when = (iso?: string | null) => (iso ? new Date(iso).toLocaleString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', hour12: true, timeZone: 'Asia/Dubai' }) : '—')
 
-export const muted = { color: 'rgba(255,255,255,0.45)' }
-export const field = 'w-full rounded-lg border border-white/10 bg-transparent px-3 py-2 text-sm text-white outline-none placeholder:text-white/30 focus:border-white/25'
-const panel = { background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.08)' }
+/** The same moment as the table sorts and filters it. */
+export const dubaiAt = (iso?: string | null) => (iso ? isoToDatetimeLocal(iso, 'Asia/Dubai') : '')
+const sentence = (s: string) => s.charAt(0).toUpperCase() + s.slice(1)
 
-function Modal({ onClose, children, label }: { onClose: () => void; children: React.ReactNode; label: string }) {
-  useEffect(() => {
-    const k = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose() }
-    window.addEventListener('keydown', k)
-    return () => window.removeEventListener('keydown', k)
-  }, [onClose])
-  return (
-    <div className="fixed inset-0 z-[70] flex items-end justify-center bg-black/60 sm:items-center sm:p-4" onClick={onClose}>
-      <div role="dialog" aria-label={label} className="relative max-h-[92dvh] w-full max-w-lg space-y-3 overflow-y-auto rounded-t-2xl border border-white/10 bg-[#0d1117] p-5 sm:rounded-2xl" onClick={e => e.stopPropagation()}>
-        <button type="button" onClick={onClose} aria-label="Close" className="absolute right-3 top-3 rounded-lg p-1.5 text-white/50 hover:bg-white/5"><X size={16} /></button>
-        {children}
-      </div>
-    </div>
-  )
-}
 const Row = ({ label, children }: { label: string; children: React.ReactNode }) => (
-  <div className="flex items-start justify-between gap-3 py-1 text-sm"><span style={muted}>{label}</span><span className="text-right font-medium text-white">{children}</span></div>
+  <div className="flex items-start justify-between gap-4 py-1"><dt className="flex-none text-k-mute">{label}</dt><dd className="min-w-0 break-words text-right font-medium">{children}</dd></div>
 )
 
 /** A student's earlier meetings — held (with how it went) and asked for. */
@@ -90,74 +67,61 @@ export function StudentMeetingHistory({ studentId }: { studentId: string | null 
   if (!studentId) return null
   const list = q.data?.meetings ?? []
   return (
-    <div className="rounded-xl p-3" style={panel}>
-      <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-wide" style={muted}>Previous meetings</p>
-      {q.isLoading ? <p className="text-xs" style={muted}>Loading…</p>
-        : q.isError ? <p className="text-xs text-rose-400">{csError(q.error, 'Could not load them')}</p>
-        : !list.length ? <p className="text-xs" style={muted}>No meetings with this student yet.</p>
+    <section>
+      <h3 className="mb-1.5 font-bold">Previous meetings</h3>
+      {q.isLoading ? <p className="text-k-mute">Loading</p>
+        : q.isError ? <p className="text-k-red">{csError(q.error, 'Could not load them')}</p>
+        : !list.length ? <p className="text-k-mute">No meetings with this student yet.</p>
         : (
-          <ul className="max-h-40 space-y-1.5 overflow-auto text-xs">
+          <ul className="max-h-52 divide-y divide-k-line overflow-auto rounded-[10px] border border-k-line px-3">
             {list.map((m, i) => (
-              <li key={i} className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
-                <span className="font-medium text-white/85">{when(m.at)}</span>
-                <span className="text-white/65">{m.mentor || 'A mentor'}</span>
-                {categoryText(m.category, m.course) && <span className="rounded px-1.5 text-[11px]" style={{ background: 'rgba(167,139,250,0.14)', color: '#C4B5FD' }}>{categoryText(m.category, m.course)}</span>}
-                {m.kind === 'held' ? (m.outcome ? <StageBadge stage={m.outcome} /> : <span className="rounded px-1.5 text-[11px]" style={{ background: 'rgba(52,211,153,0.14)', color: '#34D399' }}>held</span>)
-                  : <span className="rounded px-1.5 text-[11px]" style={{ background: 'rgba(255,255,255,0.07)', color: 'rgba(255,255,255,0.65)' }}>{STATUS_TEXT[m.status ?? ''] ?? m.status}</span>}
-                {(m.remark || m.reason) && <span className="w-full" style={muted}>{m.remark || m.reason}</span>}
+              <li key={i} className="py-2">
+                <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                  <b>{when(m.at)}</b><span className="text-k-ink2">{m.mentor || 'A mentor'}</span>
+                  {m.kind === 'held' ? (m.outcome ? <StageBadge stage={m.outcome} /> : <KStatus tone="green">Held</KStatus>) : <KStatus tone="grey">{STATUS_TEXT[m.status ?? ''] ?? m.status}</KStatus>}
+                </div>
+                {categoryText(m.category, m.course) && <p className="text-[13px] text-k-mute">{categoryText(m.category, m.course)}</p>}
+                {(m.remark || m.reason) && <p className="break-words text-[13px] text-k-mute">{m.remark || m.reason}</p>}
               </li>
             ))}
           </ul>
         )}
-    </div>
+    </section>
   )
 }
 
+const studentNote = (s: MeetingStudent) => [s.code, s.cs_name && `CS ${s.cs_name}`].filter(Boolean).join(', ')
 /** Any team's student — name, code, email or phone (the CS Portal's students). */
 function StudentPicker({ value, onPick }: { value: MeetingStudent | null; onPick: (s: MeetingStudent | null) => void }) {
   const [q, setQ] = useState('')
-  const [debounced, setDebounced] = useState('')
-  useEffect(() => { const t = setTimeout(() => setDebounced(q.trim()), 250); return () => clearTimeout(t) }, [q])
-  const res = useMeetingStudents(value ? '' : debounced)
+  const asked = useSettled(q.trim(), 250)
+  const res = useMeetingStudents(value ? '' : asked)
   if (value) {
     return (
-      <div className="flex items-center justify-between gap-2 rounded-lg border border-white/10 px-3 py-2">
-        <div className="min-w-0 text-sm">
-          <span className="font-semibold text-white">{value.name}</span>
-          <span className="ml-1.5 text-xs" style={muted}>{[value.code, value.cs_name && `CS ${value.cs_name}`].filter(Boolean).join(' · ')}</span>
-        </div>
-        <button type="button" onClick={() => { onPick(null); setQ('') }} title="Pick another student" className="rounded p-1 text-white/50 hover:bg-white/5"><X size={14} /></button>
+      <div className="flex min-h-11 items-center justify-between gap-2 rounded-[10px] border border-k-line pl-3 pr-1">
+        <p className="min-w-0 break-words"><b>{value.name}</b> <span className="text-[13px] text-k-mute">{studentNote(value)}</span></p>
+        <KIconButton label="Pick another student" onClick={() => { onPick(null); setQ('') }} className="max-md:h-11 max-md:w-11"><X size={15} /></KIconButton>
       </div>
     )
   }
   const list = res.data?.students ?? []
   return (
-    <div className="space-y-1">
-      <div className="relative">
-        <Search size={14} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2" style={muted} />
-        <input value={q} onChange={e => setQ(e.target.value)} placeholder="Search any student — name, code, email or phone" className={`${field} pl-8`} autoFocus />
-      </div>
-      {debounced.length >= 2 && (
-        <ul className="max-h-48 overflow-auto rounded-lg border border-white/10 text-sm">
-          {res.isLoading ? <li className="px-3 py-2" style={muted}>Searching…</li>
-            : res.isError ? <li className="px-3 py-2 text-rose-400">{csError(res.error, 'Could not search')}</li>
-            : !list.length ? <li className="px-3 py-2" style={muted}>No student found.</li>
-            : list.map(s => (
-              <li key={s.id}>
-                <button type="button" className="w-full px-3 py-2 text-left hover:bg-white/5" onClick={() => onPick(s)}>
-                  <span className="font-semibold text-white">{s.name}</span>
-                  <span className="ml-1.5 text-xs" style={muted}>{[s.code, s.cs_name && `CS ${s.cs_name}`].filter(Boolean).join(' · ')}</span>
-                </button>
-              </li>
-            ))}
-        </ul>
+    <div className="grid gap-1.5">
+      <KSearch label="Name, code, email or phone" value={q} onChange={setQ} />
+      {asked.length >= 2 && (
+        <div className="max-h-52 overflow-auto rounded-[10px] border border-k-line">
+          {res.isLoading ? <p className="px-3 py-2.5 text-k-mute">Searching</p>
+            : res.isError ? <p className="px-3 py-2.5 text-k-red">{csError(res.error, 'Could not search')}</p>
+            : !list.length ? <p className="px-3 py-2.5 text-k-mute">No student found.</p>
+            : list.map(s => <button key={s.id} type="button" className="block min-h-11 w-full px-3 py-1.5 text-left hover:bg-k-raise" onClick={() => onPick(s)}><b>{s.name}</b> <span className="text-[13px] text-k-mute">{studentNote(s)}</span></button>)}
+        </div>
       )}
     </div>
   )
 }
 
 /** The mentor asks for a meeting with a student — the CS picks the time. */
-export function RequestMeetingDialog({ onClose }: { onClose: () => void }) {
+export function RequestMeetingDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
   const toast = useToast()
   const send = useAskForMeeting()
   const [student, setStudent] = useState<MeetingStudent | null>(null)
@@ -175,164 +139,130 @@ export function RequestMeetingDialog({ onClose }: { onClose: () => void }) {
         mode: f.mode, location: f.mode === 'offline' ? f.location.trim() : '', notes: f.notes.trim(),
       })
       if (d?.blocked) toast.error('Blocked by the 7-day rule', d.message)
-      else toast.success('Request sent', `${student.cs_name ? `${student.cs_name} (the CS)` : 'The CS'} picks the time — it shows here when it's booked.`)
+      else toast.success('Request sent', `${student.cs_name ? `${student.cs_name} (the CS)` : 'The CS'} picks the time. It shows here once it is booked.`)
       onClose()
     } catch (e) { setErr(csError(e, 'The request could not be sent')) }
   }
+  /* A press outside the box must not lose what was typed. */
+  const leave = async () => { if ((!student && !f.category && !f.notes.trim()) || await ask('Leave without sending? What you typed will be lost.', 'Leave', 'Keep editing')) onClose() }
   return (
-    <Modal onClose={onClose} label="Request a meeting">
-      <div>
-        <p className="flex items-center gap-2 text-lg font-semibold text-white"><CalendarPlus size={18} />Request a meeting</p>
-        <p className="text-sm" style={muted}>The student's CS picks the date and time and approves it in the CS Portal — it's booked then, and shows here.</p>
+    <KDialog open={open} onClose={() => void leave()} title="Request a meeting"
+      footer={<><KButton onClick={onClose}>Cancel</KButton><KButton tone="main" busy={send.isPending} disabled={!ready} onClick={() => void submit()}>Send request</KButton></>}>
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-4">
+        <p className="text-k-mute">The student&apos;s CS picks the date and time and approves it in the CS Portal. It is booked then, and shows here.</p>
+        <div className="grid gap-1.5"><p className="text-[13px] font-semibold">Student</p><StudentPicker value={student} onPick={setStudent} /></div>
+        {student && <StudentMeetingHistory studentId={student.id} />}
+        <div className="grid gap-4 sm:grid-cols-2">
+          <KField label="What is it for">
+            <KSelect value={f.category} onChange={e => set('category', e.target.value)}><option value="">Pick one</option>{MEETING_CATEGORIES.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</KSelect>
+          </KField>
+          {f.category === 'course_upgrade' && (
+            <KField label="Which course">
+              <KSelect value={f.course} onChange={e => set('course', e.target.value)}><option value="">Pick one</option>{UPGRADE_COURSES.map(c => <option key={c} value={c}>{c}</option>)}</KSelect>
+            </KField>
+          )}
+          <KField label="Minutes" hint="From 15 to 180"><KInput type="number" min={15} max={180} step={15} value={f.durationMins} onChange={e => set('durationMins', e.target.value)} /></KField>
+          <KField label="Online or in person">
+            <KSelect value={f.mode} onChange={e => set('mode', e.target.value)}>
+              <option value="online">Online, on Google Meet</option>
+              <option value="offline">In person</option>
+              <option value="cs">Let the CS confirm with the student</option>
+            </KSelect>
+          </KField>
+        </div>
+        {f.mode === 'offline' && <KField label="Where"><KInput value={f.location} onChange={e => set('location', e.target.value)} placeholder="Dubai office, room 2" /></KField>}
+        <KField label="Reason for the request" hint="The CS sees it."><textarea rows={3} className={AREA} value={f.notes} onChange={e => set('notes', e.target.value)} placeholder="Why you want to meet the student" /></KField>
+        {err && <KNotice tone="red">{err}</KNotice>}
       </div>
-      <div className="space-y-1.5"><p className="text-xs font-semibold" style={muted}>Student *</p><StudentPicker value={student} onPick={setStudent} /></div>
-      {student && <StudentMeetingHistory studentId={student.id} />}
-      <div className="grid gap-2 sm:grid-cols-2">
-        <label className="space-y-1 text-xs" style={muted}>What is it for *
-          <select className={field} value={f.category} onChange={e => set('category', e.target.value)} style={{ colorScheme: 'dark' }}>
-            <option value="">Pick…</option>{MEETING_CATEGORIES.map(([k, l]) => <option key={k} value={k}>{l}</option>)}
-          </select>
-        </label>
-        {f.category === 'course_upgrade' && (
-          <label className="space-y-1 text-xs" style={muted}>Which course *
-            <select className={field} value={f.course} onChange={e => set('course', e.target.value)} style={{ colorScheme: 'dark' }}>
-              <option value="">Pick…</option>{UPGRADE_COURSES.map(c => <option key={c} value={c}>{c}</option>)}
-            </select>
-          </label>
-        )}
-        <label className="space-y-1 text-xs" style={muted}>Minutes
-          <input type="number" min={15} max={180} step={15} className={field} value={f.durationMins} onChange={e => set('durationMins', e.target.value)} />
-        </label>
-        <label className={`space-y-1 text-xs ${f.category === 'course_upgrade' ? '' : 'sm:col-span-2'}`} style={muted}>Online or offline
-          <select className={field} value={f.mode} onChange={e => set('mode', e.target.value)} style={{ colorScheme: 'dark' }}>
-            <option value="online">Online — Google Meet</option>
-            <option value="offline">Offline — in person</option>
-            <option value="cs">Let the CS confirm with the student</option>
-          </select>
-        </label>
-        {f.mode === 'offline' && (
-          <label className="space-y-1 text-xs sm:col-span-2" style={muted}>Where *
-            <input className={field} value={f.location} onChange={e => set('location', e.target.value)} placeholder="e.g. Dubai office, room 2" />
-          </label>
-        )}
-        <label className="space-y-1 text-xs sm:col-span-2" style={muted}>Reason for the meeting request *
-          <textarea rows={3} className={field} value={f.notes} onChange={e => set('notes', e.target.value)} placeholder="Why you want to meet the student — the CS sees it" />
-        </label>
-      </div>
-      {err && <p className="text-sm text-rose-400">{err}</p>}
-      <div className="flex justify-end gap-2">
-        <button type="button" onClick={onClose} className="rounded-lg border border-white/10 px-4 py-2 text-sm text-white/80">Cancel</button>
-        <button type="button" disabled={!ready || send.isPending} onClick={submit} className="inline-flex items-center gap-1.5 rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white disabled:opacity-50">
-          {send.isPending && <Loader2 size={14} className="animate-spin" />}Send request
-        </button>
-      </div>
-    </Modal>
+    </KDialog>
   )
 }
 
 /** The automatic 7-day check, worked out now. */
 function EligibilityBox({ e }: { e?: Eligibility }) {
   if (!e) return null
-  const tone = e.blocked ? { background: 'rgba(248,113,113,0.07)', border: '1px solid rgba(248,113,113,0.3)' } : { background: 'rgba(52,211,153,0.06)', border: '1px solid rgba(52,211,153,0.25)' }
   return (
-    <div className="rounded-xl p-3" style={tone}>
-      <p className="mb-1 flex items-center gap-1.5 text-sm font-semibold text-white"><ShieldAlert size={15} style={{ color: e.blocked ? '#F87171' : '#34D399' }} />Automatic eligibility review</p>
-      <Row label="Last meeting">{e.last ? `${e.last.days_ago === 0 ? 'today' : `${e.last.days_ago} day${e.last.days_ago === 1 ? '' : 's'} ago`} · ${e.last.mentor}` : 'none'}</Row>
-      <Row label="7-day rule"><span style={{ color: e.blocked ? '#F87171' : '#34D399' }}>{e.blocked ? 'Blocked' : 'OK'}</span></Row>
-      <Row label="Booked ahead">{e.upcoming?.length ? e.upcoming.map(u => `${when(u.at)} · ${u.mentor}`).join(', ') : 'No'}</Row>
-      <p className="mt-1 text-xs" style={muted}>{e.message}{e.lms_checked === false ? ' (The LMS could not be asked — meetings booked there may be missing.)' : ''}</p>
-    </div>
+    <section className="rounded-[10px] border border-k-line p-3">
+      <div className="mb-1 flex items-center justify-between gap-2"><h3 className="font-bold">7-day rule</h3><KStatus tone={e.blocked ? 'red' : 'green'}>{e.blocked ? 'Blocked' : 'OK'}</KStatus></div>
+      <dl>
+        <Row label="Last meeting">{e.last ? `${e.last.days_ago === 0 ? 'today' : `${e.last.days_ago} day${e.last.days_ago === 1 ? '' : 's'} ago`}, ${e.last.mentor}` : 'None'}</Row>
+        <Row label="Booked ahead">{e.upcoming?.length ? e.upcoming.map(u => `${when(u.at)}, ${u.mentor}`).join('; ') : 'None'}</Row>
+      </dl>
+      <p className="mt-1 text-[13px] text-k-mute">{e.message}{e.lms_checked === false ? ' The LMS could not be asked, so meetings booked there may be missing.' : ''}</p>
+    </section>
   )
 }
 
 /** A request of theirs opened: who, what, their reason, the 7-day check, where it stands; take back one still waiting. */
-export function RequestReviewDialog({ request: initial, onClose, readOnly = false }: { request: MeetingRequest; onClose: () => void; readOnly?: boolean }) {
+export function RequestReviewDialog({ request: initial, open, onClose, readOnly = false }: { request: MeetingRequest; open: boolean; onClose: () => void; readOnly?: boolean }) {
   const toast = useToast()
   const rev = useMeetingRequestReview(initial.id)
   const takeBack = useTakeBackRequest()
+  const [err, setErr] = useState('')
   const r = rev.data?.request ?? initial
   const back = async () => {
-    try { await takeBack.mutateAsync(r.id); toast.success('Taken back'); onClose() } catch (e) { toast.error("Couldn't take it back", csError(e)) }
+    setErr('')
+    try { await takeBack.mutateAsync(r.id); toast.success('Taken back'); onClose() } catch (e) { setErr(csError(e, 'Could not take it back')) }
   }
   return (
-    <Modal onClose={onClose} label="Meeting request">
-      <div className="pr-8">
-        <p className="flex flex-wrap items-center gap-2 text-lg font-semibold text-white"><CalendarClock size={18} />Meeting request <ViewBadge view={r.view || (r.status === 'pending' ? 'needs_review' : r.status)} /></p>
-        <p className="text-sm" style={muted}>{r.number} · asked {when(r.requested_at)}</p>
+    <KDialog side open={open} onClose={onClose} title={`Meeting with ${r.student.name}`}
+      footer={<>{!readOnly && r.status === 'pending' && <KButton tone="danger" busy={takeBack.isPending} onClick={() => void back()}>Take back</KButton>}<KButton onClick={onClose}>Close</KButton></>}>
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-4">
+        <p className="flex flex-wrap items-center gap-2"><ViewBadge view={r.view || (r.status === 'pending' ? 'needs_review' : r.status)} /><span className="text-k-mute">{r.number}, asked {when(r.requested_at)}</span></p>
+        {err && <KNotice tone="red">{err}</KNotice>}
+        {r.escalated && ['pending', 'blocked'].includes(r.status) && <KNotice tone="amber">With the CS Managers. Escalated by {r.escalated.by_name}, {when(r.escalated.at)}.{r.escalated.note ? ` ${r.escalated.note}` : ''}</KNotice>}
+        {r.status === 'blocked' && r.blocked?.reason && <KNotice tone="red">Blocked when asked: {r.blocked.reason}</KNotice>}
+        {r.status === 'approved' && <KNotice tone="green">Booked for {when(r.scheduled_start)} (Dubai){r.decided_by_name ? ` by ${r.decided_by_name}` : ''}.{r.override_reason ? ` Approved anyway by ${r.override_by_name}: ${r.override_reason}` : ''}</KNotice>}
+        {r.status === 'rejected' && <KNotice tone="red">Rejected{r.decided_by_name ? ` by ${r.decided_by_name}` : ''}: {r.reason}</KNotice>}
+        {readOnly && ['pending', 'blocked'].includes(r.status) && <KNotice>Approve or reject it in the CS Portal.</KNotice>}
+        <dl>
+          <Row label="Student">{[r.student.name, r.student.code].filter(Boolean).join(', ')}</Row>
+          {readOnly && <Row label="Requesting mentor">{r.mentor.name}</Row>}
+          <Row label="Their CS">{r.student.cs_name || '—'}</Row>
+          <Row label="For">{categoryText(r.category, r.course) || '—'}</Row>
+          <Row label="Length">{r.duration_mins} min</Row>
+          <Row label="Where">{sentence(modeText(r))}</Row>
+        </dl>
+        {r.notes && <section><h3 className="mb-1 font-bold">{readOnly ? 'The mentor’s reason' : 'Your reason'}</h3><p className="whitespace-pre-wrap break-words">{r.notes}</p></section>}
+        {rev.isLoading ? <p className="text-k-mute">Checking the 7-day rule</p> : rev.isError ? <p className="text-k-red">{csError(rev.error)}</p> : <EligibilityBox e={rev.data?.eligibility} />}
+        <StudentMeetingHistory studentId={r.student.id} />
       </div>
-      <div className="rounded-xl px-3 py-2" style={panel}>
-        <Row label="Student">{r.student.name}{r.student.code ? ` · ${r.student.code}` : ''}</Row>
-        {readOnly && <Row label="Requesting mentor">{r.mentor.name}</Row>}
-        <Row label="Their CS">{r.student.cs_name || '—'}</Row>
-        <Row label="For">{categoryText(r.category, r.course) || '—'}</Row>
-        <Row label="Length · where">{r.duration_mins} min · {modeText(r)}</Row>
-        {r.notes && <div className="mt-1 border-t border-white/10 pt-2"><p className="text-xs" style={muted}>{readOnly ? 'Mentor’s reason' : 'Your reason'}</p><p className="whitespace-pre-wrap text-sm text-white/90">{r.notes}</p></div>}
-      </div>
-      {rev.isLoading ? <p className="text-xs" style={muted}>Checking the 7-day rule…</p> : rev.isError ? <p className="text-xs text-rose-400">{csError(rev.error)}</p> : <EligibilityBox e={rev.data?.eligibility} />}
-      {r.escalated && ['pending', 'blocked'].includes(r.status) && <p className="rounded-lg px-3 py-2 text-sm" style={{ background: 'rgba(251,146,60,0.1)', color: '#FDBA74' }}>With the CS Managers — escalated by {r.escalated.by_name} · {when(r.escalated.at)}{r.escalated.note ? ` — ${r.escalated.note}` : ''}</p>}
-      {r.status === 'blocked' && r.blocked?.reason && <p className="rounded-lg px-3 py-2 text-sm" style={{ background: 'rgba(248,113,113,0.1)', color: '#FCA5A5' }}>Blocked when asked: {r.blocked.reason}</p>}
-      {r.status === 'approved' && <p className="rounded-lg px-3 py-2 text-sm" style={{ background: 'rgba(52,211,153,0.1)', color: '#6EE7B7' }}>Booked for {when(r.scheduled_start)} (Dubai){r.decided_by_name ? ` by ${r.decided_by_name}` : ''}.{r.override_reason ? ` Approved anyway by ${r.override_by_name}: ${r.override_reason}` : ''}</p>}
-      {r.status === 'rejected' && <p className="rounded-lg px-3 py-2 text-sm" style={{ background: 'rgba(248,113,113,0.1)', color: '#FCA5A5' }}>Rejected{r.decided_by_name ? ` by ${r.decided_by_name}` : ''}: {r.reason}</p>}
-      <StudentMeetingHistory studentId={r.student.id} />
-      <div className="flex justify-end gap-2">
-        {readOnly && ['pending', 'blocked'].includes(r.status) && <p className="mr-auto self-center text-xs" style={muted}>Approve or reject it in the CS Portal.</p>}
-        {!readOnly && r.status === 'pending' && <button type="button" disabled={takeBack.isPending} onClick={back} className="rounded-lg border border-rose-500/30 px-4 py-2 text-sm text-rose-300 disabled:opacity-50">Take back</button>}
-        <button type="button" onClick={onClose} className="rounded-lg border border-white/10 px-4 py-2 text-sm text-white/80">Close</button>
-      </div>
-    </Modal>
+    </KDialog>
   )
 }
 
+const NONE: MeetingRequest[] = []
+const columnsFor = (readOnly: boolean): GridColumn<MeetingRequest>[] => [
+  { id: 'student', header: 'Student', main: true, width: 190, value: r => r.student.name },
+  { id: 'view', header: 'Status', width: 160, value: r => viewLabel(r.view), cell: r => <ViewBadge view={r.view} /> },
+  ...(readOnly ? [{ id: 'mentor', header: 'Mentor', width: 170, value: (r: MeetingRequest) => r.mentor.name }] : []),
+  { id: 'for', header: 'For', width: 190, value: r => categoryText(r.category, r.course) },
+  { id: 'booked', header: 'Booked for', type: 'date', width: 185, value: r => dubaiAt(r.scheduled_start), text: r => (r.scheduled_start ? when(r.scheduled_start) : '') },
+  { id: 'asked', header: 'Asked', type: 'date', width: 185, value: r => dubaiAt(r.requested_at), text: r => when(r.requested_at) },
+  { id: 'cs', header: 'CS', width: 160, value: r => r.student.cs_name },
+  { id: 'code', header: 'Student code', width: 140, value: r => r.student.code },
+  { id: 'number', header: 'Request', width: 130, value: r => r.number },
+  { id: 'minutes', header: 'Minutes', type: 'number', width: 105, value: r => r.duration_mins },
+  { id: 'where', header: 'Where', width: 230, value: r => sentence(modeText(r, false)) },
+]
+const MINE = columnsFor(false), TO_DECIDE = columnsFor(true)
+
 /** Their requests (read only: the ones their CS Portal account decides): search, a tab per where each stands with its
-    count, a card each that opens it. */
-export function MeetingRequestInbox({ onNew, readOnly = false }: { onNew?: () => void; readOnly?: boolean }) {
+    count, and the table; a row opens the request. */
+export function MeetingRequestInbox({ readOnly = false }: { readOnly?: boolean }) {
   const res = useMyMeetingRequests()
   const [q, setQ] = useState('')
   const [tab, setTab] = useState('all')
-  const [opened, setOpened] = useState<MeetingRequest | null>(null)
-  const all = res.data?.requests ?? []
-  const counts = res.data?.counts ?? {}
-  const needle = q.trim().toLowerCase()
-  const list = all.filter(r => (tab === 'all' || r.view === tab)
-    && (!needle || [r.student.name, r.student.code, r.number, r.student.cs_name, r.mentor.name, categoryText(r.category, r.course)].some(v => String(v || '').toLowerCase().includes(needle))))
+  const [opened, setOpened] = useState<MeetingRequest | null>(null), [open, setOpen] = useState(false)
+  const all = res.data?.requests ?? NONE, counts = res.data?.counts ?? {}
   return (
-    <div className="space-y-3">
-      <div className="flex flex-wrap items-center gap-2">
-        <div className="relative min-w-[220px] flex-1">
-          <Search size={14} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2" style={muted} />
-          <input value={q} onChange={e => setQ(e.target.value)} placeholder={readOnly ? 'Search student, request, mentor or CS' : 'Search student, request or CS'} className={`${field} rounded-full pl-8`} />
-        </div>
-        {onNew && <button type="button" onClick={onNew} className="inline-flex items-center gap-1.5 rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white"><CalendarPlus size={15} />Request a meeting</button>}
-      </div>
-      <div className="flex flex-wrap gap-2">
-        {[['all', 'All'] as [string, string], ...VIEWS.map(([k, l]) => [k, l] as [string, string])].map(([k, l]) => (
-          <button key={k} type="button" onClick={() => setTab(k)} aria-pressed={tab === k}
-            className="rounded-full px-3 py-1 text-sm font-medium transition-colors"
-            style={tab === k ? { background: '#0057b8', color: '#fff', border: '1px solid #0057b8' } : { background: 'rgba(255,255,255,0.04)', color: 'rgba(255,255,255,0.75)', border: '1px solid rgba(255,255,255,0.09)' }}>
-            {l}{counts[k] ? <span className="ml-1.5 text-xs opacity-70">{counts[k]}</span> : null}
-          </button>
-        ))}
-      </div>
-      {res.isLoading ? <p className="flex items-center gap-2 text-sm" style={muted}><Loader2 size={14} className="animate-spin" />Loading…</p>
-        : res.isError ? <p className="rounded-xl px-4 py-3 text-sm" style={{ color: '#FBBF24', background: 'rgba(245,158,11,0.08)', border: '1px solid rgba(245,158,11,0.3)' }}>{csError(res.error, 'Could not load the requests')}</p>
-        : !list.length ? <p className="rounded-xl px-4 py-8 text-center text-sm" style={{ ...panel, ...muted }}>{all.length ? 'Nothing here.' : 'No meeting requests yet.'}</p>
-        : (
-          <div className="grid gap-3 md:grid-cols-2">
-            {list.map(r => (
-              <button key={r.id} type="button" onClick={() => setOpened(r)}
-                className="flex items-center justify-between gap-3 rounded-xl px-4 py-3 text-left transition-colors hover:bg-white/[0.04]" style={panel}>
-                <div className="min-w-0 space-y-0.5">
-                  <div className="flex flex-wrap items-center gap-2"><span className="font-semibold text-white">{r.student.name}</span><ViewBadge view={r.view} /></div>
-                  <p className="text-xs" style={muted}>{[r.number, r.student.code, r.student.cs_name && `CS ${r.student.cs_name}`].filter(Boolean).join(' · ')}</p>
-                  {readOnly && <p className="text-xs text-white/80">{r.mentor.name}</p>}
-                  <p className="text-xs text-white/70">{categoryText(r.category, r.course)} · {r.duration_mins} min · {modeText(r, false)}{r.scheduled_start ? ` · ${when(r.scheduled_start)}` : ''}</p>
-                </div>
-                <ChevronRight size={16} className="shrink-0" style={muted} />
-              </button>
-            ))}
-          </div>
-        )}
-      {opened && <RequestReviewDialog request={opened} onClose={() => setOpened(null)} readOnly={readOnly} />}
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-4">
+      <KTabs label="Where requests stand" value={tab} onChange={setTab} tabs={[['all', 'All'], ...VIEWS.map(([k, l]) => [k, l] as const)].map(([k, l]) => [k!, counts[k!] ? `${l} (${counts[k!]})` : l!] as const)} />
+      <KSearch label={readOnly ? 'Student, request, mentor or CS' : 'Student, request or CS'} value={q} onChange={setQ} className="w-full sm:w-80" />
+      <DataGrid id={readOnly ? 'meeting-requests-to-decide' : 'meeting-requests'} label="Meeting requests" rows={tab === 'all' ? all : all.filter(r => r.view === tab)} columns={readOnly ? TO_DECIDE : MINE} rowId={r => r.id} search={q} onOpen={r => { setOpened(r); setOpen(true) }}
+        loading={res.isLoading} error={res.isError && !res.data ? csError(res.error, 'The requests could not be loaded.') : undefined} onRetry={() => void res.refetch()} exportName="meeting-requests"
+        empty={<KEmpty icon={<CalendarClock size={26} />} title={all.length ? 'Nothing here' : 'No meeting requests yet'} body={all.length ? 'No request stands here now.' : undefined} />} />
+      {opened && <RequestReviewDialog key={opened.id} request={opened} open={open} onClose={() => setOpen(false)} readOnly={readOnly} />}
     </div>
   )
 }

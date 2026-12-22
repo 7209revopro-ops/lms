@@ -14,7 +14,7 @@ import { useCourseOutline } from '@/lib/api/outline'
 import { useProgramInstructors, useDropInstructorOutside } from '@/lib/api/users'
 import { Button } from '@/components/ui/button'
 import { DarkSelect, DarkDateTimePicker, PillToggle } from './FormWidgets'
-import { IN_APP_RGB, MEET_RGB, ROOM_RGB, BROADCAST_RGB, LIVEKIT_MAX_SEATS, OPEN_SEATS_DEFAULT } from '@/lib/liveClassTheme'
+import { IN_APP_COLOR, MEET_COLOR, ROOM_COLOR, BROADCAST_COLOR, LIVEKIT_MAX_SEATS, OPEN_SEATS_DEFAULT } from '@/lib/liveClassTheme'
 import type { LiveClassType } from '@/lib/api/liveClasses'
 import { CLASS_LANGUAGES, withFlag } from '@/lib/languages'
 import { useBackdropClose } from '@/hooks/useBackdropClose'
@@ -80,8 +80,8 @@ export function CreateOfflineClassModal({ onClose, onSuccess, categoryProgram, p
   const { data: outline } = useCourseOutline(courseId)
   const sections = outline?.sections ?? []
 
-  const base   = 'w-full rounded-xl px-3 py-2 text-sm text-white outline-none placeholder:text-white/30'
-  const iStyle = { background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(255,255,255,0.09)' } as const
+  const base   = 'w-full rounded-xl px-3 py-2 text-sm text-k-ink outline-none placeholder:text-k-mute'
+  const iStyle = { background: 'var(--k-card)', border: '1px solid var(--k-line)' } as const
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -125,7 +125,7 @@ export function CreateOfflineClassModal({ onClose, onSuccess, categoryProgram, p
   return (
     <motion.div
       initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
-      className="fixed inset-0 z-50 flex items-center justify-center p-4"
+      className="k-sheet fixed inset-0 z-50 flex items-center justify-center p-4" role="dialog" aria-modal="true"
       style={{ background: 'rgba(0,0,0,0.65)' }}
       {...backdrop}
     >
@@ -135,26 +135,26 @@ export function CreateOfflineClassModal({ onClose, onSuccess, categoryProgram, p
         exit={{ opacity: 0, scale: 0.96, y: 8 }}
         onClick={e => e.stopPropagation()}
         className="w-full max-w-lg overflow-y-auto rounded-2xl p-6 shadow-2xl"
-        style={{ background: '#161829', border: '1px solid rgba(255,255,255,0.10)', maxHeight: '92vh' }}
+        style={{ background: 'var(--k-card)', border: '1px solid var(--k-line)', maxHeight: '92vh' }}
       >
         {/* Header */}
         <div className="mb-5 flex items-center justify-between gap-3">
           <div className="flex items-center gap-3">
             <div className="flex h-9 w-9 items-center justify-center rounded-xl"
-              style={{ background: 'rgba(52,211,153,0.15)', border: '1px solid rgba(52,211,153,0.25)' }}>
-              <Building2 size={16} style={{ color: '#34D399' }} />
+              style={{ background: 'var(--k-green-bg)', border: '1px solid var(--k-green-line)' }}>
+              <Building2 size={16} style={{ color: 'var(--k-green)' }} />
             </div>
             <div>
-              <h2 className="text-lg font-bold text-white" style={{ fontFamily: 'Bricolage Grotesque, sans-serif' }}>
-                New Offline Class
+              <h2 className="text-lg font-bold text-k-ink" style={{ }}>
+                New in-person class
               </h2>
-              <p className="text-[11px]" style={{ color: 'rgba(255,255,255,0.35)' }}>
+              <p className="text-xs" style={{ color: 'var(--k-mute)' }}>
                 {alsoOnline ? 'In-person + online (hybrid)' : 'In-person classroom session'}
               </p>
             </div>
           </div>
           <Button variant="ghost" size="icon-sm" onClick={onClose}
-            className="h-8 w-8 rounded-xl" style={{ color: 'rgba(255,255,255,0.4)' }}>
+            className="h-8 w-8 rounded-xl" style={{ color: 'var(--k-mute)' }}>
             <X size={15} />
           </Button>
         </div>
@@ -163,8 +163,8 @@ export function CreateOfflineClassModal({ onClose, onSuccess, categoryProgram, p
 
           {/* Course */}
           <div>
-            <label className="mb-1 flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-widest"
-              style={{ color: 'rgba(255,255,255,0.35)' }}>
+            <label className="mb-1 flex items-center gap-1.5 text-[13px] font-semibold"
+              style={{ color: 'var(--k-ink2)' }}>
               <BookOpen size={9} /> Course
             </label>
             <DarkSelect
@@ -179,8 +179,8 @@ export function CreateOfflineClassModal({ onClose, onSuccess, categoryProgram, p
 
           {/* Module (optional) */}
           <div>
-            <label className="mb-1 flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-widest"
-              style={{ color: 'rgba(255,255,255,0.35)' }}>
+            <label className="mb-1 flex items-center gap-1.5 text-[13px] font-semibold"
+              style={{ color: 'var(--k-ink2)' }}>
               <BookOpen size={9} /> Module / Session (optional)
             </label>
             <DarkSelect
@@ -193,8 +193,8 @@ export function CreateOfflineClassModal({ onClose, onSuccess, categoryProgram, p
 
           {/* Title */}
           <div>
-            <label className="mb-1 flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-widest"
-              style={{ color: 'rgba(255,255,255,0.35)' }}>
+            <label className="mb-1 flex items-center gap-1.5 text-[13px] font-semibold"
+              style={{ color: 'var(--k-ink2)' }}>
               <FileText size={9} /> Session Title
             </label>
             <input value={title} onChange={e => setTitle(e.target.value)}
@@ -212,15 +212,15 @@ export function CreateOfflineClassModal({ onClose, onSuccess, categoryProgram, p
               and pair up happily underneath. */}
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
             <div className="col-span-2 sm:col-span-1">
-              <label className="mb-1 flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-widest"
-                style={{ color: 'rgba(255,255,255,0.35)' }}>
+              <label className="mb-1 flex items-center gap-1.5 text-[13px] font-semibold"
+                style={{ color: 'var(--k-ink2)' }}>
                 <Calendar size={9} /> Date & Time
               </label>
               <DarkDateTimePicker value={start} onChange={setStart} />
             </div>
             <div>
-              <label className="mb-1 flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-widest"
-                style={{ color: 'rgba(255,255,255,0.35)' }}>
+              <label className="mb-1 flex items-center gap-1.5 text-[13px] font-semibold"
+                style={{ color: 'var(--k-ink2)' }}>
                 <Clock size={9} /> Duration (mins)
               </label>
               <input type="number" min={5} max={600} step={5} value={durationMins}
@@ -228,8 +228,8 @@ export function CreateOfflineClassModal({ onClose, onSuccess, categoryProgram, p
                 className={base} style={iStyle} />
             </div>
             <div>
-              <label className="mb-1 flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-widest"
-                style={{ color: 'rgba(255,255,255,0.35)' }}>
+              <label className="mb-1 flex items-center gap-1.5 text-[13px] font-semibold"
+                style={{ color: 'var(--k-ink2)' }}>
                 <Users size={9} /> Max Seats
               </label>
               <input type="number" min={1} max={5000} step={1}
@@ -243,21 +243,21 @@ export function CreateOfflineClassModal({ onClose, onSuccess, categoryProgram, p
           {/* Location & Room */}
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="mb-1 flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-widest"
-                style={{ color: 'rgba(255,255,255,0.35)' }}>
+              <label className="mb-1 flex items-center gap-1.5 text-[13px] font-semibold"
+                style={{ color: 'var(--k-ink2)' }}>
                 <MapPin size={9} /> Venue / Location
               </label>
               <div className="relative">
                 <MapPin size={13} className="absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
-                  style={{ color: '#34D399' }} />
+                  style={{ color: 'var(--k-green)' }} />
                 <input value={location} onChange={e => setLocation(e.target.value)}
                   required placeholder="e.g. Main Campus, Dubai"
                   className={`${base} pl-9`} style={iStyle} />
               </div>
             </div>
             <div>
-              <label className="mb-1 flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-widest"
-                style={{ color: 'rgba(255,255,255,0.35)' }}>
+              <label className="mb-1 flex items-center gap-1.5 text-[13px] font-semibold"
+                style={{ color: 'var(--k-ink2)' }}>
                 <Building2 size={9} /> Classroom / Room
               </label>
               <ClassRoomPicker value={room} onChange={setRoom} startISO={start ? datetimeLocalToISO(start) : null}
@@ -268,8 +268,8 @@ export function CreateOfflineClassModal({ onClose, onSuccess, categoryProgram, p
           {/* Instructor & Language */}
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="mb-1 flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-widest"
-                style={{ color: 'rgba(255,255,255,0.35)' }}>
+              <label className="mb-1 flex items-center gap-1.5 text-[13px] font-semibold"
+                style={{ color: 'var(--k-ink2)' }}>
                 <User size={9} /> Mentor / Instructor
               </label>
               <DarkSelect
@@ -284,8 +284,8 @@ export function CreateOfflineClassModal({ onClose, onSuccess, categoryProgram, p
               />
             </div>
             <div>
-              <label className="mb-1 flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-widest"
-                style={{ color: 'rgba(255,255,255,0.35)' }}>
+              <label className="mb-1 flex items-center gap-1.5 text-[13px] font-semibold"
+                style={{ color: 'var(--k-ink2)' }}>
                 <Globe size={9} /> Language
               </label>
               <DarkSelect
@@ -303,24 +303,24 @@ export function CreateOfflineClassModal({ onClose, onSuccess, categoryProgram, p
               same in both forms. */}
           <div className="rounded-xl transition-colors"
             style={{
-              background: alsoOnline ? `rgba(${GREEN},0.06)` : 'rgba(255,255,255,0.03)',
-              border: `1px solid ${alsoOnline ? `rgba(${GREEN},0.30)` : 'rgba(255,255,255,0.08)'}`,
+              background: alsoOnline ? `color-mix(in srgb, ${GREEN} 6%, transparent)` : 'var(--k-card)',
+              border: `1px solid ${alsoOnline ? `color-mix(in srgb, ${GREEN} 30%, transparent)` : 'var(--k-line)'}`,
             }}>
             <button type="button" role="switch" aria-checked={alsoOnline}
               onClick={() => setAlsoOnline(v => !v)}
               className="flex w-full items-center gap-3 px-3 py-2.5 text-left">
               <span className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-lg"
-                style={{ background: alsoOnline ? `rgba(${GREEN},0.15)` : 'rgba(255,255,255,0.05)' }}>
-                <Wifi size={14} style={{ color: alsoOnline ? `rgb(${GREEN})` : 'rgba(255,255,255,0.45)' }} />
+                style={{ background: alsoOnline ? `color-mix(in srgb, ${GREEN} 15%, transparent)` : 'var(--k-raise)' }}>
+                <Wifi size={14} style={{ color: alsoOnline ? GREEN : 'var(--k-mute)' }} />
               </span>
               <span className="min-w-0 flex-1">
-                <span className="block text-sm font-semibold text-white">Also run it online</span>
-                <span className="block text-[11px]" style={{ color: 'rgba(255,255,255,0.4)' }}>
+                <span className="block text-sm font-semibold text-k-ink">Also run it online</span>
+                <span className="block text-xs" style={{ color: 'var(--k-mute)' }}>
                   Create a linked online class at the same time, for students who can&apos;t come in
                 </span>
               </span>
               <span className="relative h-5 w-9 flex-shrink-0 rounded-full transition-colors"
-                style={{ background: alsoOnline ? `rgb(${GREEN})` : 'rgba(255,255,255,0.15)' }}>
+                style={{ background: alsoOnline ? GREEN : 'var(--k-raise)' }}>
                 <span className="absolute top-0.5 h-4 w-4 rounded-full bg-white shadow transition-all"
                   style={{ left: alsoOnline ? 18 : 2 }} />
               </span>
@@ -332,39 +332,39 @@ export function CreateOfflineClassModal({ onClose, onSuccess, categoryProgram, p
                   initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }}
                   transition={{ duration: 0.18 }}
                   className="overflow-hidden">
-                  <div className="space-y-2.5 border-t px-3 pb-3 pt-2.5" style={{ borderColor: `rgba(${GREEN},0.18)` }}>
+                  <div className="space-y-2.5 border-t px-3 pb-3 pt-2.5" style={{ borderColor: `color-mix(in srgb, ${GREEN} 18%, transparent)` }}>
                     <div className="flex flex-wrap items-end justify-between gap-3">
                       <div>
-                        <p className="mb-1 text-[10px] font-semibold uppercase tracking-widest" style={{ color: 'rgba(255,255,255,0.35)' }}>Online via</p>
+                        <p className="mb-1 text-[13px] font-semibold" style={{ color: 'var(--k-ink2)' }}>Online via</p>
                         <div className="flex gap-2">
-                          <PillToggle active={onlineType === 'internal'} onClick={() => chooseOnlineType('internal')} rgb={IN_APP_RGB}>
+                          <PillToggle active={onlineType === 'internal'} onClick={() => chooseOnlineType('internal')} rgb={IN_APP_COLOR}>
                             <Radio size={11} />In-App Stream
                           </PillToggle>
-                          <PillToggle active={onlineType === 'external'} onClick={() => chooseOnlineType('external')} rgb={MEET_RGB}>
+                          <PillToggle active={onlineType === 'external'} onClick={() => chooseOnlineType('external')} rgb={MEET_COLOR}>
                             <Video size={11} />Google Meet
                           </PillToggle>
                         </div>
                       </div>
                       <div className="w-24">
-                        <p className="mb-1 text-[10px] font-semibold uppercase tracking-widest" style={{ color: 'rgba(255,255,255,0.35)' }}>Online seats</p>
+                        <p className="mb-1 text-[13px] font-semibold" style={{ color: 'var(--k-ink2)' }}>Online seats</p>
                         <input type="number" min={1} max={500} step={1} aria-label="Online seats"
                           value={onlineSeats}
                           onChange={e => setOnlineSeats(e.target.value === '' ? '' : Number(e.target.value))}
-                          className={base} style={{ ...iStyle, ...(onlineOverCap ? { borderColor: 'rgba(248,113,113,0.6)' } : {}) }} />
+                          className={base} style={{ ...iStyle, ...(onlineOverCap ? { borderColor: 'var(--k-red-line)' } : {}) }} />
                       </div>
                     </div>
 
                     {onlineType === 'internal' && (
                       <div>
                         <div className="flex gap-2">
-                          <PillToggle small active={onlineProvider === 'livekit'} onClick={() => chooseOnlineProvider('livekit')} rgb={ROOM_RGB}>
+                          <PillToggle small active={onlineProvider === 'livekit'} onClick={() => chooseOnlineProvider('livekit')} rgb={ROOM_COLOR}>
                             Interactive room
                           </PillToggle>
-                          <PillToggle small active={onlineProvider === 'mux'} onClick={() => chooseOnlineProvider('mux')} rgb={BROADCAST_RGB}>
+                          <PillToggle small active={onlineProvider === 'mux'} onClick={() => chooseOnlineProvider('mux')} rgb={BROADCAST_COLOR}>
                             Broadcast
                           </PillToggle>
                         </div>
-                        <p className="mt-1.5 text-[10px]" style={{ color: onlineOverCap ? '#F87171' : 'rgba(255,255,255,0.35)' }}>
+                        <p className="mt-1.5 text-xs" style={{ color: onlineOverCap ? 'var(--k-red)' : 'var(--k-mute)' }}>
                           {onlineProvider === 'mux'
                             ? 'One-way stream. Students watch; no seat limit.'
                             : `Two-way room — students can speak and share. Up to ${LIVEKIT_MAX_SEATS} seats.`}
@@ -372,15 +372,15 @@ export function CreateOfflineClassModal({ onClose, onSuccess, categoryProgram, p
                       </div>
                     )}
                     {onlineType === 'external' && (
-                      <p className="flex items-center gap-1 text-[10px]" style={{ color: `rgba(${MEET_RGB},0.75)` }}>
-                        <span className="inline-block h-1.5 w-1.5 rounded-full" style={{ background: `rgb(${MEET_RGB})` }} />
+                      <p className="flex items-center gap-1 text-xs" style={{ color: `color-mix(in srgb, ${MEET_COLOR} 75%, transparent)` }}>
+                        <span className="inline-block h-1.5 w-1.5 rounded-full" style={{ background: MEET_COLOR }} />
                         A Google Meet link is created for the online class — the mentor is invited
                       </p>
                     )}
 
-                    <p className="flex items-start gap-1.5 text-[11px] leading-relaxed" style={{ color: 'rgba(255,255,255,0.5)' }}>
-                      <Link2 size={11} className="mt-0.5 flex-shrink-0" style={{ color: `rgb(${GREEN})` }} />
-                      <span>Same course, module, title, time and mentor. Students book <strong className="text-white/80">one</strong> seat — in the room or online — and are notified once.</span>
+                    <p className="flex items-start gap-1.5 text-xs leading-relaxed" style={{ color: 'var(--k-mute)' }}>
+                      <Link2 size={11} className="mt-0.5 flex-shrink-0" style={{ color: GREEN }} />
+                      <span>Same course, module, title, time and mentor. Students book <strong className="text-k-ink">one</strong> seat — in the room or online — and are notified once.</span>
                     </p>
                   </div>
                 </motion.div>
@@ -390,8 +390,8 @@ export function CreateOfflineClassModal({ onClose, onSuccess, categoryProgram, p
 
           {/* Description */}
           <div>
-            <label className="mb-1 flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-widest"
-              style={{ color: 'rgba(255,255,255,0.35)' }}>
+            <label className="mb-1 flex items-center gap-1.5 text-[13px] font-semibold"
+              style={{ color: 'var(--k-ink2)' }}>
               <FileText size={9} /> Description (optional)
             </label>
             <textarea value={description} onChange={e => setDescription(e.target.value)}
@@ -402,17 +402,17 @@ export function CreateOfflineClassModal({ onClose, onSuccess, categoryProgram, p
 
           {/* Info banner */}
           <div className="flex items-start gap-2.5 rounded-xl px-3 py-2.5"
-            style={{ background: 'rgba(52,211,153,0.07)', border: '1px solid rgba(52,211,153,0.18)' }}>
-            <Building2 size={13} className="mt-0.5 flex-shrink-0" style={{ color: '#34D399' }} />
-            <p className="text-[11px] leading-relaxed" style={{ color: 'rgba(255,255,255,0.45)' }}>
+            style={{ background: 'var(--k-green-bg)', border: '1px solid var(--k-green-line)' }}>
+            <Building2 size={13} className="mt-0.5 flex-shrink-0" style={{ color: 'var(--k-green)' }} />
+            <p className="text-xs leading-relaxed" style={{ color: 'var(--k-mute)' }}>
               {alsoOnline
-                ? <>Two linked classes will be created: <strong style={{ color: '#34D399' }}>in person</strong> at the venue above, and <strong style={{ color: '#34D399' }}>online</strong> via {onlineType === 'external' ? 'Google Meet' : 'the in-app stream'}. Each is edited on its own afterwards.</>
-                : <>This is an <strong style={{ color: '#34D399' }}>offline in-person session</strong>. Students will receive location details in their booking confirmation. No online meeting link will be generated.</>}
+                ? <>Two linked classes will be created: <strong style={{ color: 'var(--k-green)' }}>in person</strong> at the venue above, and <strong style={{ color: 'var(--k-green)' }}>online</strong> via {onlineType === 'external' ? 'Google Meet' : 'the in-app stream'}. Each is edited on its own afterwards.</>
+                : <>This is an <strong style={{ color: 'var(--k-green)' }}>offline in-person session</strong>. Students will receive location details in their booking confirmation. No online meeting link will be generated.</>}
             </p>
           </div>
 
           {error && (
-            <p className="flex items-center gap-1.5 text-xs" style={{ color: '#F87171' }}>
+            <p className="flex items-center gap-1.5 text-xs" style={{ color: 'var(--k-red)' }}>
               <AlertCircle size={11} />{error}
             </p>
           )}
@@ -420,15 +420,15 @@ export function CreateOfflineClassModal({ onClose, onSuccess, categoryProgram, p
           <div className="flex items-center justify-end gap-2 pt-1">
             <Button type="button" variant="ghost" onClick={onClose}
               className="rounded-xl px-4 py-2 text-sm font-medium"
-              style={{ color: 'rgba(255,255,255,0.5)' }}>
+              style={{ color: 'var(--k-mute)' }}>
               Cancel
             </Button>
             <Button type="submit" disabled={createMutation.isPending}
               className="flex items-center gap-2 rounded-xl px-5 py-2 text-sm font-bold disabled:opacity-60"
-              style={{ background: 'linear-gradient(135deg,#059669,#34D399)', color: '#fff' }}>
+              style={{ background: 'var(--k-green-fill)', color: '#fff' }}>
               {createMutation.isPending
                 ? <><Spinner size={14} />Creating…</>
-                : <><Plus size={14} />{alsoOnline ? 'Create Hybrid Class' : 'Create Offline Class'}</>}
+                : <><Plus size={14} />{alsoOnline ? 'Create the hybrid class' : 'Create the class'}</>}
             </Button>
           </div>
         </form>

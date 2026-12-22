@@ -7,27 +7,53 @@
    and a search, in the page's days and programme; the totals of what matches
    and an export (backend services/reviewFeed.service.ts).
 ───────────────────────────────────────────────────────────── */
-import { useEffect, useState } from 'react'
-import { ChevronLeft, ChevronRight, Download, Loader2, MessageSquareQuote, Search, Star, UserRound } from 'lucide-react'
-import { fetchReviewFeed, useReviewFeed, type InstructorLeaderboardRow, type ReviewFeedFilters, type ReviewRange } from '@/lib/api/instructorReviews'
+import { useState } from 'react'
+import { Loader2, Star, UserRound } from 'lucide-react'
+import { fetchReviewFeed, instructorReviewKeys, useReviewFeed, type FeedReview, type InstructorLeaderboardRow, type ReviewFeedFilters, type ReviewRange } from '@/lib/api/instructorReviews'
+import { useSettled } from '@/hooks/useSettled'
+import { isoToDatetimeLocal } from '@/lib/timezone'
+import { StatTile } from '@/components/ui/pageParts'
+import { KFilters, DataGrid, KButton, KDialog, KEmpty, KSearch, KSelect, useServerRows, type GridColumn } from '@/components/kit'
 
 export const PROGRAMS: Array<[string, string]> = [['4x-trading', 'Forex'], ['digital-marketing', 'Digital Marketing'], ['ai', 'AI'], ['jura', 'JURA'], ['cma', 'CMA']]
 const PROGRAM_LABEL: Record<string, string> = Object.fromEntries(PROGRAMS)
 const KIND: Record<string, string> = { mentor_rating: 'Mentor rating', class_feedback: 'Class feedback' }
-const muted = { color: 'rgba(255,255,255,0.45)' }
-const panel = { background: 'rgba(255,255,255,0.025)', border: '1px solid rgba(255,255,255,0.07)' }
-export const control = 'h-9 rounded-xl border border-white/10 bg-white/[0.04] px-3 text-sm text-white outline-none'
-const when = (iso?: string | null) => (iso ? new Date(iso).toLocaleString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Dubai' }) : '')
-const day = (iso?: string | null) => (iso ? new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Dubai' }) : '')
-const errText = (e: unknown) => String((e as { response?: { data?: { error?: { message?: string } } } })?.response?.data?.error?.message ?? (e as Error)?.message ?? 'Could not load the reviews')
+/* The page's days are Dubai days, for every academy. */
+const DUBAI = 'Asia/Dubai'
+const when = (iso?: string | null) => (iso ? new Date(iso).toLocaleString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: DUBAI }) : '')
+const day = (iso?: string | null) => (iso ? new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: DUBAI }) : '')
 
-function Stars({ value, size = 13 }: { value: number; size?: number }) {
+export function Stars({ value, size = 14 }: { value: number; size?: number }) {
   return (
-    <span className="inline-flex items-center gap-0.5">
-      {[1, 2, 3, 4, 5].map(n => <Star key={n} size={size} fill={n <= Math.round(value) ? '#FACC15' : 'transparent'} style={{ color: n <= Math.round(value) ? '#FACC15' : 'rgba(255,255,255,0.2)' }} />)}
+    <span role="img" aria-label={`${value} of 5 stars`} className="inline-flex flex-none items-center gap-0.5 text-k-amber">
+      {[1, 2, 3, 4, 5].map(n => <Star key={n} size={size} aria-hidden fill={n <= Math.round(value) ? 'currentColor' : 'transparent'} className={n <= Math.round(value) ? '' : 'text-k-strong'} />)}
     </span>
   )
 }
+/** How many of each, 5 down to 1; the widest bar is the commonest. */
+export function RatingBars({ counts }: { counts: Record<1 | 2 | 3 | 4 | 5, number> }) {
+  const max = Math.max(1, ...Object.values(counts))
+  return (
+    <div className="grid gap-1">
+      {([5, 4, 3, 2, 1] as const).map(n => (
+        <div key={n} className="flex items-center gap-2 text-xs tabular-nums text-k-mute"><span className="w-2">{n}</span><span aria-hidden className="h-1.5 min-w-0 flex-1 overflow-hidden rounded-full bg-k-raise"><span className="block h-full rounded-full bg-[var(--k-chart)]" style={{ width: `${(counts[n] / max) * 100}%` }} /></span><span className="w-7 text-right">{counts[n]}</span></div>
+      ))}
+    </div>
+  )
+}
+
+const COLUMNS: GridColumn<FeedReview>[] = [
+  { id: 'mentor', header: 'Mentor', main: true, width: 180, value: v => v.instructor?.name || 'A mentor' },
+  { id: 'stars', header: 'Stars', type: 'number', width: 130, value: v => v.rating, cell: v => <Stars value={v.rating} /> },
+  { id: 'words', header: 'Words', width: 340, value: v => v.comment, cell: v => (v.comment ? <span title={v.comment}>{v.comment}</span> : <span className="text-k-mute">—</span>) },
+  { id: 'student', header: 'Student', width: 170, value: v => v.student?.name || 'A student' },
+  { id: 'class', header: 'Class', width: 230, value: v => v.class?.title },
+  { id: 'left', header: 'Left', type: 'date', width: 180, value: v => isoToDatetimeLocal(v.createdAt, DUBAI), text: v => when(v.createdAt) },
+  { id: 'kind', header: 'Kind', width: 145, value: v => KIND[v.kind] ?? v.kind },
+  { id: 'classDate', header: 'Class date', type: 'date', width: 135, value: v => (v.class?.scheduledStart ? isoToDatetimeLocal(v.class.scheduledStart, DUBAI) : ''), text: v => day(v.class?.scheduledStart) },
+  { id: 'program', header: 'Programme', width: 160, value: v => PROGRAM_LABEL[v.program] || v.program },
+  { id: 'onClass', header: 'On the class', width: 260, value: v => v.classComment },
+]
 
 export function AllReviews({ range, mentors, myId }: { range: ReviewRange; mentors: InstructorLeaderboardRow[]; myId: string | null }) {
   const [mine, setMine] = useState(false)
@@ -36,127 +62,66 @@ export function AllReviews({ range, mentors, myId }: { range: ReviewRange; mento
   const [kind, setKind] = useState('')
   const [withComment, setWithComment] = useState(false)
   const [search, setSearch] = useState('')
-  const [q, setQ] = useState('')
-  const [page, setPage] = useState(1)
-  const [exporting, setExporting] = useState(false)
-  useEffect(() => { const t = setTimeout(() => setQ(search.trim()), 300); return () => clearTimeout(t) }, [search])
-  const filters: ReviewFeedFilters = { ...range, instructor: mine && myId ? myId : instructor, rating, kind, withComment, q }
-  const key = JSON.stringify(filters)
-  useEffect(() => { setPage(1) }, [key])
-  const { data, isLoading, isFetching, error } = useReviewFeed(filters, page)
-  const reviews = data?.reviews ?? []
-  const stats = data?.stats
-  const pages = Math.max(1, Math.ceil((data?.total ?? 0) / (data?.perPage ?? 25)))
-  const max = Math.max(1, ...Object.values(stats?.counts ?? {}))
-
-  const exportCsv = async () => {
-    setExporting(true)
-    try {
-      const all: NonNullable<typeof data>['reviews'] = []
-      for (let p = 1; p <= 20; p++) {
-        const got = await fetchReviewFeed(filters, p, 100)
-        all.push(...got.reviews)
-        if (all.length >= got.total || !got.reviews.length) break
-      }
-      const cell = (v: unknown) => `"${String(v ?? '').replace(/"/g, '""')}"`
-      const head = ['Left', 'Mentor', 'Stars', 'Kind', 'Student', 'Class', 'Class date', 'Programme', 'Words', 'On the class']
-      const rows = all.map(v => [when(v.createdAt), v.instructor?.name, v.rating, KIND[v.kind], v.student?.name, v.class?.title, day(v.class?.scheduledStart), PROGRAM_LABEL[v.program] || v.program, v.comment, v.classComment])
-      const blob = new Blob(['﻿' + [head, ...rows].map(r => r.map(cell).join(',')).join('\n')], { type: 'text/csv;charset=utf-8' })
-      const a = document.createElement('a')
-      a.href = URL.createObjectURL(blob); a.download = `instructor-reviews${range.from ? `-${range.from}` : ''}${range.to ? `-to-${range.to}` : ''}.csv`; a.click(); URL.revokeObjectURL(a.href)
-    } finally { setExporting(false) }
-  }
+  const [shown, setShown] = useState<FeedReview | null>(null), [open, setOpen] = useState(false)
+  const filters: ReviewFeedFilters = { ...range, instructor: mine && myId ? myId : instructor, rating, kind, withComment, q: useSettled(search.trim()) }
+  const server = useServerRows<FeedReview>({ id: 'instructor-reviews-all', queryKey: instructorReviewKeys.feed({}).slice(0, 3), params: { ...filters },
+    read: async (page, perPage) => { const d = await fetchReviewFeed(filters, page, perPage); return { rows: d.reviews, total: d.total } } })
+  /* The totals are of everything that matches, whichever page is on screen. */
+  const stats = useReviewFeed(filters, 1).data?.stats
 
   return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap items-center gap-2">
-        {myId && (
-          <button type="button" onClick={() => setMine(v => !v)} aria-pressed={mine}
-            className="inline-flex h-9 items-center gap-1.5 rounded-full px-3 text-sm font-medium"
-            style={mine ? { background: '#0057b8', color: '#fff', border: '1px solid #0057b8' } : { background: 'rgba(255,255,255,0.04)', color: 'rgba(255,255,255,0.8)', border: '1px solid rgba(255,255,255,0.1)' }}>
-            <UserRound size={14} />My reviews
-          </button>
-        )}
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-4">
+      <div className="flex flex-wrap items-center gap-2.5">
+        <KSearch label="Student, class or words" value={search} onChange={setSearch} className="max-sm:min-w-[150px] max-sm:flex-1 sm:w-64" />
+        <KFilters on={[mine, instructor, rating, kind, withComment].filter(Boolean).length}>
+        {myId && <KButton aria-pressed={mine} icon={<UserRound size={15} />} onClick={() => setMine(v => !v)} className={mine ? 'border-k-link bg-k-tint text-k-link hover:bg-k-tint' : undefined}>My reviews</KButton>}
         {!mine && (
-          <select className={control} value={instructor} onChange={e => setInstructor(e.target.value)} aria-label="Mentor" style={{ colorScheme: 'dark' }}>
+          <KSelect aria-label="Mentor" value={instructor} onChange={e => setInstructor(e.target.value)} className="w-auto max-w-full">
             <option value="">Every mentor</option>
             {mentors.map(m => <option key={m.instructorId} value={m.instructorId}>{m.name}</option>)}
-          </select>
+          </KSelect>
         )}
-        <select className={control} value={rating} onChange={e => setRating(e.target.value)} aria-label="Stars" style={{ colorScheme: 'dark' }}>
+        <KSelect aria-label="Stars" value={rating} onChange={e => setRating(e.target.value)} className="w-auto">
           <option value="">Any stars</option>
           {[5, 4, 3, 2, 1].map(n => <option key={n} value={String(n)}>{n} star{n === 1 ? '' : 's'}</option>)}
-          <option value="low">Low (1–2★)</option>
-        </select>
-        <select className={control} value={kind} onChange={e => setKind(e.target.value)} aria-label="Kind" style={{ colorScheme: 'dark' }}>
-          <option value="">Mentor ratings + class feedback</option>
+          <option value="low">Low, 1 or 2 stars</option>
+        </KSelect>
+        <KSelect aria-label="Kind" value={kind} onChange={e => setKind(e.target.value)} className="w-auto max-w-full">
+          <option value="">Mentor ratings and class feedback</option>
           <option value="mentor_rating">Mentor ratings</option>
           <option value="class_feedback">Class feedback</option>
-        </select>
-        <label className={`${control} inline-flex items-center gap-1.5`}>
-          <input type="checkbox" checked={withComment} onChange={e => setWithComment(e.target.checked)} />With words
-        </label>
-        <div className="relative">
-          <Search size={14} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2" style={muted} />
-          <input className={`${control} w-56 pl-8 placeholder:text-white/30`} placeholder="Student, class or words" value={search} onChange={e => setSearch(e.target.value)} />
-        </div>
-        <div className="flex-1" />
-        {isFetching && !isLoading && <Loader2 size={14} className="animate-spin" style={muted} />}
-        <button type="button" disabled={!data?.total || exporting} onClick={exportCsv} className={`${control} inline-flex items-center gap-1.5 disabled:opacity-40`}>
-          {exporting ? <Loader2 size={14} className="animate-spin" /> : <Download size={14} />}Export
-        </button>
+        </KSelect>
+        <label className="flex min-h-10 cursor-pointer items-center gap-2 px-1 max-md:min-h-11"><input type="checkbox" className="h-4 w-4" checked={withComment} onChange={e => setWithComment(e.target.checked)} />With words</label>
+        </KFilters>
+        {server.fetching && !server.loading && <Loader2 size={16} aria-label="Loading" className="animate-spin text-k-mute" />}
       </div>
 
-      {stats && (
-        <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
-          <div className="rounded-xl p-3" style={panel}><p className="text-xs" style={muted}>Reviews</p><p className="text-lg font-bold text-white">{stats.count}</p></div>
-          <div className="rounded-xl p-3" style={panel}><p className="text-xs" style={muted}>Average</p><p className="flex items-center gap-1.5 text-lg font-bold text-white">{stats.average ?? '—'}{stats.average != null && <Star size={14} fill="#FACC15" style={{ color: '#FACC15' }} />}</p></div>
-          <div className="rounded-xl p-3" style={panel}><p className="text-xs" style={muted}>Low (1–2★)</p><p className="text-lg font-bold" style={{ color: stats.low ? '#F87171' : '#fff' }}>{stats.low}</p></div>
-          <div className="rounded-xl p-3" style={panel}><p className="text-xs" style={muted}>With words</p><p className="text-lg font-bold text-white">{stats.withComment}</p></div>
-          <div className="col-span-2 rounded-xl p-3 sm:col-span-1" style={panel}>
-            {(['5', '4', '3', '2', '1'] as const).map(k => (
-              <div key={k} className="flex items-center gap-1.5 text-[10px]" style={muted}>
-                <span className="w-2">{k}</span>
-                <span className="h-1.5 w-20 overflow-hidden rounded-full" style={{ background: 'rgba(255,255,255,0.06)' }}><span className="block h-full rounded-full" style={{ width: `${(stats.counts[k] / max) * 100}%`, background: Number(k) >= 4 ? '#4ADE80' : k === '3' ? '#FACC15' : '#F87171' }} /></span>
-                <span>{stats.counts[k]}</span>
-              </div>
-            ))}
-          </div>
+      {stats && !server.error && (
+        <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
+          <StatTile label="Reviews" value={stats.count} />
+          <StatTile label="Average" value={stats.average ?? '—'} note={stats.average != null ? 'of 5 stars' : undefined} />
+          <StatTile label="Low, 1 or 2 stars" value={stats.low} alarm={stats.low > 0} />
+          <StatTile label="With words" value={stats.withComment} />
+          <div className="rounded-[14px] border border-k-line bg-k-card px-4 py-3 max-lg:col-span-2"><RatingBars counts={stats.counts} /></div>
         </div>
       )}
 
-      {isLoading ? <div className="flex justify-center py-14"><Loader2 size={18} className="animate-spin" style={muted} /></div>
-        : error ? <p className="rounded-xl px-4 py-3 text-sm" style={{ color: '#FBBF24', background: 'rgba(245,158,11,0.08)', border: '1px solid rgba(245,158,11,0.3)' }}>{errText(error)}</p>
-        : !reviews.length ? <p className="rounded-2xl px-4 py-12 text-center text-sm" style={{ ...panel, ...muted }}>{mine ? 'No reviews of yours for these filters.' : 'No reviews for these filters.'}</p>
-        : (
-          <div className="space-y-2">
-            {reviews.map(v => (
-              <div key={v.id} className="rounded-xl p-3" style={panel}>
-                <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                  <Stars value={v.rating} />
-                  <span className="text-sm font-semibold text-white">{v.instructor?.name || 'A mentor'}</span>
-                  <span className="rounded-md px-1.5 py-0.5 text-[10px] font-semibold" style={v.kind === 'class_feedback' ? { background: 'rgba(56,189,248,0.14)', color: '#7DD3FC' } : { background: 'rgba(167,139,250,0.15)', color: '#C4B5FD' }}>{KIND[v.kind]}</span>
-                  {v.program && <span className="rounded-md px-1.5 py-0.5 text-[10px] font-semibold" style={{ background: 'rgba(255,255,255,0.06)', color: 'rgba(255,255,255,0.6)' }}>{PROGRAM_LABEL[v.program] || v.program}</span>}
-                  <span className="ml-auto text-[11px]" style={muted}>{when(v.createdAt)}</span>
-                </div>
-                <p className="mt-0.5 text-xs" style={muted}>{v.student?.name || 'A student'}{v.class?.title ? ` · ${v.class.title}` : ''}{v.class?.scheduledStart ? ` · class ${day(v.class.scheduledStart)}` : ''}</p>
-                {v.comment && (
-                  <p className="mt-2 flex items-start gap-1.5 text-sm" style={{ color: 'rgba(255,255,255,0.8)' }}>
-                    <MessageSquareQuote size={13} className="mt-0.5 shrink-0" style={{ color: 'rgba(255,255,255,0.3)' }} />{v.comment}
-                  </p>
-                )}
-                {v.classComment && <p className="mt-1 text-xs" style={muted}>On the class: {v.classComment}</p>}
-              </div>
-            ))}
+      <DataGrid id="instructor-reviews-all" label="All reviews" server={server} sort={{ id: 'left', dir: 'desc' }} columns={COLUMNS} rowId={v => v.id} onOpen={v => { setShown(v); setOpen(true) }}
+        exportName={`instructor-reviews${range.from ? `-${range.from}` : ''}${range.to ? `-to-${range.to}` : ''}`}
+        empty={<KEmpty icon={<Star size={26} />} title={mine ? 'No reviews of yours' : 'No reviews'} body="Nothing matches these filters." />} />
+
+      <KDialog side open={open} onClose={() => setOpen(false)} title={`Review of ${shown?.instructor?.name || 'a mentor'}`}>
+        {shown && (
+          <div className="grid gap-4">
+            <div className="flex flex-wrap items-center gap-2"><Stars value={shown.rating} size={18} /><b>{shown.rating} of 5</b><span className="text-k-mute">{when(shown.createdAt)}</span></div>
+            {shown.comment ? <p className="whitespace-pre-wrap break-words text-[15px]">{shown.comment}</p> : <p className="text-k-mute">No words were left.</p>}
+            {shown.classComment && <div><p className="text-[13px] font-semibold text-k-mute">On the class</p><p className="whitespace-pre-wrap break-words">{shown.classComment}</p></div>}
+            <dl className="grid grid-cols-[110px_minmax(0,1fr)] gap-x-3 gap-y-2 border-t border-k-line pt-4">
+              {([['Student', shown.student?.name || 'A student'], ['Class', shown.class?.title], ['Class date', day(shown.class?.scheduledStart)], ['Kind', KIND[shown.kind]], ['Programme', PROGRAM_LABEL[shown.program] || shown.program]] as const).map(([k, v]) => v ? <div key={k} className="contents"><dt className="text-k-mute">{k}</dt><dd className="break-words">{v}</dd></div> : null)}
+            </dl>
           </div>
         )}
-      {pages > 1 && (
-        <div className="flex items-center justify-end gap-2 text-xs" style={muted}>
-          <button type="button" disabled={page <= 1} onClick={() => setPage(p => p - 1)} className="flex h-8 w-8 items-center justify-center rounded-xl disabled:opacity-30" style={{ background: 'rgba(255,255,255,0.05)' }}><ChevronLeft size={14} /></button>
-          Page {page} of {pages}
-          <button type="button" disabled={page >= pages} onClick={() => setPage(p => p + 1)} className="flex h-8 w-8 items-center justify-center rounded-xl disabled:opacity-30" style={{ background: 'rgba(255,255,255,0.05)' }}><ChevronRight size={14} /></button>
-        </div>
-      )}
+      </KDialog>
     </div>
   )
 }

@@ -2,12 +2,12 @@
 
 import { useState } from 'react'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
-import { PageHeader } from '@/components/ui/PageHeader'
+import { KEmpty, KIconButton, KPageHeader } from '@/components/kit'
 import Spinner from '@/components/ui/Spinner'
 import { WalletView } from '@/components/wallet/WalletView'
 import { useWallet, walletThisMonth } from '@/lib/api/wallet'
 
-/* My Wallet (2026-11-04) — the same wallet as in the HRMS: salary a day at a time, what came off and why, your
+/* My wallet (2026-11-04): the same wallet as in the HRMS: salary a day at a time, what came off and why, your
    commission, and what finance has paid you. Your own only; a month at a time, back as far as you've been employed. */
 
 const shift = (month: string, by: number) => {
@@ -22,37 +22,21 @@ export default function WalletPage() {
   const { data: w, isLoading, isFetching, error } = useWallet(month)
   const first = w?.firstMonth ?? shift(walletThisMonth(), -12)
   const message = (error as { response?: { data?: { error?: { message?: string } } } } | null)?.response?.data?.error?.message
-  const arrow = 'flex h-9 w-9 items-center justify-center rounded-lg transition-colors hover:bg-white/[0.06] disabled:opacity-30 disabled:hover:bg-transparent'
 
   return (
-    <div>
-      <PageHeader
-        title="My Wallet"
-        subtitle="Your pay a day at a time — what came off and why, your commission, and what finance has paid you"
-        actions={
-          <div className="flex items-center gap-2">
-            <div className="flex items-center rounded-xl" style={{ border: '1px solid rgba(255,255,255,0.1)' }}>
-              <button type="button" className={arrow} aria-label="Previous month" disabled={month <= first} onClick={() => setMonth(m => shift(m, -1))}>
-                <ChevronLeft size={16} className="text-white" />
-              </button>
-              <span className="min-w-[8.5rem] text-center text-sm font-medium text-white">{monthLabel(month)}</span>
-              <button type="button" className={arrow} aria-label="Next month" disabled={month >= walletThisMonth()} onClick={() => setMonth(m => shift(m, 1))}>
-                <ChevronRight size={16} className="text-white" />
-              </button>
-            </div>
-            {isFetching && !isLoading && <Spinner size={14} />}
-          </div>
-        }
-      />
-      {isLoading ? (
-        <div className="flex justify-center py-16"><Spinner size={22} /></div>
-      ) : error || !w ? (
-        <div className="rounded-2xl p-6 text-center text-sm" style={{ background: 'rgba(255,255,255,0.025)', border: '1px solid rgba(255,255,255,0.07)', color: 'rgba(255,255,255,0.5)' }}>
-          {message ?? "Your wallet couldn't be loaded. Try again in a moment."}
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-5">
+      <KPageHeader title="My wallet" note="Your pay a day at a time: what came off and why, your commission, and what finance has paid you.">
+        {isFetching && !isLoading && <Spinner size={14} />}
+        <div className="flex items-center rounded-[10px] border border-k-line bg-k-card">
+          <KIconButton label="Previous month" className={TOUCH} disabled={month <= first} onClick={() => setMonth(m => shift(m, -1))}><ChevronLeft size={17} /></KIconButton>
+          <span className="min-w-[8.5rem] text-center font-semibold">{monthLabel(month)}</span>
+          <KIconButton label="Next month" className={TOUCH} disabled={month >= walletThisMonth()} onClick={() => setMonth(m => shift(m, 1))}><ChevronRight size={17} /></KIconButton>
         </div>
-      ) : (
-        <WalletView w={w} />
-      )}
+      </KPageHeader>
+      {isLoading ? <div className="flex justify-center py-16"><Spinner size={22} /></div>
+        : error || !w ? <div className="rounded-[14px] border border-k-line bg-k-card"><KEmpty title="Your wallet could not be loaded" body={message ?? 'Try again in a moment.'} /></div>
+        : <WalletView w={w} />}
     </div>
   )
 }
+const TOUCH = 'max-md:h-11 max-md:w-11'

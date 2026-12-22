@@ -1,836 +1,226 @@
 'use client'
 
-import { useState } from 'react'
-import { motion, AnimatePresence } from 'framer-motion'
+import { useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
-import {
-  Search, Plus, Edit2, Trash2, BookOpen, Star, Users,
-  ChevronUp, ChevronDown, ChevronLeft, ChevronRight,
-  CheckSquare, Square, Globe, Archive, Trash,
-  LayoutGrid, List, TrendingUp, FileEdit, Clock, Eye, Send,
-} from 'lucide-react'
-import { useCourses, useBulkCourses } from '@/lib/api/courses'
+import { useRouter } from 'next/navigation'
+import { useQueryClient } from '@tanstack/react-query'
+import { AnimatePresence, motion } from 'framer-motion'
+import { Archive, BookOpen, Eye, Globe, Pencil, Plus, Send, Star, Trash2, X } from 'lucide-react'
+import { courseKeys, useBulkCourses, useUpdateCourse } from '@/lib/api/courses'
 import { useAdminStats } from '@/lib/api/stats'
 import { useQueryState, setQueryParams } from '@/lib/useQueryState'
-import { useUIStore } from '@/store/ui.store'
-import type { Course, CourseStatus } from '@/types/index'
+import { useUIStore, useToast } from '@/store/ui.store'
+import type { Course, CourseLevel } from '@/types/index'
 import { useOrgCurrency, formatCoursePrice } from '@/lib/currency'
-import { useToast } from '@/store/ui.store'
+import { getActiveTimeZone, isoToDatetimeLocal } from '@/lib/timezone'
 import { useCurrentUser } from '@/lib/api/user'
 import { categoryScopeOf, isProgrammeScoped } from '@/lib/programScope'
+import { useSettled } from '@/hooks/useSettled'
+import { KFilters, DataGrid, KButton, KEmpty, KIconButton, KMenu, KPageHeader, KSearch, KSegment, KSelect, KStatus, SPRING, ask, usePageSize, useServerRows, type GridColumn, type ServerRows } from '@/components/kit'
+import { StatTiles } from './StatTiles'
+import { LinkButton } from './LinkButton'
+import { COURSE_STATUS, LEVELS, PROGRAMS } from './courseWords'
 
-/* ── Config ────────────────────────────────────────────────────── */
-const STATUS_CONFIG: Record<CourseStatus, {
-  label: string; bg: string; color: string; dot: string; glow: string
-}> = {
-  published: { label: 'Published', bg: 'rgba(34,197,94,0.12)',   color: '#4ADE80', dot: '#4ADE80', glow: 'rgba(74,222,128,0.4)'  },
-  draft:     { label: 'Draft',     bg: 'rgba(234,179,8,0.12)',   color: '#FACC15', dot: '#FACC15', glow: 'rgba(250,204,21,0.4)'  },
-  archived:  { label: 'Archived',  bg: 'rgba(255,255,255,0.06)', color: 'rgba(255,255,255,0.35)', dot: 'rgba(255,255,255,0.3)', glow: 'rgba(255,255,255,0.1)' },
-}
-
-const LEVEL_CONFIG: Record<string, { label: string; color: string; bg: string }> = {
-  beginner:     { label: 'Beginner',     color: '#4ADE80', bg: 'rgba(74,222,128,0.1)'  },
-  intermediate: { label: 'Intermediate', color: '#60A5FA', bg: 'rgba(96,165,250,0.1)'  },
-  advanced:     { label: 'Advanced',     color: '#F87171', bg: 'rgba(248,113,113,0.1)' },
-}
-
-type SortKey  = 'title' | 'enrolledCount' | 'ratingAvg' | 'price' | 'createdAt'
-type ViewMode = 'table' | 'grid'
-
-const skeletonCells = Array.from({ length: 5 })
-
-/* ── Skeleton ────────────────────────────────────────────────── */
-function SkeletonRow() {
-  return (
-    <tr>
-      <td className="px-3 py-4"><div className="h-4 w-4 rounded animate-pulse" style={{ background: 'rgba(255,255,255,0.06)' }} /></td>
-      {[44, 16, 12, 12, 10, 12, 8].map((w, i) => (
-        <td key={i} className="px-4 py-4">
-          <div className="h-4 rounded-lg animate-pulse" style={{ width: `${w}%`, background: 'rgba(255,255,255,0.06)' }} />
-        </td>
-      ))}
-    </tr>
-  )
-}
-
-function SkeletonCard() {
-  return (
-    <div className="overflow-hidden rounded-2xl animate-pulse" style={{ background: '#13151F', border: '1px solid rgba(255,255,255,0.07)' }}>
-      <div className="aspect-video" style={{ background: 'rgba(255,255,255,0.04)' }} />
-      <div className="p-4 space-y-3">
-        <div className="h-3 w-16 rounded-md" style={{ background: 'rgba(255,255,255,0.06)' }} />
-        <div className="h-4 w-4/5 rounded-lg" style={{ background: 'rgba(255,255,255,0.06)' }} />
-        <div className="h-3 w-3/5 rounded-lg" style={{ background: 'rgba(255,255,255,0.06)' }} />
-        <div className="flex justify-between pt-1">
-          <div className="h-3 w-16 rounded-lg" style={{ background: 'rgba(255,255,255,0.06)' }} />
-          <div className="h-3 w-10 rounded-lg" style={{ background: 'rgba(255,255,255,0.06)' }} />
-        </div>
-      </div>
-    </div>
-  )
-}
-
-/* ── Stat Card ───────────────────────────────────────────────── */
-function StatCard({ label, value, icon: Icon, color, bg, delay }: {
-  label: string; value?: number; icon: React.ElementType
-  color: string; bg: string; delay: number
-}) {
-  return (
-    <motion.div
-      initial={{ opacity: 0, y: 20 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ delay, type: 'spring', stiffness: 300, damping: 28 }}
-      className="relative overflow-hidden rounded-2xl p-4"
-      style={{ background: '#13151F', border: '1px solid rgba(255,255,255,0.07)' }}>
-      {/* Glow blob */}
-      {/* <div className="pointer-events-none absolute -right-4 -top-4 h-16 w-16 rounded-full opacity-30 blur-xl" style={{ background: color }} /> */}
-      <div className="relative">
-        <div className="mb-3 flex items-center justify-between">
-          <div className="flex h-9 w-9 items-center justify-center rounded-xl" style={{ background: bg }}>
-            <Icon size={16} style={{ color }} />
-          </div>
-          <TrendingUp size={11} style={{ color: 'rgba(255,255,255,0.18)' }} />
-        </div>
-        <div className="text-2xl font-bold tracking-tight text-white">
-          {value != null ? value.toLocaleString() : <span className="animate-pulse text-white/20">—</span>}
-        </div>
-        <div className="mt-0.5 text-[11px]" style={{ color: 'rgba(255,255,255,0.38)' }}>{label}</div>
-      </div>
-    </motion.div>
-  )
-}
-
-/* ── Bulk bar ────────────────────────────────────────────────── */
-function BulkBar({ selected, onPublish, onArchive, onDelete, onClear, isPending }: {
-  selected: number; onPublish: () => void; onArchive: () => void
-  onDelete: () => void; onClear: () => void; isPending: boolean
-}) {
-  return (
-    <AnimatePresence>
-      {selected > 0 && (
-        <motion.div
-          initial={{ y: 72, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: 72, opacity: 0 }}
-          transition={{ type: 'spring', stiffness: 420, damping: 34 }}
-          /* Centred with auto margins, not with -translate-x-1/2: framer
-             owns this element's transform for the slide-up, so the Tailwind
-             translate never applied. The bar is 442px wide, so at 375px it
-             ran from 187 to 629 - Archive, Delete and the clear-selection X
-             were all past the right edge of a FIXED element, unreachable and
-             undismissable, leaving an admin stuck with a bar they could
-             neither use nor close. On desktop it was merely off-centre. */
-          className="fixed inset-x-4 bottom-6 z-50 mx-auto flex w-fit flex-wrap items-center justify-center gap-2 rounded-2xl px-4 py-3 shadow-2xl"
-          style={{ background: '#1A1B26', border: '1px solid rgba(255,255,255,0.12)', boxShadow: '0 8px 32px rgba(0,0,0,0.5)' }}>
-          <span className="mr-1 text-xs font-semibold" style={{ color: 'rgba(255,255,255,0.5)' }}>{selected} selected</span>
-          <div className="mx-2 h-4 w-px" style={{ background: 'rgba(255,255,255,0.1)' }} />
-          <button onClick={onPublish} disabled={isPending}
-            className="flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold transition-all hover:scale-105 disabled:opacity-50"
-            style={{ background: 'rgba(74,222,128,0.12)', color: '#4ADE80' }}>
-            <Globe size={12} /> Publish
-          </button>
-          <button onClick={onArchive} disabled={isPending}
-            className="flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold transition-all hover:scale-105 disabled:opacity-50"
-            style={{ background: 'rgba(255,255,255,0.06)', color: 'rgba(255,255,255,0.5)' }}>
-            <Archive size={12} /> Archive
-          </button>
-          <button onClick={onDelete} disabled={isPending}
-            className="flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold transition-all hover:scale-105 disabled:opacity-50"
-            style={{ background: 'rgba(239,68,68,0.12)', color: '#F87171' }}>
-            <Trash size={12} /> Delete
-          </button>
-          <div className="mx-2 h-4 w-px" style={{ background: 'rgba(255,255,255,0.1)' }} />
-          <button onClick={onClear} className="text-xs transition-colors hover:text-white" style={{ color: 'rgba(255,255,255,0.28)' }}>✕</button>
-        </motion.div>
-      )}
-    </AnimatePresence>
-  )
-}
-
-/* ── Course Card (grid view) ─────────────────────────────────── */
-function CourseCard({ course, index, checked, onToggle, onDelete }: {
-  course: Course; index: number; checked: boolean; onToggle: () => void; onDelete: () => void
-}) {
-  const st = STATUS_CONFIG[course.status]
-  const lv = course.level ? LEVEL_CONFIG[course.level] : null
-  const cur = useOrgCurrency()
-
-  return (
-    <motion.div
-      initial={{ opacity: 0, y: 20, scale: 0.96 }}
-      animate={{ opacity: 1, y: 0, scale: 1 }}
-      transition={{ delay: index * 0.045, type: 'spring', stiffness: 280, damping: 26 }}
-      className="group relative flex flex-col overflow-hidden rounded-2xl transition-all duration-300 hover:-translate-y-0.5"
-      style={{
-        background: '#13151F',
-        border: checked ? '1px solid rgba(0,87,184,0.5)' : '1px solid rgba(255,255,255,0.07)',
-        boxShadow: checked ? '0 0 0 3px rgba(0,87,184,0.12)' : 'none',
-      }}>
-
-      {/* Thumbnail */}
-      <div className="relative aspect-video overflow-hidden flex-shrink-0">
-        {course.thumbnailUrl ? (
-          <img
-            src={course.thumbnailUrl} alt={course.title}
-            className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
-          />
-        ) : (
-          <div className="flex h-full w-full items-center justify-center" style={{ background: 'linear-gradient(135deg, rgba(0,87,184,0.05), rgba(255,255,255,0.02))' }}>
-            <BookOpen size={28} style={{ color: 'rgba(255,255,255,0.1)' }} />
-          </div>
-        )}
-        {/* Gradient overlay */}
-        <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/10 to-transparent" />
-
-        {/* Status badge */}
-        <div className="absolute right-2 top-2 flex items-center gap-1.5 rounded-lg px-2 py-1"
-          style={{ background: 'rgba(0,0,0,0.65)', backdropFilter: 'blur(8px)', border: '1px solid rgba(255,255,255,0.1)' }}>
-          <span className="h-1.5 w-1.5 rounded-full" style={{ background: st.dot, boxShadow: `0 0 4px ${st.glow}` }} />
-          <span className="text-[10px] font-semibold" style={{ color: st.color }}>{st.label}</span>
-        </div>
-
-        {/* Checkbox */}
-        <button
-          onClick={onToggle}
-          className="absolute left-2 top-2 transition-opacity"
-          style={{ opacity: checked ? 1 : 0 }}
-          onMouseEnter={e => (e.currentTarget.style.opacity = '1')}
-          onMouseLeave={e => { if (!checked) e.currentTarget.style.opacity = '0' }}>
-          {checked
-            ? <CheckSquare size={17} style={{ color: '#0057b8', filter: 'drop-shadow(0 0 4px rgba(0,87,184,0.6))' }} />
-            : <Square size={17} className="text-white opacity-80" />}
-        </button>
-
-        {/* Hover action overlay */}
-        <div className="absolute inset-0 flex items-center justify-center gap-3 opacity-0 transition-opacity duration-200 group-hover:opacity-100">
-          <Link href={`/courses/${course.id}`}>
-            <motion.button
-              whileHover={{ scale: 1.1 }} whileTap={{ scale: 0.95 }}
-              className="flex h-9 w-9 items-center justify-center rounded-xl"
-              style={{ background: 'rgba(255,255,255,0.18)', backdropFilter: 'blur(8px)', border: '1px solid rgba(255,255,255,0.25)' }}
-              title="View">
-              <Eye size={14} className="text-white" />
-            </motion.button>
-          </Link>
-          <Link href={`/courses/${course.id}/edit`}>
-            <motion.button
-              whileHover={{ scale: 1.1 }} whileTap={{ scale: 0.95 }}
-              className="flex h-9 w-9 items-center justify-center rounded-xl"
-              style={{ background: 'rgba(255,255,255,0.18)', backdropFilter: 'blur(8px)', border: '1px solid rgba(255,255,255,0.25)' }}>
-              <Edit2 size={14} className="text-white" />
-            </motion.button>
-          </Link>
-          <motion.button
-            onClick={onDelete}
-            whileHover={{ scale: 1.1 }} whileTap={{ scale: 0.95 }}
-            className="flex h-9 w-9 items-center justify-center rounded-xl"
-            style={{ background: 'rgba(239,68,68,0.3)', backdropFilter: 'blur(8px)', border: '1px solid rgba(239,68,68,0.35)' }}>
-            <Trash2 size={14} style={{ color: '#FCA5A5' }} />
-          </motion.button>
-        </div>
-      </div>
-
-      {/* Content */}
-      <div className="flex flex-col gap-2.5 p-3.5 flex-1">
-        {/* Badges row */}
-        <div className="flex flex-wrap items-center gap-1.5">
-          {lv && (
-            <span className="rounded-md px-1.5 py-0.5 text-[10px] font-semibold" style={{ background: lv.bg, color: lv.color }}>
-              {lv.label}
-            </span>
-          )}
-          {course.program && (
-            <span className="rounded-md px-1.5 py-0.5 text-[10px] font-semibold"
-              style={{ background: PROGRAM_STYLE[course.program].bg, color: PROGRAM_STYLE[course.program].color }}>
-              {PROGRAM_LABELS[course.program]}
-            </span>
-          )}
-          {course.category && (
-            <span className="truncate rounded-md px-1.5 py-0.5 text-[10px]"
-              style={{ background: 'rgba(255,255,255,0.05)', color: 'rgba(255,255,255,0.4)' }}>
-              {course.category.name}
-            </span>
-          )}
-        </div>
-
-        {/* Title */}
-        <h3 className="line-clamp-2 text-sm font-semibold leading-snug text-white">{course.title}</h3>
-        {course.sharedAcademies && <BothAcademiesBadge />}
-
-        {/* Instructor */}
-        {course.instructor && (
-          <div className="flex items-center gap-2">
-            <div className="flex h-5 w-5 flex-shrink-0 items-center justify-center rounded-full text-[9px] font-bold"
-              style={{ background: 'rgba(0,87,184,0.18)', color: '#0057b8' }}>
-              {course.instructor.name.charAt(0).toUpperCase()}
-            </div>
-            <span className="truncate text-[11px]" style={{ color: 'rgba(255,255,255,0.38)' }}>{course.instructor.name}</span>
-          </div>
-        )}
-
-        {/* Footer */}
-        <div className="mt-auto flex items-center justify-between pt-1">
-          <div className="flex items-center gap-3">
-            <div className="flex items-center gap-1" style={{ color: 'rgba(255,255,255,0.38)' }}>
-              <Users size={11} />
-              <span className="text-[11px]">{course.enrolledCount.toLocaleString()}</span>
-            </div>
-            {course.ratingAvg > 0 && (
-              <div className="flex items-center gap-1" style={{ color: '#FACC15' }}>
-                <Star size={11} fill="#FACC15" />
-                <span className="text-[11px] font-medium">{course.ratingAvg.toFixed(1)}</span>
-              </div>
-            )}
-          </div>
-          <span className="text-sm font-bold" style={{ color: course.isFree ? '#4ADE80' : 'white' }}>
-            {formatCoursePrice(course, cur)}
-          </span>
-        </div>
-      </div>
-    </motion.div>
-  )
-}
-
-/* ── Course Row (table view) ─────────────────────────────────── */
-function CourseRow({ course, index, checked, onToggle, onDelete }: {
-  course: Course; index: number; checked: boolean; onToggle: () => void; onDelete: () => void
-}) {
-  const st = STATUS_CONFIG[course.status]
-  const lv = course.level ? LEVEL_CONFIG[course.level] : null
-  const cur = useOrgCurrency()
-  const { data: me } = useCurrentUser()
-  const canMessage = me?.role === 'super_admin' || me?.role === 'admin'
-
-  return (
-    <motion.tr
-      initial={{ opacity: 0, x: -8 }}
-      animate={{ opacity: 1, x: 0 }}
-      transition={{ delay: index * 0.035 }}
-      className="group transition-colors duration-150"
-      style={{
-        borderBottom: '1px solid rgba(255,255,255,0.05)',
-        background: checked ? 'rgba(0,87,184,0.06)' : 'transparent',
-      }}
-      onMouseEnter={e => { if (!checked) e.currentTarget.style.background = 'rgba(255,255,255,0.022)' }}
-      onMouseLeave={e => { if (!checked) e.currentTarget.style.background = 'transparent' }}>
-
-      {/* Checkbox */}
-      <td className="px-3 py-3.5 w-10">
-        <button onClick={onToggle} className="flex items-center justify-center">
-          {checked
-            ? <CheckSquare size={15} style={{ color: '#0057b8' }} />
-            : <Square size={15} style={{ color: 'rgba(255,255,255,0.2)' }}
-                className="opacity-0 group-hover:opacity-100 transition-opacity" />}
-        </button>
-      </td>
-
-      {/* Course info */}
-      <td className="px-4 py-3.5">
-        <div className="flex items-center gap-3">
-          {/* Thumbnail */}
-          <div className="relative h-12 w-20 flex-shrink-0 overflow-hidden rounded-xl"
-            style={{ background: 'rgba(255,255,255,0.04)' }}>
-            {course.thumbnailUrl
-              ? <img src={course.thumbnailUrl} alt="" className="h-full w-full object-cover" />
-              : <div className="flex h-full w-full items-center justify-center">
-                  <BookOpen size={14} style={{ color: 'rgba(255,255,255,0.15)' }} />
-                </div>}
-          </div>
-          <div className="min-w-0">
-            <p className="truncate text-sm font-semibold text-white max-w-[220px]">{course.title}</p>
-            {course.sharedAcademies && <BothAcademiesBadge />}
-            <div className="mt-1 flex flex-wrap items-center gap-1.5">
-              {lv && (
-                <span className="rounded-md px-1.5 py-0.5 text-[10px] font-semibold" style={{ background: lv.bg, color: lv.color }}>
-                  {lv.label}
-                </span>
-              )}
-              {course.instructor && (
-                <span className="flex items-center gap-1 text-[10px]" style={{ color: 'rgba(255,255,255,0.3)' }}>
-                  <span className="flex h-3.5 w-3.5 items-center justify-center rounded-full text-[8px] font-bold"
-                    style={{ background: 'rgba(0,87,184,0.15)', color: '#0057b8' }}>
-                    {course.instructor.name.charAt(0)}
-                  </span>
-                  {course.instructor.name}
-                </span>
-              )}
-            </div>
-          </div>
-        </div>
-      </td>
-
-      {/* Program */}
-      <td className="px-4 py-3.5">
-        {course.program ? (
-          <span className="inline-flex items-center rounded-lg px-2 py-1 text-[11px] font-semibold"
-            style={{ background: PROGRAM_STYLE[course.program].bg, color: PROGRAM_STYLE[course.program].color }}>
-            {PROGRAM_LABELS[course.program]}
-          </span>
-        ) : (
-          <span className="text-xs" style={{ color: 'rgba(255,255,255,0.2)' }}>—</span>
-        )}
-      </td>
-
-      {/* Status */}
-      <td className="px-4 py-3.5">
-        <span className="flex w-fit items-center gap-1.5 rounded-lg px-2 py-1 text-[11px] font-semibold"
-          style={{ background: st.bg, color: st.color }}>
-          <span className="h-1.5 w-1.5 rounded-full flex-shrink-0"
-            style={{ background: st.dot, boxShadow: `0 0 4px ${st.glow}` }} />
-          {st.label}
-        </span>
-      </td>
-
-      {/* Students — with a shortcut to message them (admin / super admin) */}
-      <td className="px-4 py-3.5">
-        <div className="flex items-center gap-1.5 text-sm" style={{ color: 'rgba(255,255,255,0.5)' }}>
-          <Users size={12} />{course.enrolledCount.toLocaleString()}
-          {canMessage && course.enrolledCount > 0 && (
-            <Link href={`/send-message?courseId=${course.id}`} onClick={e => e.stopPropagation()}
-              className="ml-1 flex h-6 w-6 items-center justify-center rounded-md transition-colors hover:bg-white/10"
-              title="Message this course's students">
-              <Send size={11} />
-            </Link>
-          )}
-        </div>
-      </td>
-
-      {/* Rating */}
-      <td className="px-4 py-3.5">
-        {course.ratingAvg > 0
-          ? <div className="flex items-center gap-1" style={{ color: '#FACC15' }}>
-              <Star size={12} fill="#FACC15" />
-              <span className="text-sm font-medium">{course.ratingAvg.toFixed(1)}</span>
-              <span className="text-[11px]" style={{ color: 'rgba(255,255,255,0.22)' }}>({course.ratingCount})</span>
-            </div>
-          : <span className="text-xs" style={{ color: 'rgba(255,255,255,0.2)' }}>—</span>}
-      </td>
-
-      {/* Price */}
-      <td className="px-4 py-3.5">
-        {course.isFree
-          ? <span className="text-xs font-semibold" style={{ color: '#4ADE80' }}>Free</span>
-          : <span className="text-sm font-semibold text-white">{formatCoursePrice(course, cur)}</span>}
-      </td>
-
-      {/* Created */}
-      <td className="px-4 py-3.5">
-        <div className="flex items-center gap-1.5 text-xs" style={{ color: 'rgba(255,255,255,0.28)' }}>
-          <Clock size={11} />
-          {new Date(course.createdAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: '2-digit' })}
-        </div>
-      </td>
-
-      {/* Actions */}
-      <td className="px-4 py-3.5">
-        <div className="flex items-center justify-end gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
-          <Link href={`/courses/${course.id}`}>
-            <button className="flex h-7 w-7 items-center justify-center rounded-lg transition-colors hover:bg-white/10"
-              style={{ color: 'rgba(255,255,255,0.45)' }} title="View">
-              <Eye size={13} />
-            </button>
-          </Link>
-          <Link href={`/courses/${course.id}/edit`}>
-            <button className="flex h-7 w-7 items-center justify-center rounded-lg transition-colors hover:bg-white/10"
-              style={{ color: 'rgba(255,255,255,0.45)' }} title="Edit">
-              <Edit2 size={13} />
-            </button>
-          </Link>
-          <button onClick={onDelete}
-            className="flex h-7 w-7 items-center justify-center rounded-lg transition-colors hover:bg-red-500/15"
-            style={{ color: 'rgba(255,255,255,0.45)' }} title="Delete">
-            <Trash2 size={13} />
-          </button>
-        </div>
-      </td>
-    </motion.tr>
-  )
-}
-
-/* ── Main component ─────────────────────────────────────────── */
-const PROGRAM_LABELS: Record<string, string> = {
-  '4x-trading':        'FOREX Trading',
-  'jura':              'JURA',
-  'cma':               'CMA',
-  'digital-marketing': 'Digital Marketing',
-  'ai':                'AI',
-}
-const PROGRAM_STYLE: Record<string, { bg: string; color: string }> = {
-  '4x-trading':        { bg: 'rgba(96,165,250,0.12)',  color: '#60A5FA' },
-  'jura':              { bg: 'rgba(139,92,246,0.12)', color: '#8B5CF6' },
-  'cma':               { bg: 'rgba(20,184,166,0.12)', color: '#14B8A6' },
-  'digital-marketing': { bg: 'rgba(52,211,153,0.12)',  color: '#34D399' },
-  'ai':                { bg: 'rgba(167,139,250,0.12)', color: '#A78BFA' },
-}
-
-/* A course shared by Dubai and Bangalore. */
-function BothAcademiesBadge() {
-  return (
-    <span className="mt-1 inline-block rounded-full px-2 py-0.5 text-[10px] font-semibold"
-      style={{ background: 'rgba(74,222,128,0.12)', color: '#4ADE80' }}>Both academies</span>
-  )
-}
+const SORTS = [
+  ['createdAt:desc', 'Newest first'], ['createdAt:asc', 'Oldest first'], ['title:asc', 'Title, A to Z'], ['title:desc', 'Title, Z to A'],
+  ['enrolledCount:desc', 'Most students'], ['enrolledCount:asc', 'Fewest students'], ['ratingAvg:desc', 'Best rated'], ['ratingAvg:asc', 'Lowest rated'],
+  ['price:desc', 'Highest price'], ['price:asc', 'Lowest price'],
+] as const
+type Action = 'publish' | 'archive' | 'delete'
 
 export function CourseTable() {
   /* A department's sub_admin only ever gets its own department's courses
-     (plan.md §10), so the programme pills — which offered the other three —
-     become a fixed label for them. */
+     (plan.md §10), so the programme choice — which offered the other three —
+     becomes a fixed label for them. */
   const { data: me } = useCurrentUser()
-  const myDepartment = isProgrammeScoped(me) ? categoryScopeOf(me) : undefined
+  const scoped = isProgrammeScoped(me), myDepartment = scoped ? categoryScopeOf(me) : undefined
+  const canMessage = me?.role === 'super_admin' || me?.role === 'admin'
   /* Every filter in the address bar (lib/useQueryState.ts): a reload keeps the view, the link can be shared. */
-  const [search,   setSearch]   = useQueryState('q', '', { history: 'replace' })
-  const [status,   setStatus]   = useQueryState<string>('status', 'all')
-  const [program,  setProgram]  = useQueryState<string>('program', '')
-  const [page,     setPage]     = useQueryState('page', 1)
-  const [sortKey,  setSortKey]  = useQueryState<SortKey>('sort', 'createdAt')
-  const [sortDir,  setSortDir]  = useQueryState<'asc' | 'desc'>('dir', 'desc')
-  /* Cleared whenever the visible set changes - page, search, status or
-     programme. It used to survive all four, so ticking five courses on page
-     one, paging to two and ticking two more produced "Delete 7 course(s)?"
-     and deleted five rows the admin could no longer see. A selection you
-     cannot see is not a selection you can confirm. */
-  const [selected, setSelected] = useState<Set<string>>(new Set())
-  const [view,     setView]     = useQueryState<ViewMode>('view', 'table')
-  const toast = useToast()
-
+  const [search,  setSearch] = useQueryState('q', '', { history: 'replace' })
+  const [status]             = useQueryState<string>('status', 'all')
+  const [program]            = useQueryState<string>('program', '')
+  const [sortKey]            = useQueryState<string>('sort', 'createdAt')
+  const [sortDir]            = useQueryState<string>('dir', 'desc')
+  const [view,    setView]   = useQueryState<'table' | 'grid'>('view', 'table')
   const { openDeleteModal } = useUIStore()
-  const bulk  = useBulkCourses()
+  const router = useRouter(), qc = useQueryClient(), toast = useToast(), cur = useOrgCurrency()
+  const bulk = useBulkCourses(), update = useUpdateCourse()
   const { data: stats } = useAdminStats()
-  const { data, isLoading } = useCourses({
-    page, per_page: view === 'grid' ? 12 : 8,
-    search, status,
-    program: program || undefined,
+  const asked = useSettled(search.trim())
+  const server = useServerRows<Course>({ id: 'courses', queryKey: courseKeys.all, url: '/admin/courses', params: {
+    search: asked || undefined, status, program: program || undefined,
     /* Programmes have their own page — their hidden "Program: …" courses are not listed here (2026-10-24). */
     programs: 'exclude',
     sort: `${sortKey}:${sortDir}`,
-  })
+  } })
+  const rows = server.rows
 
-  const handleSort = (key: SortKey) => {
-    if (sortKey === key) setSortDir(d => d === 'asc' ? 'desc' : 'asc')
-    else { setSortKey(key); setSortDir('desc') }
-  }
-
-  const SortIcon = ({ col }: { col: SortKey }) =>
-    sortKey === col
-      ? sortDir === 'asc' ? <ChevronUp size={11} /> : <ChevronDown size={11} />
-      : <ChevronDown size={11} style={{ opacity: 0.25 }} />
-
-  const statusFilters = [
-    { value: 'all', label: 'All' },
-    { value: 'published', label: 'Published' },
-    { value: 'draft', label: 'Draft' },
-    { value: 'archived', label: 'Archived' },
-  ]
-
-  /* Selection helpers */
-  const ids        = data?.docs.map(c => c.id) ?? []
-  const allChecked  = ids.length > 0 && ids.every(id => selected.has(id))
-  const someChecked = ids.some(id => selected.has(id))
-
-  const toggleAll = () => {
-    if (allChecked) setSelected(prev => { const n = new Set(prev); ids.forEach(id => n.delete(id)); return n })
-    else setSelected(prev => new Set([...prev, ...ids]))
-  }
-  const toggleOne = (id: string) => {
-    setSelected(prev => { const n = new Set(prev); n.has(id) ? n.delete(id) : n.add(id); return n })
-  }
-  const runBulk = async (action: 'publish' | 'archive' | 'delete') => {
-    if (action === 'delete' && !confirm(`Delete ${selected.size} course(s)? This cannot be undone.`)) return
+  const runBulk = async (list: Course[], action: Action, clear: () => void) => {
+    if (action === 'delete' && !await ask(`Delete ${list.length} ${list.length === 1 ? 'course' : 'courses'}? Enrolled students will lose access. This cannot be undone.`, 'Delete')) return
     try {
-      await bulk.mutateAsync({ ids: Array.from(selected), action })
-      setSelected(new Set())
-    } catch {
+      /* The route takes 100 at a time. */
+      for (let i = 0; i < list.length; i += 100) await bulk.mutateAsync({ ids: list.slice(i, i + 100).map(c => c.id), action })
+      clear()
+      toast.success(`${list.length} ${list.length === 1 ? 'course' : 'courses'} ${action === 'publish' ? 'published' : action === 'archive' ? 'archived' : 'deleted'}`)
+    } catch (err: any) {
       /* mutateAsync rejects on a permission error, a course with enrolments,
-         or a dropped connection. The selection was being cleared regardless
-         and nothing was said, so a bulk delete that deleted nothing looked
-         exactly like one that worked. Keep the selection so it can be
+         or a dropped connection. Keep the selection so it can be
          retried, and say what happened. */
-      toast.error(`Could not ${action} the selected courses`, 'Nothing was changed - the selection is still here.')
+      toast.error(`Could not ${action} the selected courses`, err?.response?.data?.error?.message ?? 'The selection is still here. Check the list before trying again.')
     }
   }
+  const bulkButtons = (list: Course[], clear: () => void) => <>
+    <KButton small disabled={bulk.isPending} icon={<Globe size={14} />} onClick={() => void runBulk(list, 'publish', clear)}>Publish</KButton>
+    <KButton small disabled={bulk.isPending} icon={<Archive size={14} />} onClick={() => void runBulk(list, 'archive', clear)}>Archive</KButton>
+    <KButton small tone="danger" disabled={bulk.isPending} icon={<Trash2 size={14} />} onClick={() => void runBulk(list, 'delete', clear)}>Delete</KButton>
+  </>
 
-  const perPage = view === 'grid' ? 12 : 8
+  const columns = useMemo<GridColumn<Course>[]>(() => {
+    const save = async (c: Course, data: Parameters<typeof update.mutateAsync>[0]['data']) => {
+      try { await update.mutateAsync({ id: c.id, data }) } catch (err: any) { throw new Error(err?.response?.data?.error?.message ?? 'The course could not be saved.') }
+      await qc.invalidateQueries({ queryKey: courseKeys.all })
+    }
+    return [
+      {
+        id: 'title', header: 'Course', main: true, width: 320, value: c => c.title,
+        cell: c => <span className="flex min-w-0 items-center gap-2.5"><Thumb course={c} className="h-8 w-[54px] rounded-[6px]" /><span className="truncate" title={c.title}>{c.title}</span></span>,
+        edit: { kind: 'text', check: v => (v.length < 3 ? 'A title needs at least 3 letters.' : v.length > 255 ? 'A title can be 255 letters at most.' : null), save: (c, v) => save(c, { title: v }) },
+      },
+      { id: 'program', header: 'Programme', width: 165, value: c => c.program && PROGRAMS[c.program] },
+      { id: 'status', header: 'Status', width: 125, value: c => COURSE_STATUS[c.status].label, cell: c => <KStatus tone={COURSE_STATUS[c.status].tone}>{COURSE_STATUS[c.status].label}</KStatus> },
+      { id: 'level', header: 'Level', width: 135, value: c => c.level && LEVELS[c.level],
+        edit: { kind: 'select', from: c => c.level ?? '', options: c => [...(c.level ? [] : [{ value: '', label: 'Not set' }]), ...Object.entries(LEVELS).map(([value, label]) => ({ value, label }))], save: (c, v) => save(c, { level: v as CourseLevel }) } },
+      { id: 'instructor', header: 'Instructor', width: 170, value: c => c.instructor?.name },
+      { id: 'category', header: 'Category', width: 150, value: c => c.category?.name },
+      /* With a shortcut to message them (admin / super admin). */
+      { id: 'students', header: 'Students', type: 'number', width: 125, value: c => c.enrolledCount, text: c => c.enrolledCount.toLocaleString('en-US'),
+        cell: c => <span className="flex items-center justify-end gap-1">{canMessage && c.enrolledCount > 0 && <Link href={`/send-message?courseId=${c.id}`} aria-label={`Message the students of ${c.title}`} title="Message this course's students" className="grid h-8 w-8 place-items-center rounded-[8px] text-k-mute hover:bg-k-tint hover:text-k-link"><Send size={14} /></Link>}{c.enrolledCount.toLocaleString('en-US')}</span> },
+      { id: 'rating', header: 'Rating', type: 'number', width: 125, value: c => c.ratingAvg || null, text: c => (c.ratingAvg > 0 ? c.ratingAvg.toFixed(1) : ''), cell: c => c.ratingAvg > 0 ? <Rating course={c} /> : <span className="text-k-mute">—</span> },
+      { id: 'price', header: 'Price', type: 'number', width: 125, value: c => (c.isFree ? 0 : c.price), text: c => (c.isFree ? 'Free' : formatCoursePrice(c, cur)) },
+      { id: 'academies', header: 'Academies', width: 150, value: c => (c.sharedAcademies ? 'Both academies' : ''), cell: c => c.sharedAcademies ? <KStatus tone="green">Both academies</KStatus> : <span className="text-k-mute">—</span> },
+      { id: 'created', header: 'Created', type: 'date', width: 130, value: c => isoToDatetimeLocal(c.createdAt, getActiveTimeZone()), text: c => new Date(c.createdAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) },
+      { id: 'actions', header: 'Actions', noFilter: true, width: 110, value: () => '', cell: c => <Actions course={c} onDelete={() => openDeleteModal(c.id, c.title)} /> },
+    ]
+  }, [canMessage, cur, openDeleteModal, qc]) // eslint-disable-line react-hooks/exhaustive-deps
 
+  const empty = <KEmpty icon={<BookOpen size={26} />} title="No courses found" body="Try fewer filters, or create a new course." />
+
+  return (
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-5">
+      <KPageHeader title="Courses" note="Your course catalogue. Create, change and publish courses.">
+        <LinkButton href="/courses/new" main icon={<Plus size={16} />}>New course</LinkButton>
+      </KPageHeader>
+
+      <StatTiles items={[
+        { label: 'Total courses', value: stats?.totalCourses }, { label: 'Published', value: stats?.publishedCourses },
+        { label: 'Draft', value: stats?.draftCourses }, { label: 'Total students', value: stats?.totalStudents },
+      ]} />
+
+      <div className="flex flex-wrap items-center gap-2.5">
+        <KSearch label="Search courses" value={search} onChange={setSearch} className="max-sm:min-w-[150px] max-sm:flex-1 sm:w-64" />
+        <KFilters on={[status !== 'all', program].filter(Boolean).length} onClear={() => setQueryParams({ status: null, program: null })}>
+        <KSelect aria-label="Status" value={status} onChange={e => setQueryParams({ status: e.target.value === 'all' ? null : e.target.value })} className="w-auto">
+          <option value="all">All statuses</option>
+          {Object.entries(COURSE_STATUS).map(([v, s]) => <option key={v} value={v}>{s.label}</option>)}
+        </KSelect>
+        {/* A fixed label for a department's sub_admin */}
+        {scoped ? <KStatus tone={myDepartment ? 'grey' : 'red'}>{myDepartment ? `${PROGRAMS[myDepartment] ?? myDepartment} department` : 'No department'}</KStatus> : (
+          <KSelect aria-label="Programme" value={program} onChange={e => setQueryParams({ program: e.target.value || null })} className="w-auto">
+            <option value="">All programmes</option>
+            {Object.entries(PROGRAMS).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+          </KSelect>
+        )}
+        {/* The table sorts by its headings. */}
+        {view === 'grid' && (
+          <KSelect aria-label="Order" value={`${sortKey}:${sortDir}`} onChange={e => { const [k, d] = e.target.value.split(':'); setQueryParams({ sort: k === 'createdAt' ? null : k, dir: d === 'desc' ? null : d }) }} className="w-auto">
+            {SORTS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+          </KSelect>
+        )}
+        </KFilters>
+        <span className="flex-1 max-sm:hidden" />
+        <KSegment label="View" value={view} onChange={setView} options={[['table', 'Table'], ['grid', 'Cards']]} />
+      </div>
+
+      {view === 'table' ? (
+        <DataGrid id="courses" label="Courses" server={server} columns={columns} rowId={c => c.id} onOpen={c => router.push(`/courses/${c.id}`)}
+          bulk={bulkButtons} exportName="courses" empty={empty} />
+      ) : server.loading && !server.error ? (
+        <div role="status" aria-label="Loading" className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">{Array.from({ length: 8 }, (_, i) => <div key={i} className="h-[290px] animate-pulse rounded-[14px] border border-k-line bg-k-card" />)}</div>
+      ) : server.error ? <KEmpty title="Could not load the courses" body="The courses could not be loaded." action={<KButton onClick={server.refetch}>Try again</KButton>} />
+        : !rows.length ? empty
+        /* Another filter is another set of cards: a selection you cannot see is not one you can confirm. */
+        : <Cards key={`${asked}|${status}|${program}|${server.page}`} server={server} price={c => formatCoursePrice(c, cur)} onDelete={c => openDeleteModal(c.id, c.title)} bulk={bulkButtons} />}
+    </div>
+  )
+}
+
+function Thumb({ course, className }: { course: Course; className: string }) {
+  return (
+    <span className={`grid flex-none place-items-center overflow-hidden bg-k-raise ${className}`}>
+      {course.thumbnailUrl ? <img src={course.thumbnailUrl} alt="" loading="lazy" className="h-full w-full object-cover" /> : <BookOpen size={15} aria-hidden className="text-k-mute" />}
+    </span>
+  )
+}
+
+const Rating = ({ course }: { course: Course }) => (
+  <span className="inline-flex items-center gap-1 tabular-nums"><Star size={13} aria-hidden fill="currentColor" className="text-k-amber" />{course.ratingAvg.toFixed(1)} <span className="text-k-mute">({course.ratingCount})</span></span>
+)
+
+function Actions({ course, onDelete }: { course: Course; onDelete: () => void }) {
+  const router = useRouter()
+  return (
+    <span className="flex items-center gap-1" onClick={e => e.stopPropagation()}>
+      <KIconButton label={`Edit ${course.title}`} onClick={() => router.push(`/courses/${course.id}/edit`)}><Pencil size={15} /></KIconButton>
+      <KMenu label={`More actions for ${course.title}`} items={[
+        { label: 'View', icon: <Eye size={16} />, onSelect: () => router.push(`/courses/${course.id}`) },
+        { label: 'Delete', icon: <Trash2 size={16} />, danger: true, onSelect: onDelete },
+      ]} />
+    </span>
+  )
+}
+
+function Cards({ server, price, onDelete, bulk }: { server: ServerRows<Course>; price: (c: Course) => string; onDelete: (c: Course) => void; bulk: (list: Course[], clear: () => void) => React.ReactNode }) {
+  const { rows, total, page, setPage, needAll } = server
+  const [size, setSize] = usePageSize('courses'), pages = size ? Math.max(1, Math.ceil(total / size)) : 1
+  /* The table may have asked for every row to filter or sort; the cards need one page. */
+  useEffect(() => needAll(false), [needAll])
+  const [picked, setPicked] = useState<Set<string>>(new Set())
+  const chosen = rows.filter(c => picked.has(c.id)), clear = () => setPicked(new Set())
   return (
     <div>
-      {/* ── Stats bar ─────────────────────────────────── */}
-      <div className="mb-6 grid grid-cols-2 gap-4 sm:grid-cols-4">
-        <StatCard label="Total Courses"  value={stats?.totalCourses}     icon={BookOpen} color="#0057b8" bg="rgba(0,87,184,0.12)"  delay={0}    />
-        <StatCard label="Published"      value={stats?.publishedCourses} icon={Globe}    color="#4ADE80" bg="rgba(74,222,128,0.12)" delay={0.06} />
-        <StatCard label="Draft"          value={stats?.draftCourses}     icon={FileEdit} color="#FACC15" bg="rgba(250,204,21,0.12)" delay={0.12} />
-        <StatCard label="Total Students" value={stats?.totalStudents}    icon={Users}    color="#60A5FA" bg="rgba(96,165,250,0.12)" delay={0.18} />
-      </div>
-
-      {/* ── Toolbar ───────────────────────────────────── */}
-      <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        {/* Search */}
-        <div className="relative max-w-xs flex-1">
-          <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2" style={{ color: 'rgba(255,255,255,0.28)' }} />
-          <input
-            value={search}
-            onChange={e => { setQueryParams({ q: e.target.value, page: null }, 'replace'); setSelected(new Set()) }}
-            placeholder="Search courses…"
-            className="w-full rounded-xl py-2 pl-9 pr-4 text-sm text-white outline-none transition-all placeholder:text-white/20"
-            style={{ background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(255,255,255,0.08)' }}
-            onFocus={e => { e.currentTarget.style.border = '1px solid rgba(0,87,184,0.45)'; e.currentTarget.style.boxShadow = '0 0 0 3px rgba(0,87,184,0.09)' }}
-            onBlur={e => { e.currentTarget.style.border = '1px solid rgba(255,255,255,0.08)'; e.currentTarget.style.boxShadow = 'none' }}
-          />
-        </div>
-
-        <div className="flex items-center gap-2">
-          {/* Status filter pills */}
-          <div className="flex rounded-xl p-0.5" style={{ background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.07)' }}>
-            {statusFilters.map(f => (
-              <button key={f.value} onClick={() => { setQueryParams({ status: f.value === 'all' ? null : f.value, page: null }); setSelected(new Set()) }}
-                className="rounded-lg px-3 py-1.5 text-xs font-semibold transition-all"
-                style={status === f.value
-                  ? { background: 'rgba(0,87,184,0.18)', color: '#0057b8' }
-                  : { color: 'rgba(255,255,255,0.38)' }}>
-                {f.label}
-              </button>
-            ))}
-          </div>
-
-          {/* Program filter — a fixed label for a department's sub_admin */}
-          {isProgrammeScoped(me) ? (
-            <span className="rounded-xl px-3 py-1.5 text-xs font-semibold"
-              style={myDepartment && PROGRAM_STYLE[myDepartment]
-                ? { background: PROGRAM_STYLE[myDepartment].bg, color: PROGRAM_STYLE[myDepartment].color, border: `1px solid ${PROGRAM_STYLE[myDepartment].color}55` }
-                : { background: 'rgba(248,113,113,0.12)', color: '#F87171', border: '1px solid rgba(248,113,113,0.35)' }}>
-              {myDepartment ? `${PROGRAM_LABELS[myDepartment]} department` : 'No department'}
-            </span>
-          ) : (
-          <div className="flex items-center gap-1">
-            {(['', '4x-trading', 'digital-marketing', 'ai', 'jura', 'cma'] as const).map(p => (
-              <button key={p || 'all'} onClick={() => { setQueryParams({ program: p || null, page: null }); setSelected(new Set()) }}
-                className="rounded-xl px-3 py-1.5 text-xs font-semibold transition-all"
-                style={program === p
-                  ? { background: 'rgba(0,87,184,0.18)', color: '#0057b8', border: '1px solid rgba(0,87,184,0.4)' }
-                  : { background: 'rgba(255,255,255,0.04)', color: 'rgba(255,255,255,0.38)', border: '1px solid rgba(255,255,255,0.07)' }}>
-                {p === '' ? 'All' : PROGRAM_LABELS[p]}
-              </button>
-            ))}
-          </div>
-          )}
-
-          {/* View toggle */}
-          <div className="flex rounded-xl p-0.5" style={{ background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.07)' }}>
-            <button onClick={() => setView('table')} title="Table view"
-              className="flex h-7 w-7 items-center justify-center rounded-lg transition-all"
-              style={view === 'table' ? { background: 'rgba(0,87,184,0.18)', color: '#0057b8' } : { color: 'rgba(255,255,255,0.35)' }}>
-              <List size={13} />
-            </button>
-            <button onClick={() => setView('grid')} title="Grid view"
-              className="flex h-7 w-7 items-center justify-center rounded-lg transition-all"
-              style={view === 'grid' ? { background: 'rgba(0,87,184,0.18)', color: '#0057b8' } : { color: 'rgba(255,255,255,0.35)' }}>
-              <LayoutGrid size={13} />
-            </button>
-          </div>
-
-          {/* New course */}
-          <Link href="/courses/new">
-            <motion.button whileHover={{ y: -1, scale: 1.02 }} whileTap={{ scale: 0.97 }}
-              className="flex items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-semibold text-white"
-              style={{ background: 'linear-gradient(135deg, #0057b8, #003d80)', boxShadow: '0 4px 14px rgba(0,87,184,0.3)' }}>
-              <Plus size={13} /> New Course
-            </motion.button>
-          </Link>
-        </div>
-      </div>
-
-      {/* ── Content ───────────────────────────────────── */}
-      <AnimatePresence mode="wait">
-        {view === 'table' ? (
-          <motion.div key="table" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.18 }}>
-            <div className="overflow-hidden rounded-2xl" style={{ border: '1px solid rgba(255,255,255,0.07)' }}>
-              <div className="overflow-x-auto">
-                <table className="w-full min-w-[780px] border-collapse">
-                  <thead>
-                    <tr style={{ background: 'rgba(255,255,255,0.025)', borderBottom: '1px solid rgba(255,255,255,0.07)' }}>
-                      {/* Select-all */}
-                      <th className="px-3 py-3 w-10">
-                        <button onClick={toggleAll} className="flex items-center justify-center" title={allChecked ? 'Deselect all' : 'Select all'}>
-                          {allChecked
-                            ? <CheckSquare size={15} style={{ color: '#0057b8' }} />
-                            : someChecked
-                              ? <CheckSquare size={15} style={{ color: 'rgba(0,87,184,0.4)' }} />
-                              : <Square size={15} style={{ color: 'rgba(255,255,255,0.18)' }} />}
-                        </button>
-                      </th>
-                      {[
-                        { label: 'Course',   col: 'title'         as SortKey },
-                        { label: 'Program' },
-                        { label: 'Status' },
-                        { label: 'Students', col: 'enrolledCount' as SortKey },
-                        { label: 'Rating',   col: 'ratingAvg'     as SortKey },
-                        { label: 'Price',    col: 'price'         as SortKey },
-                        { label: 'Created',  col: 'createdAt'     as SortKey },
-                        { label: '' },
-                      ].map((h, i) => (
-                        <th key={i} className="px-4 py-3 text-left"
-                          style={{ color: 'rgba(255,255,255,0.3)', fontSize: 10, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.09em' }}>
-                          {h.col
-                            ? <button onClick={() => handleSort(h.col!)} className="flex items-center gap-1 transition-opacity hover:opacity-80">
-                                {h.label} <SortIcon col={h.col} />
-                              </button>
-                            : h.label}
-                        </th>
-                      ))}
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {isLoading
-                      ? skeletonCells.map((_, i) => <SkeletonRow key={i} />)
-                      : data?.docs.map((course, i) => (
-                          <CourseRow
-                            key={course.id} course={course} index={i}
-                            checked={selected.has(course.id)}
-                            onToggle={() => toggleOne(course.id)}
-                            onDelete={() => openDeleteModal(course.id, course.title)}
-                          />
-                        ))}
-                    {!isLoading && data?.docs.length === 0 && <EmptyState colSpan={8} />}
-                  </tbody>
-                </table>
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+        {rows.map(c => (
+          <article key={c.id} className={`relative flex min-w-0 flex-col overflow-hidden rounded-[14px] border bg-k-card ${picked.has(c.id) ? 'border-k-link' : 'border-k-line'}`}>
+            <Link href={`/courses/${c.id}`} tabIndex={-1} aria-hidden><Thumb course={c} className="aspect-video w-full" /></Link>
+            <label className="absolute left-2 top-2 grid h-9 w-9 cursor-pointer place-items-center rounded-[10px] bg-k-card max-md:h-11 max-md:w-11">
+              <input type="checkbox" aria-label={`Select ${c.title}`} className="h-4 w-4" checked={picked.has(c.id)} onChange={() => setPicked(p => { const s = new Set(p); if (!s.delete(c.id)) s.add(c.id); return s })} />
+            </label>
+            <div className="flex flex-1 flex-col gap-1.5 p-3.5">
+              <div className="flex flex-wrap items-center gap-1.5"><KStatus tone={COURSE_STATUS[c.status].tone}>{COURSE_STATUS[c.status].label}</KStatus>{c.sharedAcademies && <KStatus tone="green">Both academies</KStatus>}</div>
+              <h2 className="line-clamp-2 text-[15px] font-bold leading-snug"><Link href={`/courses/${c.id}`} className="hover:text-k-link hover:underline">{c.title}</Link></h2>
+              <p className="text-[13px] text-k-mute">{[c.program && PROGRAMS[c.program], c.level && LEVELS[c.level], c.category?.name].filter(Boolean).join(', ')}</p>
+              {c.instructor && <p className="truncate text-[13px] text-k-ink2">{c.instructor.name}</p>}
+              <div className="mt-auto flex items-center gap-3 pt-1">
+                <span className="text-[13px] text-k-ink2">{c.enrolledCount.toLocaleString('en-US')} {c.enrolledCount === 1 ? 'student' : 'students'}</span>
+                {c.ratingAvg > 0 && <span className="text-[13px]"><Rating course={c} /></span>}
               </div>
-
-              {/* Pagination */}
-              {data && data.meta.total_pages > 1 && (
-                <Pagination
-                  page={page} meta={data.meta} perPage={perPage}
-                  onPrev={() => { setPage(p => Math.max(1, p - 1)); setSelected(new Set()) }}
-                  onNext={() => { setPage(p => p + 1); setSelected(new Set()) }}
-                  onPage={setPage}
-                />
-              )}
+              <div className="flex items-center justify-between"><b>{price(c)}</b><Actions course={c} onDelete={() => onDelete(c)} /></div>
             </div>
-          </motion.div>
-        ) : (
-          <motion.div key="grid" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.18 }}>
-            {isLoading ? (
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-                {Array.from({ length: 8 }).map((_, i) => <SkeletonCard key={i} />)}
-              </div>
-            ) : data?.docs.length === 0 ? (
-              <div className="py-20"><EmptyStateInline /></div>
-            ) : (
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-                {data?.docs.map((course, i) => (
-                  <CourseCard
-                    key={course.id} course={course} index={i}
-                    checked={selected.has(course.id)}
-                    onToggle={() => toggleOne(course.id)}
-                    onDelete={() => openDeleteModal(course.id, course.title)}
-                  />
-                ))}
-              </div>
-            )}
-
-            {/* Grid pagination */}
-            {data && data.meta.total_pages > 1 && (
-              <div className="mt-6">
-                <Pagination
-                  page={page} meta={data.meta} perPage={perPage}
-                  onPrev={() => { setPage(p => Math.max(1, p - 1)); setSelected(new Set()) }}
-                  onNext={() => { setPage(p => p + 1); setSelected(new Set()) }}
-                  onPage={setPage}
-                />
-              </div>
-            )}
-          </motion.div>
-        )}
-      </AnimatePresence>
-
-      {/* Floating bulk bar */}
-      <BulkBar
-        selected={selected.size}
-        onPublish={() => void runBulk('publish')}
-        onArchive={() => void runBulk('archive')}
-        onDelete={() => void runBulk('delete')}
-        onClear={() => setSelected(new Set())}
-        isPending={bulk.isPending}
-      />
-    </div>
-  )
-}
-
-/* ── Pagination ──────────────────────────────────────────────── */
-function Pagination({ page, meta, perPage, onPrev, onNext, onPage }: {
-  page: number
-  meta: { total_pages: number; total_count: number; has_prev: boolean; has_next: boolean }
-  perPage: number
-  onPrev: () => void; onNext: () => void; onPage: (p: number) => void
-}) {
-  const start = (page - 1) * perPage + 1
-  const end   = Math.min(page * perPage, meta.total_count)
-
-  /* Show at most 7 page buttons with ellipsis */
-  const pages: (number | '…')[] = []
-  const total = meta.total_pages
-  if (total <= 7) {
-    for (let i = 1; i <= total; i++) pages.push(i)
-  } else {
-    pages.push(1)
-    if (page > 3) pages.push('…')
-    for (let i = Math.max(2, page - 1); i <= Math.min(total - 1, page + 1); i++) pages.push(i)
-    if (page < total - 2) pages.push('…')
-    pages.push(total)
-  }
-
-  return (
-    <div className="flex items-center justify-between px-4 py-3"
-      style={{ borderTop: '1px solid rgba(255,255,255,0.06)', background: 'rgba(255,255,255,0.015)' }}>
-      <p className="text-xs" style={{ color: 'rgba(255,255,255,0.28)' }}>
-        Showing {start}–{end} of {meta.total_count.toLocaleString()}
-      </p>
-      <div className="flex items-center gap-1">
-        <button onClick={onPrev} disabled={!meta.has_prev}
-          className="flex h-7 w-7 items-center justify-center rounded-lg transition-colors disabled:opacity-30"
-          style={{ color: 'rgba(255,255,255,0.55)' }}>
-          <ChevronLeft size={13} />
-        </button>
-        {pages.map((p, i) =>
-          p === '…'
-            ? <span key={`e${i}`} className="px-1 text-xs" style={{ color: 'rgba(255,255,255,0.25)' }}>…</span>
-            : <button key={p} onClick={() => onPage(p)}
-                className="flex h-7 w-7 items-center justify-center rounded-lg text-xs font-semibold transition-all"
-                style={p === page
-                  ? { background: 'rgba(0,87,184,0.2)', color: '#0057b8', boxShadow: '0 0 0 1px rgba(0,87,184,0.3)' }
-                  : { color: 'rgba(255,255,255,0.38)' }}>
-                {p}
-              </button>
-        )}
-        <button onClick={onNext} disabled={!meta.has_next}
-          className="flex h-7 w-7 items-center justify-center rounded-lg transition-colors disabled:opacity-30"
-          style={{ color: 'rgba(255,255,255,0.55)' }}>
-          <ChevronRight size={13} />
-        </button>
+          </article>
+        ))}
       </div>
-    </div>
-  )
-}
-
-/* ── Empty states ────────────────────────────────────────────── */
-function EmptyState({ colSpan }: { colSpan: number }) {
-  return (
-    <tr>
-      <td colSpan={colSpan} className="py-20 text-center">
-        <EmptyStateInline />
-      </td>
-    </tr>
-  )
-}
-
-function EmptyStateInline() {
-  return (
-    <div className="flex flex-col items-center gap-3">
-      <motion.div
-        animate={{ scale: [1, 1.06, 1] }}
-        transition={{ repeat: Infinity, duration: 2.5, ease: 'easeInOut' }}
-        className="flex h-14 w-14 items-center justify-center rounded-2xl"
-        style={{ background: 'rgba(0,87,184,0.08)', border: '1px solid rgba(0,87,184,0.15)' }}>
-        <BookOpen size={22} style={{ color: 'rgba(0,87,184,0.5)' }} />
-      </motion.div>
-      <p className="text-sm font-medium" style={{ color: 'rgba(255,255,255,0.28)' }}>No courses found</p>
-      <p className="text-xs" style={{ color: 'rgba(255,255,255,0.15)' }}>Try adjusting your filters or create a new course</p>
+      <nav aria-label="Pages of courses" className="mt-4 flex flex-wrap items-center gap-2.5 text-[13px] text-k-mute">
+        <span className="flex-1">Page {page} of {pages}, {total.toLocaleString('en-US')} {total === 1 ? 'course' : 'courses'}</span>
+        <KSelect aria-label="Courses per page" value={size} onChange={e => { setSize(Number(e.target.value) as typeof size); setPage(1) }} className="w-auto"><option value={25}>25 per page</option><option value={50}>50 per page</option><option value={100}>100 per page</option><option value={0}>All</option></KSelect>
+        <KButton disabled={page <= 1} onClick={() => setPage(page - 1)}>Previous</KButton>
+        <KButton disabled={page >= pages} onClick={() => setPage(page + 1)}>Next</KButton>
+      </nav>
+      <AnimatePresence>{chosen.length > 0 && (
+        <motion.div initial={{ opacity: 0, y: 40 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 40 }} transition={SPRING} role="region" aria-label="Selected courses"
+          className="fixed inset-x-0 bottom-[calc(var(--dock,0px)+20px)] z-40 mx-auto flex w-fit max-w-[calc(100vw-32px)] flex-wrap items-center gap-2.5 rounded-[14px] border border-k-line bg-k-card px-3.5 py-2.5 shadow-[var(--k-shadow)]">
+          <b>{chosen.length} selected</b>{bulk(chosen, clear)}<KIconButton label="Clear selection" onClick={clear}><X size={16} /></KIconButton>
+        </motion.div>
+      )}</AnimatePresence>
     </div>
   )
 }

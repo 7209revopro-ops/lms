@@ -1,8 +1,9 @@
 'use client'
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
+import { useCallback, useMemo, useRef, useState } from 'react'
+import { useQueries, useQuery, useMutation, useQueryClient, type UseQueryResult } from '@tanstack/react-query'
 import { api } from '@/lib/axios'
 import type { TetraCs } from '@/lib/api/tetraCs'
-import type { FinanceRequestFilter } from '@/lib/api/salesStatus'
+import type { FinanceRequestFilter, SalesStatus } from '@/lib/api/salesStatus'
 
 export type EnrollmentRequestStatus = 'pending' | 'approved' | 'rejected' | 'cancelled'
 export type ProgramCategory = '4x-trading' | 'digital-marketing' | 'ai' | 'jura' | 'cma'
@@ -72,23 +73,14 @@ export function useEnrollmentRequests(
   category?: ProgramCategory,
   /** Where the enrolment stands in finance (2026-10-13) — the backend asks finance. */
   finance?: FinanceRequestFilter,
+  enabled = true,
 ) {
   return useQuery({
+    enabled,
     queryKey: KEYS.list(status, category, finance),
     queryFn: async () => {
-      /* per_page 100 - the backend's maximum (admin.routes.ts:694) - because
-         this table has no pagination control. It was sending nothing, so the
-         backend's default of 20 applied: the Pending card read the real
-         total from meta.total_count while the table under it listed twenty
-         rows and there was no next page to reach the rest. Worse, the search
-         box filters those rows CLIENT-side, so typing the name of the 21st
-         pending student rendered "No pending requests" and the admin
-         concluded they had never signed up.
-
-         100 covers any realistic single-status backlog here, and the page
-         now says so out loud when there are more rather than quietly
-         trimming - see the notice above the table. A real pager is still the
-         right answer if these ever run past 100. */
+      /* The newest 100, and meta.total_count: for the menu's count and the
+         Dashboard. The Requests page itself reads page after page. */
       const params: Record<string, string> = { status, per_page: '100' }
       if (category) params['category'] = category
       if (finance) params['finance'] = finance
@@ -101,6 +93,54 @@ export function useEnrollmentRequests(
     staleTime: 30_000,
   })
 }
+
+/** How many there are of a status: the numbers over the table. */
+export function useEnrollmentRequestCount(status: EnrollmentRequestStatus | 'all') {
+  return useQuery({
+    queryKey: ['admin', 'enrollment-requests', 'count', status],
+    queryFn: async () => (await api.get<{ success: true; meta: { total_count: number } }>('/admin/enrollment-requests', { params: { status, per_page: 1 } })).data.meta.total_count,
+    staleTime: 30_000,
+  })
+}
+
+/* Where each student stands in sales, 100 to an ask (the route's limit). Every ask goes on to the sales CRMs and
+   finance, so up to 300 rows are asked about at once and can be filtered by the answers, while more are asked about only
+   as they come on screen: each of those calls `need`. */
+const SALES_BATCH = 100
+export const SALES_WHOLE = 300
+export type SalesAnswer = SalesStatus | 'unasked' | 'checking' | 'failed' | 'none'
+export function useSalesStatuses(ids: string[]) {
+  const whole = ids.length <= SALES_WHOLE
+  const [seen, setSeen] = useState<string[][]>([])
+  const asked = useRef(new Set<string>()), waiting = useRef<string[]>([]), timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
+  const need = useCallback((id: string) => {
+    if (whole || asked.current.has(id)) return
+    asked.current.add(id); waiting.current.push(id)
+    timer.current ??= setTimeout(() => {
+      timer.current = undefined
+      const all = waiting.current; waiting.current = []
+      setSeen(s => [...s, ...batchesOf(all)])
+    }, 200)
+  }, [whole])
+
+  const batches = useMemo(() => whole ? batchesOf([...ids].sort()) : seen, [whole, ids, seen])
+  const combine = useCallback((results: UseQueryResult<Record<string, SalesStatus>>[]) => {
+    const answers = new Map<string, SalesAnswer>()
+    results.forEach((r, i) => batches[i]?.forEach(id => answers.set(id, r.data ? r.data[id] ?? 'none' : r.isError ? 'failed' : 'checking')))
+    return answers
+  }, [batches])
+  const answers = useQueries({
+    /* Not under 'enrollment-requests': approving one student would ask the CRMs about all of them again. */
+    queries: batches.map(b => ({
+      queryKey: ['admin', 'sales-status', b],
+      queryFn: async () => (await api.post<{ success: true; data: Record<string, SalesStatus> }>('/admin/enrollment-requests/sales-status', { ids: b })).data.data,
+      staleTime: 60_000, retry: false, refetchOnWindowFocus: false,
+    })),
+    combine,
+  })
+  return { need, answerOf: useCallback((id: string): SalesAnswer => answers.get(id) ?? 'unasked', [answers]) }
+}
+const batchesOf = (ids: string[]) => Array.from({ length: Math.ceil(ids.length / SALES_BATCH) }, (_, i) => ids.slice(i * SALES_BATCH, (i + 1) * SALES_BATCH))
 
 /* What finance says about a student. Approving is refused unless finance has a
    customer with their email; this lets the Approve dialog say so before anybody

@@ -84,8 +84,7 @@ export interface ReviewStats {
 
 export const classAssignmentKeys = {
   all:    ['admin', 'classAssignments'] as const,
-  queue:  (status: string, instructorId?: string) =>
-    ['admin', 'classAssignments', 'queue', status, instructorId ?? 'any'] as const,
+  queues: ['admin', 'classAssignments', 'queue'] as const,
   stats:  (instructorId?: string) =>
     ['admin', 'classAssignments', 'stats', instructorId ?? 'any'] as const,
 }
@@ -108,29 +107,15 @@ function normalize(a: any): ReviewAssignment {
 /* ── The review queue ────────────────────────────────
    Instructors get only their own sessions and staff only their own academy;
    that scoping is the API's job, not a query param this screen can widen. */
-export function useReviewQueue(
-  status: 'all' | ClassAssignmentStatus = 'pending',
-  instructorId?: string,
-) {
-  return useQuery({
-    queryKey: classAssignmentKeys.queue(status, instructorId),
-    queryFn:  async () => {
-      const res = await api.get<{ success: true; data: any[] }>('/class-assignments/review', {
-        params: {
-          ...(status === 'all' ? {} : { status }),
-          ...(instructorId ? { instructorId } : {}),
-        },
-      })
-      return res.data.data.map(normalize)
-    },
-    staleTime: 15_000,
-  })
+export async function reviewQueue(page: number, per_page: number, params: Record<string, unknown> = {}) {
+  const { data } = await api.get<{ success: true; data: any[]; meta?: { total_count: number } }>('/class-assignments/review', { params: { ...params, page, per_page } })
+  return { rows: data.data.map(normalize), total: data.meta?.total_count ?? data.data.length }
 }
 
 /* Totals, how long students are waiting, and the same figures per instructor.
 
    Deliberately a SEPARATE request from the queue rather than counting the rows
-   this screen already has. The queue is capped at 200 and filtered by the
+   this screen already has. The queue is one page, filtered by the
    status tab, so counting it would report "3 awaiting review" while meaning
    "3 on this page of this tab" — a number that changes when you click a tab
    and is wrong the moment the backlog is real. The API counts every row in

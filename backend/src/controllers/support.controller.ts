@@ -1,6 +1,6 @@
 import type { Request, Response, NextFunction } from 'express'
 import { SupportService } from '@/services/support.service.ts'
-import { sendSuccess } from '@/utils/response.ts'
+import { buildPaginationMeta, pageAsked, sendSuccess } from '@/utils/response.ts'
 
 async function requester(req: Request) {
   const role = req.user!.role as any
@@ -91,7 +91,9 @@ export class SupportController {
       // category-scoped admins are restricted to their program; super/admin can pass ?program= to filter
       const scope   = (req.user as any).categoryScope as string | undefined
       const program = scope ?? (req.query['program'] ? String(req.query['program']) : undefined)
-      sendSuccess(res, await this.service.listAll({ status, search, program }, await requester(req)))
+      const paged = pageAsked(req.query)
+      const { docs, total } = await this.service.listAll({ status, search, program }, await requester(req), paged)
+      sendSuccess(res, docs, undefined, 200, paged && buildPaginationMeta(total ?? 0, paged.page, paged.per_page))
     } catch (err) { next(err) }
   }
 

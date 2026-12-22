@@ -41,7 +41,7 @@ function ObsCredsInline({ liveId }: { liveId: string }) {
       <button
         onClick={handleOpen}
         className="flex items-center gap-1.5 text-xs font-semibold transition-opacity hover:opacity-70"
-        style={{ color: '#0057b8' }}>
+        style={{ color: 'var(--k-link)' }}>
         {isFetching
           ? <Spinner size={11} />
           : open ? <EyeOff size={11} /> : <Eye size={11} />}
@@ -54,43 +54,43 @@ function ObsCredsInline({ liveId }: { liveId: string }) {
             initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }}
             exit={{ opacity: 0, height: 0 }} className="overflow-hidden">
             <div className="space-y-1.5 rounded-xl p-2.5"
-              style={{ background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.08)' }}>
+              style={{ background: 'var(--k-raise)', border: '1px solid var(--k-line)' }}>
 
               {/* RTMP URL */}
               <div className="flex items-center gap-1.5">
-                <code className="flex-1 truncate rounded-lg px-2 py-1 text-[10px] font-mono text-white"
-                  style={{ background: 'rgba(255,255,255,0.06)' }}>
+                <code className="flex-1 truncate rounded-lg px-2 py-1 text-xs font-mono text-k-ink"
+                  style={{ background: 'var(--k-raise)' }}>
                   rtmps://global-live.mux.com:443/app
                 </code>
                 <button onClick={() => copy('rtmps://global-live.mux.com:443/app', 'url')}
-                  className="flex-shrink-0 rounded-lg p-1 transition-colors hover:bg-white/10">
+                  className="flex-shrink-0 rounded-lg p-1 transition-colors hover:bg-k-raise">
                   {copiedUrl
-                    ? <CheckCircle2 size={10} style={{ color: '#22C55E' }} />
-                    : <Copy size={10} style={{ color: 'rgba(255,255,255,0.45)' }} />}
+                    ? <CheckCircle2 size={10} style={{ color: 'var(--k-green)' }} />
+                    : <Copy size={10} style={{ color: 'var(--k-mute)' }} />}
                 </button>
               </div>
 
               {/* Stream key */}
               <div className="flex items-center gap-1.5">
-                <code className="flex-1 truncate rounded-lg px-2 py-1 text-[10px] font-mono text-white"
-                  style={{ background: 'rgba(255,255,255,0.06)' }}>
+                <code className="flex-1 truncate rounded-lg px-2 py-1 text-xs font-mono text-k-ink"
+                  style={{ background: 'var(--k-raise)' }}>
                   {!data ? '••••••••••••••••••••••' : revealed ? data.streamKey : '•'.repeat(Math.min(data.streamKey.length, 28))}
                 </code>
                 <button onClick={() => setRevealed(v => !v)}
-                  className="flex-shrink-0 rounded-lg p-1 transition-colors hover:bg-white/10">
+                  className="flex-shrink-0 rounded-lg p-1 transition-colors hover:bg-k-raise">
                   {revealed
-                    ? <EyeOff size={10} style={{ color: 'rgba(255,255,255,0.45)' }} />
-                    : <Eye    size={10} style={{ color: 'rgba(255,255,255,0.45)' }} />}
+                    ? <EyeOff size={10} style={{ color: 'var(--k-mute)' }} />
+                    : <Eye    size={10} style={{ color: 'var(--k-mute)' }} />}
                 </button>
                 <button onClick={() => data && copy(data.streamKey, 'key')} disabled={!data}
-                  className="flex-shrink-0 rounded-lg p-1 transition-colors hover:bg-white/10 disabled:opacity-30">
+                  className="flex-shrink-0 rounded-lg p-1 transition-colors hover:bg-k-raise disabled:opacity-30">
                   {copiedKey
-                    ? <CheckCircle2 size={10} style={{ color: '#22C55E' }} />
-                    : <Copy size={10} style={{ color: 'rgba(255,255,255,0.45)' }} />}
+                    ? <CheckCircle2 size={10} style={{ color: 'var(--k-green)' }} />
+                    : <Copy size={10} style={{ color: 'var(--k-mute)' }} />}
                 </button>
               </div>
 
-              <p className="text-[9px]" style={{ color: 'rgba(255,255,255,0.25)' }}>
+              <p className="text-xs" style={{ color: 'var(--k-mute)' }}>
                 Keep the stream key private — anyone with it can broadcast to this session.
               </p>
             </div>
@@ -199,9 +199,9 @@ export default function MonitorPage({ params }: { params: Promise<{ id: string }
   if (isError || !live) {
     return (
       <div className="mx-auto max-w-md py-20 text-center">
-        <AlertCircle size={32} className="mx-auto mb-4" style={{ color: '#EF4444' }} />
-        <p className="font-bold text-white">Live class not found</p>
-        <Link href="/courses" className="mt-4 inline-block text-sm" style={{ color: '#0057b8' }}>
+        <AlertCircle size={32} className="mx-auto mb-4" style={{ color: 'var(--k-red)' }} />
+        <p className="font-bold text-k-ink">Live class not found</p>
+        <Link href="/courses" className="mt-4 inline-block text-sm" style={{ color: 'var(--k-link)' }}>
           ← Back to courses
         </Link>
       </div>
@@ -233,7 +233,7 @@ export default function MonitorPage({ params }: { params: Promise<{ id: string }
     return (
       <div className="mx-auto max-w-6xl">
         <Link href={courseHref} className="mb-4 inline-flex items-center gap-1.5 text-xs font-semibold"
-          style={{ color: 'rgba(255,255,255,0.45)' }}>
+          style={{ color: 'var(--k-mute)' }}>
           <ChevronLeft size={14} />Back to course
         </Link>
         <ClassEntryPanel liveClassId={id} title={live.title} instructorId={live.instructorId} />
@@ -258,42 +258,42 @@ export default function MonitorPage({ params }: { params: Promise<{ id: string }
       <div className="mx-auto max-w-2xl py-16 text-center">
         <motion.div initial={{ opacity: 0, scale: 0.9 }} animate={{ opacity: 1, scale: 1 }}>
           <div className="mx-auto mb-6 flex h-20 w-20 items-center justify-center rounded-3xl"
-            style={{ background: isEnded ? 'rgba(34,197,94,0.12)' : 'rgba(239,68,68,0.08)', border: `1px solid ${isEnded ? 'rgba(34,197,94,0.25)' : 'rgba(239,68,68,0.18)'}` }}>
-            {isEnded ? <CheckCircle2 size={36} style={{ color: '#22C55E' }} /> : <AlertCircle size={36} style={{ color: '#EF4444' }} />}
+            style={{ background: isEnded ? 'var(--k-green-bg)' : 'var(--k-red-bg)', border: `1px solid ${isEnded ? 'var(--k-green-line)' : 'var(--k-red-line)'}` }}>
+            {isEnded ? <CheckCircle2 size={36} style={{ color: 'var(--k-green)' }} /> : <AlertCircle size={36} style={{ color: 'var(--k-red)' }} />}
           </div>
 
-          <h1 className="text-2xl font-bold text-white" style={{ fontFamily: 'Bricolage Grotesque, sans-serif' }}>
+          <h1 className="text-2xl font-bold text-k-ink" style={{ }}>
             {isEnded ? 'Session ended' : 'Session cancelled'}
           </h1>
-          <p className="mt-1 text-base" style={{ color: 'rgba(255,255,255,0.5)' }}>{live.title}</p>
+          <p className="mt-1 text-base" style={{ color: 'var(--k-mute)' }}>{live.title}</p>
 
           {isEnded && (
             <div className="mt-6 flex justify-center gap-8">
               {durationLabel && (
                 <div className="text-center">
-                  <p className="text-2xl font-bold text-white">{durationLabel}</p>
-                  <p className="text-xs" style={{ color: 'rgba(255,255,255,0.4)' }}>Duration</p>
+                  <p className="text-2xl font-bold text-k-ink">{durationLabel}</p>
+                  <p className="text-xs" style={{ color: 'var(--k-mute)' }}>Duration</p>
                 </div>
               )}
               <div className="text-center">
-                <p className="text-2xl font-bold text-white">{live.viewerCount ?? 0}</p>
-                <p className="text-xs" style={{ color: 'rgba(255,255,255,0.4)' }}>Viewers</p>
+                <p className="text-2xl font-bold text-k-ink">{live.viewerCount ?? 0}</p>
+                <p className="text-xs" style={{ color: 'var(--k-mute)' }}>Viewers</p>
               </div>
             </div>
           )}
 
           {isEnded && (
             <div className="mt-6 rounded-2xl p-4"
-              style={{ background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.07)' }}>
+              style={{ background: 'var(--k-card)', border: '1px solid var(--k-line)' }}>
               {live.recordingUrl && !/^https:\/\/stream\.mux\.com\//.test(live.recordingUrl) ? (
                 /* A Google Meet recording in Drive (2026-11-16) — the Mux player cannot play it. */
-                <p className="flex items-center justify-center gap-2 text-sm font-semibold" style={{ color: '#22C55E' }}>
+                <p className="flex items-center justify-center gap-2 text-sm font-semibold" style={{ color: 'var(--k-green)' }}>
                   ✅ Recording is ready —
                   <a href={live.recordingUrl} target="_blank" rel="noreferrer" className="underline">open it in Google Drive</a>
                 </p>
               ) : live.recordingUrl ? (
                 <>
-                  <p className="mb-3 text-sm font-semibold" style={{ color: '#22C55E' }}>
+                  <p className="mb-3 text-sm font-semibold" style={{ color: 'var(--k-green)' }}>
                     ✅ Recording is ready
                   </p>
                   <div className="overflow-hidden rounded-xl bg-black">
@@ -307,7 +307,7 @@ export default function MonitorPage({ params }: { params: Promise<{ id: string }
                 </>
               ) : (
                 <p className="flex items-center justify-center gap-2 text-sm"
-                  style={{ color: 'rgba(255,255,255,0.4)' }}>
+                  style={{ color: 'var(--k-mute)' }}>
                   <Spinner size={14} />
                   Recording is being processed — usually ready within 5 minutes
                 </p>
@@ -318,13 +318,13 @@ export default function MonitorPage({ params }: { params: Promise<{ id: string }
           <div className="mt-8 flex justify-center gap-3">
             <Link href={courseHref}
               className="rounded-xl px-5 py-2.5 text-sm font-semibold text-white"
-              style={{ background: 'linear-gradient(135deg, #0057b8, #003d80)' }}>
+              style={{ background: 'var(--k-blue)' }}>
               ← Back to course
             </Link>
           </div>
 
           {isEnded && prevStatus.current === 'live' && (
-            <p className="mt-3 text-xs" style={{ color: 'rgba(255,255,255,0.3)' }}>
+            <p className="mt-3 text-xs" style={{ color: 'var(--k-mute)' }}>
               Redirecting back to course in a moment…
             </p>
           )}
@@ -340,26 +340,26 @@ export default function MonitorPage({ params }: { params: Promise<{ id: string }
         {/* Back nav */}
         <Link href={courseHref}
           className="mb-6 inline-flex items-center gap-1.5 text-sm font-semibold transition-opacity hover:opacity-70"
-          style={{ color: 'rgba(255,255,255,0.4)' }}>
+          style={{ color: 'var(--k-mute)' }}>
           <ChevronLeft size={14} />Back to course
         </Link>
 
         <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }}
           className="rounded-2xl p-8 text-center"
-          style={{ background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.08)' }}>
+          style={{ background: 'var(--k-card)', border: '1px solid var(--k-line)' }}>
 
           {/* Icon */}
           <div className="mx-auto mb-5 flex h-20 w-20 items-center justify-center rounded-3xl"
-            style={{ background: 'rgba(0,87,184,0.12)', border: '1px solid rgba(0,87,184,0.25)' }}>
-            <Tv2 size={36} style={{ color: '#0057b8' }} />
+            style={{ background: 'var(--k-tint)', border: '1px solid var(--k-blue-line)' }}>
+            <Tv2 size={36} style={{ color: 'var(--k-link)' }} />
           </div>
 
-          <h1 className="text-2xl font-bold text-white" style={{ fontFamily: 'Bricolage Grotesque, sans-serif' }}>
+          <h1 className="text-2xl font-bold text-k-ink" style={{ }}>
             {live.title}
           </h1>
 
           {live.course && (
-            <p className="mt-1 text-sm" style={{ color: 'rgba(255,255,255,0.4)' }}>
+            <p className="mt-1 text-sm" style={{ color: 'var(--k-mute)' }}>
               {live.course.title}
             </p>
           )}
@@ -367,20 +367,20 @@ export default function MonitorPage({ params }: { params: Promise<{ id: string }
           {/* Scheduled time */}
           <div className="mt-6 flex justify-center gap-6">
             <div className="text-center">
-              <p className="flex items-center gap-1.5 text-sm font-semibold text-white">
-                <Calendar size={14} style={{ color: '#818CF8' }} />
+              <p className="flex items-center gap-1.5 text-sm font-semibold text-k-ink">
+                <Calendar size={14} style={{ color: 'var(--k-link)' }} />
                 {fmtDateTime(live.scheduledStart, zoneOf(live.organizationSlug))}{foreignZoneTag(live.organizationSlug) && (
-                  <span style={{ color: '#FBBF24' }}> {foreignZoneTag(live.organizationSlug)}</span>
+                  <span style={{ color: 'var(--k-amber)' }}> {foreignZoneTag(live.organizationSlug)}</span>
                 )}
               </p>
-              <p className="mt-0.5 text-xs" style={{ color: '#0057b8' }}>{countdown}</p>
+              <p className="mt-0.5 text-xs" style={{ color: 'var(--k-link)' }}>{countdown}</p>
             </div>
             <div className="text-center">
-              <p className="flex items-center gap-1.5 text-sm font-semibold text-white">
-                <Clock size={14} style={{ color: '#818CF8' }} />
+              <p className="flex items-center gap-1.5 text-sm font-semibold text-k-ink">
+                <Clock size={14} style={{ color: 'var(--k-link)' }} />
                 {fmtDuration(live.durationMins)}
               </p>
-              <p className="mt-0.5 text-xs" style={{ color: 'rgba(255,255,255,0.35)' }}>duration</p>
+              <p className="mt-0.5 text-xs" style={{ color: 'var(--k-mute)' }}>duration</p>
             </div>
           </div>
 
@@ -389,11 +389,11 @@ export default function MonitorPage({ params }: { params: Promise<{ id: string }
             {/* Browser option */}
             <Link href={`/live-classes/${id}/studio`}
               className="flex items-start gap-3 rounded-xl px-4 py-3 transition-colors hover:brightness-110"
-              style={{ background: 'rgba(0,87,184,0.09)', border: '1px solid rgba(0,87,184,0.22)' }}>
-              <Monitor size={16} className="mt-0.5 flex-shrink-0" style={{ color: '#0057b8' }} />
+              style={{ background: 'var(--k-tint)', border: '1px solid var(--k-blue-line)' }}>
+              <Monitor size={16} className="mt-0.5 flex-shrink-0" style={{ color: 'var(--k-link)' }} />
               <div>
-                <p className="text-sm font-semibold" style={{ color: '#0057b8' }}>Stream from Browser</p>
-                <p className="mt-0.5 text-xs" style={{ color: 'rgba(255,255,255,0.45)' }}>
+                <p className="text-sm font-semibold" style={{ color: 'var(--k-link)' }}>Stream from Browser</p>
+                <p className="mt-0.5 text-xs" style={{ color: 'var(--k-mute)' }}>
                   Use your webcam — no software needed. Best for small sessions.
                 </p>
               </div>
@@ -401,13 +401,13 @@ export default function MonitorPage({ params }: { params: Promise<{ id: string }
 
             {/* OBS option */}
             <div className="rounded-xl px-4 py-3 text-left"
-              style={{ background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.07)' }}>
-              <p className="text-xs font-semibold uppercase tracking-widest" style={{ color: 'rgba(255,255,255,0.3)' }}>
+              style={{ background: 'var(--k-card)', border: '1px solid var(--k-line)' }}>
+              <p className="text-xs font-semibold uppercase tracking-widest" style={{ color: 'var(--k-mute)' }}>
                 OBS / Streaming software
               </p>
-              <p className="mt-1.5 text-xs" style={{ color: 'rgba(255,255,255,0.55)' }}>
+              <p className="mt-1.5 text-xs" style={{ color: 'var(--k-ink2)' }}>
                 Set server to{' '}
-                <code className="rounded px-1 py-0.5 text-[10px]" style={{ background: 'rgba(255,255,255,0.08)', color: '#0057b8' }}>
+                <code className="rounded px-1 py-0.5 text-xs" style={{ background: 'var(--k-raise)', color: 'var(--k-link)' }}>
                   rtmps://global-live.mux.com:443/app
                 </code>
                 {' '}and paste your stream key below.
@@ -419,7 +419,7 @@ export default function MonitorPage({ params }: { params: Promise<{ id: string }
           {/* Error + Recreate option */}
           {startError && (
             <div className="mt-4 space-y-2">
-              <p className="flex items-center justify-center gap-2 text-sm" style={{ color: '#F87171' }}>
+              <p className="flex items-center justify-center gap-2 text-sm" style={{ color: 'var(--k-red)' }}>
                 <AlertCircle size={14} />{startError}
               </p>
               {/* Show recreate button when stream key is disabled */}
@@ -443,13 +443,13 @@ export default function MonitorPage({ params }: { params: Promise<{ id: string }
                       }
                     }}
                     disabled={recreateMutation.isPending}
-                    className="inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-bold text-white disabled:opacity-60 transition-all hover:brightness-110"
-                    style={{ background: 'rgba(0,87,184,0.20)', border: '1px solid rgba(0,87,184,0.40)', color: '#0057b8' }}>
+                    className="inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-bold text-k-ink disabled:opacity-60 transition-all hover:brightness-110"
+                    style={{ background: 'var(--k-tint)', border: '1px solid var(--k-blue-line)', color: 'var(--k-link)' }}>
                     {recreateMutation.isPending
                       ? <><Spinner size={12} />Regenerating…</>
                       : <>↻ Regenerate stream key</>}
                   </motion.button>
-                  <p className="text-[10px]" style={{ color: 'rgba(255,255,255,0.3)' }}>
+                  <p className="text-xs" style={{ color: 'var(--k-mute)' }}>
                     Creates a new Mux stream — update OBS with the new key after.
                   </p>
                 </div>
@@ -461,7 +461,7 @@ export default function MonitorPage({ params }: { params: Promise<{ id: string }
           {recreateMsg && !startError && (
             <motion.p initial={{ opacity: 0 }} animate={{ opacity: 1 }}
               className="mt-4 flex items-center justify-center gap-2 text-sm"
-              style={{ color: '#22C55E' }}>
+              style={{ color: 'var(--k-green)' }}>
               <CheckCircle2 size={14} />{recreateMsg}
             </motion.p>
           )}
@@ -483,12 +483,12 @@ export default function MonitorPage({ params }: { params: Promise<{ id: string }
               }}
               disabled={startMutation.isPending}
               className="inline-flex items-center gap-2.5 rounded-2xl px-8 py-3.5 text-sm font-bold text-white disabled:opacity-60"
-              style={{ background: 'linear-gradient(135deg, #EF4444, #DC2626)', boxShadow: '0 4px 20px rgba(239,68,68,0.35)' }}>
+              style={{ background: 'var(--k-red-fill)', boxShadow: 'none' }}>
               {startMutation.isPending
                 ? <><Spinner size={16} />Enabling stream…</>
                 : <><Radio size={16} />Go Live Now</>}
             </motion.button>
-            <p className="mt-2 text-xs" style={{ color: 'rgba(255,255,255,0.3)' }}>
+            <p className="mt-2 text-xs" style={{ color: 'var(--k-mute)' }}>
               Then start streaming in OBS within 30 seconds
             </p>
           </div>
@@ -503,7 +503,7 @@ export default function MonitorPage({ params }: { params: Promise<{ id: string }
       {/* Back nav */}
       <Link href={courseHref}
         className="mb-5 inline-flex items-center gap-1.5 text-sm font-semibold transition-opacity hover:opacity-70"
-        style={{ color: 'rgba(255,255,255,0.4)' }}>
+        style={{ color: 'var(--k-mute)' }}>
         <ChevronLeft size={14} />Back to course
       </Link>
 
@@ -511,33 +511,33 @@ export default function MonitorPage({ params }: { params: Promise<{ id: string }
       <motion.div
         initial={{ opacity: 0, y: -6 }} animate={{ opacity: 1, y: 0 }}
         className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl px-5 py-3.5"
-        style={{ background: 'rgba(239,68,68,0.08)', border: '1px solid rgba(239,68,68,0.22)' }}>
+        style={{ background: 'var(--k-red-bg)', border: '1px solid var(--k-red-line)' }}>
         <div className="flex items-center gap-3">
           <motion.div
             animate={{ opacity: [1, 0.4, 1] }}
             transition={{ duration: 1.4, repeat: Infinity }}
             className="flex items-center gap-1.5 rounded-xl px-3 py-1 text-xs font-bold text-white"
-            style={{ background: '#EF4444' }}>
+            style={{ background: 'var(--k-red-fill)' }}>
             <span className="h-2 w-2 rounded-full bg-white" />LIVE
           </motion.div>
-          <p className="text-sm font-bold text-white">{live.title}</p>
+          <p className="text-sm font-bold text-k-ink">{live.title}</p>
           {live.course && (
-            <p className="hidden text-xs sm:block" style={{ color: 'rgba(255,255,255,0.4)' }}>
+            <p className="hidden text-xs sm:block" style={{ color: 'var(--k-mute)' }}>
               {live.course.title}
             </p>
           )}
         </div>
         <div className="flex items-center gap-4 text-sm">
-          <span className="flex items-center gap-1.5 font-bold" style={{ color: '#EF4444' }}>
+          <span className="flex items-center gap-1.5 font-bold" style={{ color: 'var(--k-red)' }}>
             <Clock size={13} />{elapsed}
           </span>
-          <span className="flex items-center gap-1.5 font-semibold text-white">
-            <Users size={13} style={{ color: 'rgba(255,255,255,0.5)' }} />
+          <span className="flex items-center gap-1.5 font-semibold text-k-ink">
+            <Users size={13} style={{ color: 'var(--k-mute)' }} />
             {live.viewerCount.toLocaleString()} watching
           </span>
           <Link href={`/live-classes/${id}/studio`}
-            className="flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-semibold transition-colors hover:bg-white/10"
-            style={{ color: 'rgba(255,255,255,0.45)' }}>
+            className="flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-semibold transition-colors hover:bg-k-raise"
+            style={{ color: 'var(--k-mute)' }}>
             <Monitor size={11} />Studio
           </Link>
         </div>
@@ -559,12 +559,12 @@ export default function MonitorPage({ params }: { params: Promise<{ id: string }
             </div>
           ) : (
             <div className="flex aspect-video w-full flex-col items-center justify-center gap-3 rounded-2xl"
-              style={{ background: '#0D0F1A', border: '1px solid rgba(255,255,255,0.06)' }}>
+              style={{ background: 'var(--k-card)', border: '1px solid var(--k-line)' }}>
               <Spinner size={24} />
-              <p className="text-sm" style={{ color: 'rgba(255,255,255,0.4)' }}>
+              <p className="text-sm" style={{ color: 'var(--k-mute)' }}>
                 Waiting for OBS to connect…
               </p>
-              <p className="text-xs" style={{ color: 'rgba(255,255,255,0.2)' }}>
+              <p className="text-xs" style={{ color: 'var(--k-mute)' }}>
                 Start streaming in OBS to see the preview
               </p>
             </div>
@@ -573,12 +573,12 @@ export default function MonitorPage({ params }: { params: Promise<{ id: string }
           {/* Stream status row */}
           <div className="mt-3 flex flex-wrap items-center gap-3">
             <span className="flex items-center gap-1.5 text-xs font-semibold"
-              style={{ color: live.playbackUrl ? '#22C55E' : '#F59E0B' }}>
+              style={{ color: live.playbackUrl ? 'var(--k-green)' : 'var(--k-amber)' }}>
               {live.playbackUrl ? <Wifi size={12} /> : <WifiOff size={12} />}
               {live.playbackUrl ? 'Stream active — students can watch' : 'Waiting for OBS connection'}
             </span>
-            <span className="text-xs" style={{ color: 'rgba(255,255,255,0.25)' }}>·</span>
-            <span className="text-xs" style={{ color: 'rgba(255,255,255,0.35)' }}>
+            <span className="text-xs" style={{ color: 'var(--k-mute)' }}>·</span>
+            <span className="text-xs" style={{ color: 'var(--k-mute)' }}>
               Auto-refreshes every 10s
             </span>
           </div>
@@ -589,33 +589,33 @@ export default function MonitorPage({ params }: { params: Promise<{ id: string }
 
           {/* Stats card */}
           <div className="rounded-2xl p-4 space-y-3"
-            style={{ background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.07)' }}>
-            <p className="text-xs font-semibold uppercase tracking-widest" style={{ color: 'rgba(255,255,255,0.3)' }}>
+            style={{ background: 'var(--k-card)', border: '1px solid var(--k-line)' }}>
+            <p className="text-xs font-semibold uppercase tracking-widest" style={{ color: 'var(--k-mute)' }}>
               Session stats
             </p>
 
             <div className="grid grid-cols-2 gap-3">
               <div className="rounded-xl p-3 text-center"
-                style={{ background: 'rgba(239,68,68,0.08)', border: '1px solid rgba(239,68,68,0.15)' }}>
-                <p className="text-xl font-bold text-white">{live.viewerCount.toLocaleString()}</p>
-                <p className="text-[10px]" style={{ color: 'rgba(255,255,255,0.4)' }}>Watching</p>
+                style={{ background: 'var(--k-red-bg)', border: '1px solid var(--k-red-line)' }}>
+                <p className="text-xl font-bold text-k-ink">{live.viewerCount.toLocaleString()}</p>
+                <p className="text-xs" style={{ color: 'var(--k-mute)' }}>Watching</p>
               </div>
               <div className="rounded-xl p-3 text-center"
-                style={{ background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.07)' }}>
-                <p className="text-xl font-bold text-white">{elapsed}</p>
-                <p className="text-[10px]" style={{ color: 'rgba(255,255,255,0.4)' }}>Elapsed</p>
+                style={{ background: 'var(--k-raise)', border: '1px solid var(--k-line)' }}>
+                <p className="text-xl font-bold text-k-ink">{elapsed}</p>
+                <p className="text-xs" style={{ color: 'var(--k-mute)' }}>Elapsed</p>
               </div>
             </div>
 
             <div className="space-y-1.5">
               <div className="flex items-center justify-between text-xs">
-                <span style={{ color: 'rgba(255,255,255,0.4)' }}>Duration</span>
-                <span className="font-semibold text-white">{fmtDuration(live.durationMins)}</span>
+                <span style={{ color: 'var(--k-mute)' }}>Duration</span>
+                <span className="font-semibold text-k-ink">{fmtDuration(live.durationMins)}</span>
               </div>
               {live.course && (
                 <div className="flex items-center justify-between text-xs">
-                  <span style={{ color: 'rgba(255,255,255,0.4)' }}>Course</span>
-                  <span className="max-w-[140px] truncate font-semibold text-white">{live.course.title}</span>
+                  <span style={{ color: 'var(--k-mute)' }}>Course</span>
+                  <span className="max-w-[140px] truncate font-semibold text-k-ink">{live.course.title}</span>
                 </div>
               )}
             </div>
@@ -623,9 +623,9 @@ export default function MonitorPage({ params }: { params: Promise<{ id: string }
 
           {/* Recording notice */}
           <div className="flex items-start gap-2.5 rounded-xl p-3"
-            style={{ background: 'rgba(34,197,94,0.07)', border: '1px solid rgba(34,197,94,0.15)' }}>
-            <BookOpen size={13} className="mt-0.5 flex-shrink-0" style={{ color: '#22C55E' }} />
-            <p className="text-xs" style={{ color: 'rgba(255,255,255,0.5)' }}>
+            style={{ background: 'var(--k-green-bg)', border: '1px solid var(--k-green-line)' }}>
+            <BookOpen size={13} className="mt-0.5 flex-shrink-0" style={{ color: 'var(--k-green)' }} />
+            <p className="text-xs" style={{ color: 'var(--k-mute)' }}>
               Session is being recorded automatically. Students can watch the replay after you end the stream.
             </p>
           </div>
@@ -636,30 +636,30 @@ export default function MonitorPage({ params }: { params: Promise<{ id: string }
               <motion.button key="end-btn"
                 initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
                 onClick={() => setConfirmEnd(true)}
-                className="flex w-full items-center justify-center gap-2 rounded-2xl py-3 text-sm font-bold text-white transition-all hover:brightness-110"
-                style={{ background: 'rgba(239,68,68,0.15)', border: '1px solid rgba(239,68,68,0.30)', color: '#F87171' }}>
+                className="flex w-full items-center justify-center gap-2 rounded-2xl py-3 text-sm font-bold text-k-ink transition-all hover:brightness-110"
+                style={{ background: 'var(--k-red-bg)', border: '1px solid var(--k-red-line)', color: 'var(--k-red)' }}>
                 <Square size={14} />End stream
               </motion.button>
             ) : (
               <motion.div key="confirm"
                 initial={{ opacity: 0, scale: 0.97 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0 }}
                 className="rounded-2xl p-4 text-center space-y-3"
-                style={{ background: 'rgba(239,68,68,0.10)', border: '1px solid rgba(239,68,68,0.28)' }}>
-                <p className="text-sm font-semibold text-white">End this stream?</p>
-                <p className="text-xs" style={{ color: 'rgba(255,255,255,0.45)' }}>
+                style={{ background: 'var(--k-red-bg)', border: '1px solid var(--k-red-line)' }}>
+                <p className="text-sm font-semibold text-k-ink">End this stream?</p>
+                <p className="text-xs" style={{ color: 'var(--k-mute)' }}>
                   Students will see the recording once it processes (~5 min).
                 </p>
                 <div className="flex gap-2">
                   <button onClick={() => setConfirmEnd(false)}
-                    className="flex-1 rounded-xl py-2 text-xs font-semibold transition-colors hover:bg-white/10"
-                    style={{ color: 'rgba(255,255,255,0.5)' }}>
+                    className="flex-1 rounded-xl py-2 text-xs font-semibold transition-colors hover:bg-k-raise"
+                    style={{ color: 'var(--k-mute)' }}>
                     Keep going
                   </button>
                   <button
                     onClick={() => { endMutation.mutate(); setConfirmEnd(false) }}
                     disabled={endMutation.isPending}
                     className="flex flex-1 items-center justify-center gap-1.5 rounded-xl py-2 text-xs font-bold text-white disabled:opacity-60"
-                    style={{ background: '#EF4444' }}>
+                    style={{ background: 'var(--k-red-fill)' }}>
                     {endMutation.isPending ? <Spinner size={11} /> : <Square size={11} />}
                     End now
                   </button>

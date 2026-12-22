@@ -19,6 +19,13 @@ interface UIState {
   mobileNavOpen:    boolean
   setMobileNav:     (v: boolean) => void
 
+  /** The redesigned menu, top bar and Dashboard, or the ones before December 2026. Each person's own choice, per browser. */
+  oldFrame:         boolean
+  setOldFrame:      (v: boolean) => void
+  /** Menu groups this person has folded. */
+  foldedGroups:     string[]
+  toggleGroup:      (name: string) => void
+
   deleteModalOpen:  boolean
   deleteTargetId:   string | null
   deleteTargetName: string | null
@@ -39,6 +46,11 @@ export const useUIStore = create<UIState>()(
       mobileNavOpen:    false,
       setMobileNav:     (v) => set({ mobileNavOpen: v }),
 
+      oldFrame:         false,
+      setOldFrame:      (v) => set({ oldFrame: v }),
+      foldedGroups:     [],
+      toggleGroup:      (name) => set(s => ({ foldedGroups: s.foldedGroups.includes(name) ? s.foldedGroups.filter(g => g !== name) : [...s.foldedGroups, name] })),
+
       deleteModalOpen:  false,
       deleteTargetId:   null,
       deleteTargetName: null,
@@ -52,7 +64,7 @@ export const useUIStore = create<UIState>()(
       },
       popToast:  (id) => set(s => ({ toasts: s.toasts.filter(t => t.id !== id) })),
     }),
-    { name: 'lms-admin-ui', partialize: (s) => ({ sidebarCollapsed: s.sidebarCollapsed }) },
+    { name: 'lms-admin-ui', partialize: (s) => ({ sidebarCollapsed: s.sidebarCollapsed, oldFrame: s.oldFrame, foldedGroups: s.foldedGroups }) },
   ),
 )
 

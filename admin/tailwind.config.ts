@@ -34,9 +34,12 @@ const config: Config = {
         /* The redesign's colours, light and dark — values in components/kit/kit.css. */
         k: {
           page: 'var(--k-page)', card: 'var(--k-card)', raise: 'var(--k-raise)', line: 'var(--k-line)', strong: 'var(--k-strong)',
-          ink: 'var(--k-ink)', ink2: 'var(--k-ink2)', mute: 'var(--k-mute)', blue: 'var(--k-blue)', link: 'var(--k-link)', tint: 'var(--k-tint)',
+          ink: 'var(--k-ink)', ink2: 'var(--k-ink2)', mute: 'var(--k-mute)', blue: 'var(--k-blue)', link: 'var(--k-link)', tint: 'var(--k-tint)', chart: 'var(--k-chart)',
           green: 'var(--k-green)', 'green-bg': 'var(--k-green-bg)', amber: 'var(--k-amber)', 'amber-bg': 'var(--k-amber-bg)',
           red: 'var(--k-red)', 'red-bg': 'var(--k-red-bg)', 'red-fill': 'var(--k-red-fill)',
+          violet: 'var(--k-violet)', 'violet-bg': 'var(--k-violet-bg)', teal: 'var(--k-teal)', 'teal-bg': 'var(--k-teal-bg)',
+          'blue-line': 'var(--k-blue-line)', 'green-line': 'var(--k-green-line)', 'amber-line': 'var(--k-amber-line)', 'red-line': 'var(--k-red-line)', 'violet-line': 'var(--k-violet-line)', 'teal-line': 'var(--k-teal-line)',
+          'green-fill': 'var(--k-green-fill)', 'amber-fill': 'var(--k-amber-fill)', 'violet-fill': 'var(--k-violet-fill)', 'teal-fill': 'var(--k-teal-fill)',
         },
         surface:   '#FFFFFF',
         page:      '#F4F5F8',

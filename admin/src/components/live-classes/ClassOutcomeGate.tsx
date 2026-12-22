@@ -15,13 +15,13 @@ import { teaches } from '@/lib/teaching'
    "It ended" takes the end time and a short review, which ends the class and counts as its verification. Their
    class going on now (or next) stays one click away, so the pop-up never keeps them from it. */
 
-const fieldCls = 'w-full rounded-xl px-3 py-2 text-sm text-white outline-none focus:ring-2 focus:ring-blue-500/50'
-const fieldStyle = { background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(255,255,255,0.1)', colorScheme: 'dark' } as React.CSSProperties
+const fieldCls = 'w-full rounded-xl px-3 py-2 text-sm text-k-ink outline-none focus:ring-2 focus:ring-k-blue-line'
+const fieldStyle = { background: 'var(--k-card)', border: '1px solid var(--k-line)', colorScheme: 'inherit' } as React.CSSProperties
 
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <label className="block">
-      <span className="mb-1 block text-xs font-semibold" style={{ color: 'rgba(255,255,255,0.55)' }}>{label}</span>
+      <span className="mb-1 block text-xs font-semibold" style={{ color: 'var(--k-ink2)' }}>{label}</span>
       {children}
     </label>
   )
@@ -88,26 +88,26 @@ export function ClassOutcomeGate() {
   const where = cls.isOnline ? 'Online' : (cls.location || 'In person')
 
   return (
-    <div className="fixed inset-0 z-[61] flex items-center justify-center p-4" style={{ background: 'rgba(0,0,0,0.75)', backdropFilter: 'blur(6px)' }}
+    <div className="k-sheet k-pop fixed inset-0 z-[61] flex items-center justify-center p-4" style={{ background: 'rgba(0,0,0,0.75)', backdropFilter: 'blur(6px)' }}
       role="dialog" aria-modal="true" aria-labelledby="class-outcome-title">
       <div className="relative max-h-[92dvh] w-full max-w-[500px] overflow-y-auto rounded-3xl p-6"
-        style={{ background: '#13162A', border: '1px solid rgba(255,255,255,0.08)', boxShadow: '0 32px 80px rgba(0,0,0,0.6)' }}>
+        style={{ background: 'var(--k-card)', border: '1px solid var(--k-line)', boxShadow: 'var(--k-shadow)' }}>
         <div className="mb-4 flex items-start gap-3">
-          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl" style={{ background: 'rgba(0,87,184,0.16)', border: '1px solid rgba(0,87,184,0.35)' }}>
-            <Video size={20} style={{ color: '#60A5FA' }} />
+          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl" style={{ background: 'var(--k-tint)', border: '1px solid var(--k-blue-line)' }}>
+            <Video size={20} style={{ color: 'var(--k-link)' }} />
           </div>
           <div className="min-w-0 flex-1">
-            <h2 id="class-outcome-title" className="text-lg font-bold text-white" style={{ fontFamily: 'Bricolage Grotesque, sans-serif' }}>
+            <h2 id="class-outcome-title" className="text-lg font-bold text-k-ink" style={{ }}>
               {step === 'ask' ? 'Has this class ended?' : 'How did the class go?'}
             </h2>
-            <p className="text-sm font-semibold text-white/80">{cls.title}</p>
-            <p className="text-sm" style={{ color: 'rgba(255,255,255,0.5)' }}>
+            <p className="text-sm font-semibold text-k-ink">{cls.title}</p>
+            <p className="text-sm" style={{ color: 'var(--k-mute)' }}>
               {dayOf(cls.startsAt, tz)} · {hm(cls.startsAt, tz)}–{hm(cls.endsAt, tz)} · {where} · {cls.booked} booked
             </p>
-            {(cls.course || cls.module) && <p className="text-xs" style={{ color: 'rgba(255,255,255,0.4)' }}>{[cls.course, cls.module].filter(Boolean).join(' · ')}</p>}
+            {(cls.course || cls.module) && <p className="text-xs" style={{ color: 'var(--k-mute)' }}>{[cls.course, cls.module].filter(Boolean).join(' · ')}</p>}
           </div>
           {classes.length > 1 && (
-            <span className="shrink-0 rounded-full px-2.5 py-1 text-xs font-semibold" style={{ background: 'rgba(245,158,11,0.15)', color: '#FBBF24' }}>
+            <span className="shrink-0 rounded-full px-2.5 py-1 text-xs font-semibold" style={{ background: 'var(--k-amber-bg)', color: 'var(--k-amber)' }}>
               1 of {classes.length}
             </span>
           )}
@@ -115,30 +115,30 @@ export function ClassOutcomeGate() {
 
         {step === 'ask' ? (
           <div className="space-y-3">
-            <p className="text-sm" style={{ color: 'rgba(255,255,255,0.65)' }}>
+            <p className="text-sm" style={{ color: 'var(--k-ink2)' }}>
               {cls.pastEnd
                 ? `It was due to end at ${hm(cls.endsAt, tz)}.`
                 : `It started at ${hm(cls.startsAt, tz)} and is due to end at ${hm(cls.endsAt, tz)}.`}
             </p>
             <div className="grid grid-cols-2 gap-2">
               <button type="button" disabled={answer.isPending} onClick={() => void send({ id: cls.id, stillRunning: true })}
-                className="rounded-xl px-4 py-3 text-sm font-semibold text-white/85 transition-colors hover:bg-white/10 disabled:opacity-60"
-                style={{ border: '1px solid rgba(255,255,255,0.14)' }}>
+                className="rounded-xl px-4 py-3 text-sm font-semibold text-k-ink transition-colors hover:bg-k-raise disabled:opacity-60"
+                style={{ border: '1px solid var(--k-line)' }}>
                 <Clock size={14} className="mr-1.5 inline -translate-y-px" />Still going
               </button>
               <button type="button" onClick={() => setStep('review')}
-                className="rounded-xl bg-blue-600 px-4 py-3 text-sm font-semibold text-white transition-colors hover:bg-blue-500">
+                className="rounded-xl bg-k-blue px-4 py-3 text-sm font-semibold text-white transition-colors hover:bg-k-blue">
                 Yes, it ended
               </button>
             </div>
-            <p className="text-[11px]" style={{ color: 'rgba(255,255,255,0.35)' }}>
+            <p className="text-xs" style={{ color: 'var(--k-mute)' }}>
               {cls.pastEnd ? '"Still going" asks again in 15 minutes.' : `"Still going" asks again at ${hm(cls.endsAt, tz)}.`}
             </p>
           </div>
         ) : (
           <div className="space-y-3">
             {cls.endedAt ? (
-              <p className="rounded-xl px-3 py-2 text-xs" style={{ background: 'rgba(16,185,129,0.1)', color: '#6EE7B7' }}>
+              <p className="rounded-xl px-3 py-2 text-xs" style={{ background: 'var(--k-green-bg)', color: 'var(--k-green)' }}>
                 Google Meet shows it ended at {hm(cls.endedAt, tz)}.
               </p>
             ) : (
@@ -150,8 +150,8 @@ export function ClassOutcomeGate() {
               <div className="flex gap-1">
                 {[1, 2, 3, 4, 5].map(n => (
                   <button key={n} type="button" onClick={() => set({ rating: n })} aria-label={`${n} star${n === 1 ? '' : 's'}`}
-                    className="rounded-lg p-1.5 transition-colors hover:bg-white/5">
-                    <Star size={22} fill={n <= form.rating ? '#FBBF24' : 'transparent'} style={{ color: n <= form.rating ? '#FBBF24' : 'rgba(255,255,255,0.3)' }} />
+                    className="rounded-lg p-1.5 transition-colors hover:bg-k-raise">
+                    <Star size={22} fill={n <= form.rating ? 'var(--k-amber)' : 'transparent'} style={{ color: n <= form.rating ? 'var(--k-amber)' : 'var(--k-mute)' }} />
                   </button>
                 ))}
               </div>
@@ -167,26 +167,26 @@ export function ClassOutcomeGate() {
             </Field>
             <div className="flex items-center justify-between gap-2 pt-1">
               {!cls.endedAt ? (
-                <button type="button" onClick={() => { setStep('ask'); setProblem('') }} className="rounded-xl px-3 py-2 text-sm text-white/55 hover:bg-white/5">Back</button>
+                <button type="button" onClick={() => { setStep('ask'); setProblem('') }} className="rounded-xl px-3 py-2 text-sm text-k-ink2 hover:bg-k-raise">Back</button>
               ) : <span />}
               <button type="button" disabled={answer.isPending} onClick={submitReview}
-                className="rounded-xl bg-blue-600 px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-blue-500 disabled:opacity-60">
+                className="rounded-xl bg-k-blue px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-k-blue disabled:opacity-60">
                 {answer.isPending ? 'Saving…' : 'Save'}
               </button>
             </div>
           </div>
         )}
 
-        {problem && <p className="mt-3 text-sm text-red-400">{problem}</p>}
+        {problem && <p className="mt-3 text-sm text-k-red">{problem}</p>}
 
         {nextClass && (
-          <div className="mt-5 flex items-center gap-2 rounded-xl px-3 py-2.5 text-xs" style={{ background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.08)' }}>
-            <span className="min-w-0 flex-1 truncate" style={{ color: 'rgba(255,255,255,0.6)' }}>
-              {Date.parse(nextClass.startsAt) <= Date.now() ? 'On now' : `Next at ${hm(nextClass.startsAt, tz)}`}: <span className="text-white/85">{nextClass.title}</span>
+          <div className="mt-5 flex items-center gap-2 rounded-xl px-3 py-2.5 text-xs" style={{ background: 'var(--k-raise)', border: '1px solid var(--k-line)' }}>
+            <span className="min-w-0 flex-1 truncate" style={{ color: 'var(--k-ink2)' }}>
+              {Date.parse(nextClass.startsAt) <= Date.now() ? 'On now' : `Next at ${hm(nextClass.startsAt, tz)}`}: <span className="text-k-ink">{nextClass.title}</span>
             </span>
             {nextClass.meetingUrl && (
               <a href={nextClass.meetingUrl} target="_blank" rel="noopener noreferrer" onClick={() => markInstructorJoined(nextClass.id)}
-                className="inline-flex shrink-0 items-center gap-1 rounded-lg px-2.5 py-1 font-semibold text-white" style={{ background: '#16A34A' }}>
+                className="inline-flex shrink-0 items-center gap-1 rounded-lg px-2.5 py-1 font-semibold text-white" style={{ background: 'var(--k-green-fill)' }}>
                 <ExternalLink size={11} />Join
               </a>
             )}

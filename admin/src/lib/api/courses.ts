@@ -173,6 +173,12 @@ export interface CourseStudentsPayload {
   orphaned:    number
 }
 
+/** One page of them, for the course's table. */
+export const readCourseStudents = (courseId: string, params: { search?: string; source?: string }) => async (page: number, perPage: number) => {
+  const res = await api.get<{ data: CourseStudentsPayload; meta: PaginationMeta }>(`/admin/courses/${courseId}/students`, { params: { ...clean(params), page, per_page: perPage } })
+  return { rows: res.data.data.rows, total: res.data.meta.total_count }
+}
+
 export function useCourseStudents(
   courseId: string,
   params: { page?: number; per_page?: number; search?: string; source?: string } = {},

@@ -12,6 +12,7 @@ import { sendSupportTicketRaisedAlert } from '@/services/email.service.ts'
 import { sendSupportTicketRaisedWhatsApp } from '@/services/whatsapp.service.ts'
 import { toSubAdminProgram } from '@/utils/programVocabulary.ts'
 import { logger } from '@/utils/logger.ts'
+import type { PageAsked } from '@/utils/response.ts'
 
 export interface ProgramStat {
   program: string; label: string; total: number; open: number; pending: number
@@ -196,7 +197,7 @@ export class SupportService {
   }
 
   /* ── Admin: list all tickets (scoped by program and org if set) */
-  async listAll(filter: { status?: string; search?: string; program?: string } = {}, requester?: Requester): Promise<ISupportTicket[]> {
+  async listAll(filter: { status?: string; search?: string; program?: string } = {}, requester?: Requester, paged?: PageAsked): Promise<{ docs: ISupportTicket[]; total?: number }> {
     const query: Record<string, unknown> = {}
     if (filter.status && filter.status !== 'all') query['status'] = filter.status
     if (filter.search?.trim()) {
@@ -207,12 +208,17 @@ export class SupportService {
     if (scoped) Object.assign(query, scoped)
     if (requester?.categoryScope) Object.assign(query, await this.#departmentClause(requester.categoryScope, scoped))
     else if (filter.program) query['program'] = filter.program
-    return SupportTicketModel
-      .find(query)
-      .sort({ lastMessageAt: -1 })
-      .limit(200)
-      .populate('userId', 'name email avatarUrl tetraCs')
-      .exec()
+    const [docs, total] = await Promise.all([
+      SupportTicketModel
+        .find(query)
+        .sort({ lastMessageAt: -1, _id: -1 })
+        .skip(paged?.offset ?? 0)
+        .limit(paged?.per_page ?? 200)
+        .populate('userId', 'name email avatarUrl tetraCs')
+        .exec(),
+      paged ? SupportTicketModel.countDocuments(query) : undefined,
+    ])
+    return { docs, total }
   }
 
   /* ── Admin: status counts (scoped by program and org if set) ── */

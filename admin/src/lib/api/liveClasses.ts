@@ -1,6 +1,7 @@
 'use client'
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
+import { keepPreviousData, useQuery, useMutation, useQueryClient, type QueryClient } from '@tanstack/react-query'
 import { api, apiGet, apiPost, apiPatch } from '@/lib/axios'
+import { allPages, type AllRows } from '@/lib/api/allPages'
 import type { TetraCs } from '@/lib/api/tetraCs'
 
 export type LiveClassStatus = 'scheduled' | 'live' | 'ended' | 'cancelled'
@@ -650,6 +651,26 @@ export function useAdminBookings(params: AdminBookingParams = {}) {
   })
 }
 
+/** Every booking of the filter, for a class's register (200 a page is the route's maximum). */
+export function useEveryBooking(params: Omit<AdminBookingParams, 'page' | 'per_page'>, enabled = true) {
+  return useQuery({
+    queryKey: ['admin', 'bookings', 'every', params],
+    queryFn:  () => allPages<ClassBooking>('/admin/bookings', params, 200),
+    enabled,
+    staleTime: 30_000,
+    placeholderData: keepPreviousData,
+  })
+}
+
+/* One seat changed: written into the rows already loaded. A page is asked again; a list of every row is only marked
+   stale, because asking for thousands of them after every click would keep the table busy. */
+function seatChanged(qc: QueryClient, id: string, change: Partial<ClassBooking>) {
+  const whole = (key: readonly unknown[]) => key[2] === 'every' || key.at(-1) === 'all'
+  qc.setQueriesData<AllRows<ClassBooking>>({ queryKey: ['admin', 'bookings'], predicate: q => q.queryKey[2] === 'every' || q.queryKey[2] === 'rows' }, d => d && { ...d, rows: d.rows.map(b => (b.id === id ? { ...b, ...change } : b)) })
+  void qc.invalidateQueries({ queryKey: ['admin', 'bookings'], predicate: q => whole(q.queryKey), refetchType: 'none' })
+  void qc.invalidateQueries({ queryKey: ['admin', 'bookings'], predicate: q => !whole(q.queryKey) })
+}
+
 export interface AdminBookingStats {
   total: number; booked: number; attended: number; missed: number
   cancelled: number; attendanceRate: number
@@ -683,9 +704,7 @@ export function useUpdateAttendance() {
   return useMutation({
     mutationFn: ({ id, status }: { id: string; status: 'attended' | 'missed' }) =>
       apiPatch<ClassBooking>(`/admin/bookings/${id}/attendance`, { status }),
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ['admin', 'bookings'] })
-    },
+    onSuccess: (_, { id, status }) => seatChanged(qc, id, { status }),
   })
 }
 
@@ -697,9 +716,18 @@ export function useUpdateAttendance() {
 export function useBulkAttendance() {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: ({ ids, status }: { ids: string[]; status: 'attended' | 'missed' }) =>
-      apiPatch<{ updated: number; skipped: number }>('/admin/bookings/bulk-attendance', { ids, status }),
-    onSuccess: () => {
+    /* 200 seats is the most one request takes. If a later one fails, `done` says how many were marked before it. */
+    mutationFn: async ({ ids, status }: { ids: string[]; status: 'attended' | 'missed' }) => {
+      const sum = { updated: 0, skipped: 0 }
+      for (let i = 0; i < ids.length; i += 200) {
+        try {
+          const r = await apiPatch<{ updated: number; skipped: number }>('/admin/bookings/bulk-attendance', { ids: ids.slice(i, i + 200), status })
+          sum.updated += r.updated; sum.skipped += r.skipped
+        } catch (e) { throw Object.assign(e as Error, { done: sum.updated }) }
+      }
+      return sum
+    },
+    onSettled: () => {
       qc.invalidateQueries({ queryKey: ['admin', 'bookings'] })
     },
   })
@@ -711,9 +739,7 @@ export function useCancelBooking() {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: (id: string) => apiPatch<null>(`/admin/bookings/${id}/cancel`, {}),
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ['admin', 'bookings'] })
-    },
+    onSuccess: (_, id) => seatChanged(qc, id, { status: 'cancelled', cancelledAt: new Date().toISOString() }),
   })
 }
 

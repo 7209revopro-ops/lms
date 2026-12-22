@@ -24,8 +24,8 @@ export interface ProgramInput {
   coInstructorIds?: string[]; meetingMode?: 'auto' | 'link' | 'app'; meetingUrl?: string; language?: string
 }
 
-const KEY = ['admin', 'programs']
-export const usePrograms = () => useQuery({ queryKey: KEY, queryFn: () => apiGet<Program[]>('/admin/programs'), staleTime: 15_000 })
+export const PROGRAMS_KEY = ['admin', 'programs']
+const KEY = PROGRAMS_KEY
 export const useProgramStudentSearch = (q: string) => useQuery({
   queryKey: [...KEY, 'students', q], enabled: q.trim().length >= 2,
   queryFn: () => apiGet<ProgramPerson[]>(`/admin/programs/students?q=${encodeURIComponent(q.trim())}`),

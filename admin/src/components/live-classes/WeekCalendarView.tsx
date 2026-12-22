@@ -1,5 +1,6 @@
 'use client'
 
+import { KButton, KIconButton } from '@/components/kit'
 import { useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
@@ -19,6 +20,7 @@ import { EditLiveClassModal } from '@/components/live-classes/EditLiveClassModal
 import { BookForStudentModal } from '@/components/live-classes/BookForStudentModal'
 import { EditMeetingDialog } from '@/components/live-classes/EditMeetingDialog'
 import { useToast } from '@/store/ui.store'
+import { ask } from '@/components/kit'
 
 /* ── Week and day calendar (2026-11-18) ──────────────────────────────────────────────────────────────────────────
    The Live Classes page's hour-by-hour view, like Google Calendar: classes, and beside them everything else that
@@ -35,12 +37,12 @@ const DAY_MS = 864e5
 const HOUR_PX = 48
 
 const KINDS = {
-  online:  { label: 'Online classes',          one: 'Online class',          color: '#3B82F6' },
-  offline: { label: 'In-person classes',       one: 'In-person class',       color: '#10B981' },
-  client:  { label: 'Sales / client meetings', one: 'Sales / client meeting', color: '#F59E0B' },
-  student: { label: 'Student meetings',        one: 'Student meeting',       color: '#A78BFA' },
-  staff:   { label: 'Staff meetings',          one: 'Staff meeting',         color: '#38BDF8' },
-  off:     { label: 'Time off',                one: 'Time off',              color: '#94A3B8' },
+  online:  { label: 'Online classes',          one: 'Online class',          color: 'var(--k-link)' },
+  offline: { label: 'In-person classes',       one: 'In-person class',       color: 'var(--k-green)' },
+  client:  { label: 'Sales / client meetings', one: 'Sales / client meeting', color: 'var(--k-amber)' },
+  student: { label: 'Student meetings',        one: 'Student meeting',       color: 'var(--k-violet)' },
+  staff:   { label: 'Staff meetings',          one: 'Staff meeting',         color: 'var(--k-link)' },
+  off:     { label: 'Time off',                one: 'Time off',              color: 'var(--k-mute)' },
 } as const
 type Kind = keyof typeof KINDS
 
@@ -221,62 +223,53 @@ export function WeekCalendarView({ items, mode, onMode, mentorFilter, search, me
   const today = todayKey(tz)
   const anyAllDay = allDay.some(a => a.length > 0)
   const gridCols = `56px repeat(${days.length}, minmax(0, 1fr))`
-  const BORDER = '1px solid rgba(255,255,255,0.07)'
+  const BORDER = '1px solid var(--k-line)'
 
   return (
     <div>
       {/* Navigation */}
       <div className="mb-3 flex flex-wrap items-center gap-2">
-        <button type="button" onClick={() => go(-1)} aria-label={mode === 'day' ? 'Previous day' : 'Previous week'}
-          className="flex h-8 w-8 items-center justify-center rounded-xl text-white/50 hover:bg-white/5" style={{ border: '1px solid rgba(255,255,255,0.10)' }}>
-          <ChevronLeft size={14} />
-        </button>
-        <button type="button" onClick={() => go(1)} aria-label={mode === 'day' ? 'Next day' : 'Next week'}
-          className="flex h-8 w-8 items-center justify-center rounded-xl text-white/50 hover:bg-white/5" style={{ border: '1px solid rgba(255,255,255,0.10)' }}>
-          <ChevronRight size={14} />
-        </button>
-        <button type="button" onClick={goToday}
-          className="rounded-xl px-4 py-1.5 text-xs font-semibold text-white/50 hover:bg-white/5" style={{ border: '1px solid rgba(255,255,255,0.10)' }}>
-          Today
-        </button>
-        <span className="ml-1 text-base font-bold text-white">{rangeLabel(days)}</span>
-        <span className="text-[11px] text-white/30">{tz.split('/')[1]?.replace('_', ' ')} time</span>
+        <KIconButton label={mode === 'day' ? 'Previous day' : 'Previous week'} onClick={() => go(-1)}><ChevronLeft size={16} /></KIconButton>
+        <KButton onClick={goToday}>Today</KButton>
+        <KIconButton label={mode === 'day' ? 'Next day' : 'Next week'} onClick={() => go(1)}><ChevronRight size={16} /></KIconButton>
+        <span className="ml-1 text-base font-bold text-k-ink">{rangeLabel(days)}</span>
+        <span className="text-xs text-k-mute">{tz.split('/')[1]?.replace('_', ' ')} time</span>
         <div className="flex-1" />
-        {(meetingsQ.isFetching || timeOffQ.isFetching) && <span className="text-[11px] text-white/30">Updating…</span>}
+        {(meetingsQ.isFetching || timeOffQ.isFetching) && <span className="text-xs text-k-mute">Updating…</span>}
       </div>
 
       {/* Kinds — each shows or hides its blocks */}
-      <div className="mb-3 flex flex-wrap gap-1.5">
+      <div className="scrollbar-none mb-3 flex flex-wrap gap-1.5 max-sm:flex-nowrap max-sm:overflow-x-auto max-sm:[&>*]:flex-none">
         {(Object.keys(KINDS) as Kind[]).map(k => {
           const unavailable = (k === 'off' && !canTimeOff) || ((k === 'client' || k === 'student' || k === 'staff') && !canMeetings && !isInstructor)
           if (unavailable) return null
           const off = hidden.has(k)
           return (
             <button key={k} type="button" onClick={() => toggle(k)} aria-pressed={!off}
-              className="flex items-center gap-1.5 rounded-full px-3 py-1 text-[11px] font-semibold transition-opacity"
-              style={{ border: '1px solid rgba(255,255,255,0.10)', color: 'rgba(255,255,255,0.7)', opacity: off ? 0.35 : 1, textDecoration: off ? 'line-through' : 'none' }}>
+              className="flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold transition-opacity max-md:min-h-11"
+              style={{ border: '1px solid var(--k-line)', color: 'var(--k-ink2)', opacity: off ? 0.6 : 1, textDecoration: off ? 'line-through' : 'none' }}>
               <span className="h-2 w-2 rounded-full" style={{ background: KINDS[k].color }} />{KINDS[k].label}
             </button>
           )
         })}
-        {meetingsQ.isError && <span className="self-center text-[11px] text-amber-400/80">Meetings couldn&apos;t be loaded — classes only.</span>}
+        {meetingsQ.isError && <span className="self-center text-xs text-k-amber">Meetings couldn&apos;t be loaded. Only classes are shown.</span>}
       </div>
 
       <div className="overflow-x-auto rounded-2xl" style={{ border: BORDER }}>
         <div className={mode === 'week' ? 'min-w-[860px]' : ''}>
           {/* Day headings — a click opens that day */}
-          <div className="grid" style={{ gridTemplateColumns: gridCols, background: 'rgba(255,255,255,0.025)', borderBottom: BORDER }}>
+          <div className="grid" style={{ gridTemplateColumns: gridCols, background: 'var(--k-card)', borderBottom: BORDER }}>
             <div />
             {days.map(d => {
               const p = parts(d), isToday = d === today
               return (
                 <button key={d} type="button" onClick={() => { setDayParam(d); onMode('day') }}
-                  className="flex items-center justify-center gap-1.5 py-2.5 text-[11px] font-bold uppercase tracking-wider hover:bg-white/[0.03]"
-                  style={{ color: isToday ? '#fff' : 'rgba(255,255,255,0.40)', borderLeft: BORDER }}
+                  className="flex items-center justify-center gap-1.5 py-2.5 text-xs font-bold hover:bg-k-raise"
+                  style={{ color: isToday ? 'var(--k-ink)' : 'var(--k-mute)', borderLeft: BORDER }}
                   title={mode === 'week' ? 'Open this day' : undefined}>
                   {WEEKDAYS[p.dow]}
                   <span className="inline-flex h-6 min-w-6 items-center justify-center rounded-full px-1 text-xs"
-                    style={isToday ? { background: '#0057b8', color: '#fff' } : { color: 'rgba(255,255,255,0.65)' }}>{p.day}</span>
+                    style={isToday ? { background: 'var(--k-blue)', color: '#fff' } : { color: 'var(--k-ink2)' }}>{p.day}</span>
                 </button>
               )
             })}
@@ -285,14 +278,14 @@ export function WeekCalendarView({ items, mode, onMode, mentorFilter, search, me
           {/* Whole-day time off */}
           {anyAllDay && (
             <div className="grid" style={{ gridTemplateColumns: gridCols, borderBottom: BORDER }}>
-              <div className="py-1 pr-2 text-right text-[10px] text-white/30">All day</div>
+              <div className="py-1 pr-2 text-right text-xs text-k-mute">All day</div>
               {allDay.map((list, i) => (
                 <div key={days[i]} className="space-y-0.5 p-0.5" style={{ borderLeft: BORDER }}>
                   {list.map(e => (
                     <button key={e.key} type="button" onClick={() => setSelected(e)}
-                      className="block w-full truncate rounded px-1.5 py-0.5 text-left text-[10px] font-semibold"
-                      style={{ background: 'repeating-linear-gradient(135deg, rgba(148,163,184,0.18) 0 6px, transparent 6px 12px)', color: '#CBD5E1', borderLeft: `3px solid ${KINDS.off.color}` }}>
-                      {e.who} — off
+                      className="block w-full truncate rounded px-1.5 py-0.5 text-left text-xs font-semibold"
+                      style={{ background: 'repeating-linear-gradient(135deg, var(--k-raise) 0 6px, transparent 6px 12px)', color: 'var(--k-ink2)', borderLeft: `3px solid ${KINDS.off.color}` }}>
+                      {e.who}, off
                     </button>
                   ))}
                 </div>
@@ -304,7 +297,7 @@ export function WeekCalendarView({ items, mode, onMode, mentorFilter, search, me
           <div className="grid" style={{ gridTemplateColumns: gridCols }}>
             <div className="relative" style={{ height: (h1 - h0) * HOUR_PX }}>
               {Array.from({ length: h1 - h0 }, (_, i) => (
-                <div key={i} className="absolute right-2 -translate-y-1/2 text-[10px] text-white/30" style={{ top: i * HOUR_PX }}>
+                <div key={i} className="absolute right-2 -translate-y-1/2 text-xs text-k-mute" style={{ top: i * HOUR_PX }}>
                   {i === 0 ? '' : hourLabel(h0 + i)}
                 </div>
               ))}
@@ -315,11 +308,11 @@ export function WeekCalendarView({ items, mode, onMode, mentorFilter, search, me
               return (
                 <div key={d} className="relative" style={{
                   height: (h1 - h0) * HOUR_PX, borderLeft: BORDER,
-                  background: `repeating-linear-gradient(to bottom, transparent 0, transparent ${HOUR_PX - 1}px, rgba(255,255,255,0.05) ${HOUR_PX - 1}px, rgba(255,255,255,0.05) ${HOUR_PX}px)${d === today ? ', rgba(0,87,184,0.04)' : ''}`,
+                  background: `repeating-linear-gradient(to bottom, transparent 0, transparent ${HOUR_PX - 1}px, var(--k-raise) ${HOUR_PX - 1}px, var(--k-raise) ${HOUR_PX}px)${d === today ? ', var(--k-tint)' : ''}`,
                 }}>
                   {nowMin >= h0 * 60 && nowMin <= h1 * 60 && (
                     <div className="pointer-events-none absolute left-0 right-0 z-20" style={{ top: (nowMin / 60 - h0) * HOUR_PX }}>
-                      <div className="relative h-0.5 bg-red-500"><span className="absolute -left-1 -top-[3px] h-2 w-2 rounded-full bg-red-500" /></div>
+                      <div className="relative h-0.5 bg-k-red-fill"><span className="absolute -left-1 -top-[3px] h-2 w-2 rounded-full bg-k-red-fill" /></div>
                     </div>
                   )}
                   {perDay[i]!.map(p => {
@@ -358,23 +351,23 @@ function Block({ e, top, height, col, cols, tz, active, onClick }: {
   const hatch = e.kind === 'off'
   return (
     <button type="button" onClick={onClick}
-      title={`${time} · ${e.title}${e.who ? ` · ${e.who}` : ''}`}
+      title={`${time}, ${e.title}${e.who ? `, ${e.who}` : ''}`}
       className="absolute z-10 overflow-hidden rounded-md px-1.5 py-0.5 text-left transition-[filter] hover:brightness-125"
       style={{
         top, height,
         left: `calc(${(col / cols) * 100}% + 2px)`, width: `calc(${100 / cols}% - 4px)`,
-        background: hatch ? `repeating-linear-gradient(135deg, ${color}2e 0 6px, transparent 6px 12px)` : `${color}29`,
+        background: hatch ? `repeating-linear-gradient(135deg, color-mix(in srgb, ${color} 18%, transparent) 0 6px, transparent 6px 12px)` : `color-mix(in srgb, ${color} 16%, transparent)`,
         borderLeft: `3px solid ${color}`,
-        outline: active ? '2px solid rgba(255,255,255,0.7)' : isLive ? '1.5px solid #EF4444' : 'none',
+        outline: active ? '2px solid var(--k-strong)' : isLive ? '1.5px solid var(--k-red)' : 'none',
         opacity: cancelled ? 0.4 : faded ? 0.6 : 1,
       }}>
-      <p className={`truncate text-[11px] font-semibold leading-tight text-white ${cancelled ? 'line-through' : ''}`}>
-        {isLive && <span className="mr-1 inline-block h-1.5 w-1.5 rounded-full bg-red-500 align-middle" />}
+      <p className={`truncate text-xs font-semibold leading-tight text-k-ink ${cancelled ? 'line-through' : ''}`}>
+        {isLive && <span className="mr-1 inline-block h-1.5 w-1.5 rounded-full bg-k-red-fill align-middle" />}
         {e.title}
       </p>
       {height >= 32 && (
-        <p className="truncate text-[10px] leading-tight" style={{ color: 'rgba(255,255,255,0.6)' }}>
-          {time}{e.who ? ` · ${e.who}` : ''}
+        <p className="truncate text-xs leading-tight" style={{ color: 'var(--k-ink2)' }}>
+          {time}{e.who ? `, ${e.who}` : ''}
         </p>
       )}
     </button>
@@ -398,10 +391,10 @@ function DetailPanel({ e, tz, me, onClose }: { e: CalEvent; tz: string; me: View
   })()
   const color = KINDS[e.kind].color
   const row = (icon: React.ReactNode, children: React.ReactNode) => (
-    <div className="flex items-start gap-2.5 text-sm text-white/75"><span className="mt-0.5 text-white/35">{icon}</span><div className="min-w-0 flex-1 break-words">{children}</div></div>
+    <div className="flex items-start gap-2.5 text-sm text-k-ink2"><span className="mt-0.5 text-k-mute">{icon}</span><div className="min-w-0 flex-1 break-words">{children}</div></div>
   )
-  const action = 'inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold text-white/80 hover:bg-white/10'
-  const actionStyle = { border: '1px solid rgba(255,255,255,0.12)' }
+  const action = 'inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold text-k-ink hover:bg-k-raise'
+  const actionStyle = { border: '1px solid var(--k-line)' }
 
   let body: React.ReactNode = null
   let actions: React.ReactNode = null
@@ -419,9 +412,9 @@ function DetailPanel({ e, tz, me, onClose }: { e: CalEvent; tz: string; me: View
         {live.course && row(<BookOpen size={14} />, <>{live.course.title}{live.section?.title ? ` · ${live.section.title}` : ''}</>)}
         {live.isOnline === false
           ? row(<MapPin size={14} />, [live.location, live.room].filter(Boolean).join(' · ') || 'In person')
-          : meetUrl && row(<ExternalLink size={14} />, <a href={meetUrl} target="_blank" rel="noopener noreferrer" className="text-blue-400 hover:underline">{meetUrl.replace(/^https?:\/\//, '')}</a>)}
+          : meetUrl && row(<ExternalLink size={14} />, <a href={meetUrl} target="_blank" rel="noopener noreferrer" className="text-k-link hover:underline">{meetUrl.replace(/^https?:\/\//, '')}</a>)}
         {cancelled && live.cancelReason && row(<X size={14} />, <>Cancelled: {live.cancelReason}</>)}
-        {!isHost && <p className="text-xs text-white/40">Shared by {hostLabel} — only they can change it.</p>}
+        {!isHost && <p className="text-xs text-k-mute">Shared by {hostLabel} — only they can change it.</p>}
       </>
     )
     actions = (
@@ -451,10 +444,10 @@ function DetailPanel({ e, tz, me, onClose }: { e: CalEvent; tz: string; me: View
         {row(<Clock size={14} />, when)}
         {row(<Users size={14} />, <>{m.mentor?.name ? `${m.mentor.name} with ` : 'With '}{m.attendees.map(a => a.name).join(', ') || '—'}</>)}
         {m.isOnline
-          ? m.meetingUrl && row(<ExternalLink size={14} />, <a href={m.meetingUrl} target="_blank" rel="noopener noreferrer" className="text-blue-400 hover:underline">{m.meetingUrl.replace(/^https?:\/\//, '')}</a>)
+          ? m.meetingUrl && row(<ExternalLink size={14} />, <a href={m.meetingUrl} target="_blank" rel="noopener noreferrer" className="text-k-link hover:underline">{m.meetingUrl.replace(/^https?:\/\//, '')}</a>)
           : row(<MapPin size={14} />, m.location || 'In person')}
         {m.notes && row(<Pencil size={14} />, <span className="whitespace-pre-wrap">{m.notes}</span>)}
-        <p className="text-xs text-white/40">Booked by {m.bookedByEmail}{m.bookedVia === 'portal' ? ' from the CS Portal / CRM' : ' in the LMS'}</p>
+        <p className="text-xs text-k-mute">Booked by {m.bookedByEmail}{m.bookedVia === 'portal' ? ' from the CS Portal / CRM' : ' in the LMS'}</p>
       </>
     )
     actions = (
@@ -464,9 +457,9 @@ function DetailPanel({ e, tz, me, onClose }: { e: CalEvent; tz: string; me: View
           <a href={m.meetingUrl} target="_blank" rel="noopener noreferrer" className={action} style={actionStyle}><ExternalLink size={12} />Open Meet</a>
         )}
         {mayChange && !over && (
-          <button type="button" className={`${action} text-red-300`} style={{ border: '1px solid rgba(239,68,68,0.3)' }} disabled={cancelMeeting.isPending}
+          <button type="button" className={`${action} text-k-red`} style={{ border: '1px solid var(--k-red-line)' }} disabled={cancelMeeting.isPending}
             onClick={async () => {
-              if (!window.confirm(`Cancel "${m.title}"? Everyone in it is emailed.`)) return
+              if (!await ask(`Cancel "${m.title}"? Everyone in it is emailed.`, 'Cancel the meeting', 'Keep it')) return
               try {
                 await cancelMeeting.mutateAsync(m.id)
                 qc.invalidateQueries({ queryKey: ['admin', 'meetings'] })
@@ -487,7 +480,7 @@ function DetailPanel({ e, tz, me, onClose }: { e: CalEvent; tz: string; me: View
         {row(<CalendarOff size={14} />, timeOffLabel(t, tz))}
         {row(<Users size={14} />, t.mentorName)}
         {t.reason && row(<Pencil size={14} />, t.reason)}
-        <p className="text-xs text-white/40">Marked by {t.createdByName || 'someone'}. Nothing can be booked with them in it.</p>
+        <p className="text-xs text-k-mute">Marked by {t.createdByName || 'someone'}. Nothing can be booked with them in it.</p>
       </>
     )
     actions = <Link href="/mentor-calendar" className={action} style={actionStyle}><CalendarOff size={12} />Change in Mentor Calendar</Link>
@@ -496,18 +489,18 @@ function DetailPanel({ e, tz, me, onClose }: { e: CalEvent; tz: string; me: View
   return (
     <>
       <div className="fixed inset-0 z-40" onClick={onClose} />
-      <aside className="fixed bottom-4 right-4 top-20 z-50 flex w-[360px] max-w-[calc(100vw-2rem)] flex-col overflow-y-auto rounded-2xl p-5 text-white"
-        style={{ background: '#0d1117', border: '1px solid rgba(255,255,255,0.10)', boxShadow: '0 20px 60px rgba(0,0,0,0.5)' }}>
+      <aside className="k-menu fixed bottom-4 right-4 top-20 z-50 flex w-[360px] max-w-[calc(100vw-2rem)] flex-col overflow-y-auto rounded-2xl p-5 text-k-ink"
+        style={{ background: 'var(--k-card)', border: '1px solid var(--k-line)', boxShadow: 'var(--k-shadow)' }}>
         <div className="mb-3 flex items-start gap-2">
-          <span className="rounded-md px-2 py-0.5 text-[11px] font-semibold" style={{ background: `${color}29`, color }}>
+          <span className="rounded-md px-2 py-0.5 text-xs font-semibold" style={{ background: `color-mix(in srgb, ${color} 16%, transparent)`, color }}>
             {KINDS[e.kind].one}
           </span>
           {e.src.type === 'class' && e.src.live.status !== 'scheduled' && (
-            <span className="rounded-md px-2 py-0.5 text-[11px] font-semibold capitalize"
-              style={{ background: 'rgba(255,255,255,0.06)', color: e.src.live.status === 'live' ? '#EF4444' : 'rgba(255,255,255,0.55)' }}>{e.src.live.status}</span>
+            <span className="rounded-md px-2 py-0.5 text-xs font-semibold capitalize"
+              style={{ background: 'var(--k-raise)', color: e.src.live.status === 'live' ? 'var(--k-red)' : 'var(--k-ink2)' }}>{e.src.live.status}</span>
           )}
           <div className="flex-1" />
-          <button type="button" onClick={onClose} aria-label="Close" className="rounded-lg p-1 text-white/50 hover:bg-white/10"><X size={16} /></button>
+          <button type="button" onClick={onClose} aria-label="Close" className="rounded-lg p-1 text-k-mute hover:bg-k-raise"><X size={16} /></button>
         </div>
         <h3 className="mb-3 text-base font-bold leading-snug">{e.title}</h3>
         <div className="space-y-2">{body}</div>

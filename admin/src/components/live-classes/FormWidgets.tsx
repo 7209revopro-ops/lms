@@ -20,14 +20,14 @@ export function PillToggle({ active, onClick, rgb, small, children }: {
 }) {
   const [hover, setHover] = useState(false)
   const style = active
-    ? { background: `rgba(${rgb},0.18)`, color: `rgb(${rgb})`, border: `1px solid rgba(${rgb},0.35)` }
+    ? { background: `color-mix(in srgb, ${rgb} 18%, transparent)`, color: rgb, border: `1px solid color-mix(in srgb, ${rgb} 35%, transparent)` }
     : hover
-      ? { background: `rgba(${rgb},0.10)`, color: `rgb(${rgb})`, border: `1px solid rgba(${rgb},0.22)` }
-      : { background: 'rgba(255,255,255,0.04)', color: 'rgba(255,255,255,0.45)', border: '1px solid rgba(255,255,255,0.08)' }
+      ? { background: `color-mix(in srgb, ${rgb} 10%, transparent)`, color: rgb, border: `1px solid color-mix(in srgb, ${rgb} 22%, transparent)` }
+      : { background: 'var(--k-raise)', color: 'var(--k-mute)', border: '1px solid var(--k-line)' }
   return (
     <button type="button" onClick={onClick}
       onMouseEnter={() => setHover(true)} onMouseLeave={() => setHover(false)}
-      className={`flex flex-1 items-center justify-center gap-1.5 rounded-xl font-semibold transition-all ${small ? 'py-1.5 text-[11px]' : 'py-2 text-xs'}`}
+      className={`flex flex-1 items-center justify-center gap-1.5 rounded-xl font-semibold transition-all ${small ? 'py-1.5 text-xs' : 'py-2 text-xs'}`}
       style={style}>
       {children}
     </button>
@@ -88,17 +88,17 @@ export function DarkSelect({
         onClick={toggle}
         className="w-full flex items-center gap-2 rounded-xl px-3 py-2 text-sm text-left transition-all outline-none disabled:opacity-50 disabled:cursor-not-allowed"
         style={{
-          background: '#1e2035',
-          border: open ? '1px solid rgba(96,165,250,0.45)' : '1px solid rgba(255,255,255,0.11)',
-          color: hasValue ? '#fff' : 'rgba(255,255,255,0.3)',
-          boxShadow: open ? '0 0 0 3px rgba(96,165,250,0.07)' : 'none',
+          background: 'var(--k-card)',
+          border: open ? '1px solid var(--k-blue-line)' : '1px solid var(--k-line)',
+          color: hasValue ? 'var(--k-ink)' : 'var(--k-mute)',
+          boxShadow: open ? '0 0 0 3px var(--k-blue-line)' : 'none',
         }}
       >
         <span className="flex-1 truncate">{displayLabel}</span>
         <ChevronDown
           size={13}
           className="flex-shrink-0 transition-transform duration-200"
-          style={{ color: 'rgba(255,255,255,0.3)', transform: open ? 'rotate(180deg)' : 'none' }}
+          style={{ color: 'var(--k-mute)', transform: open ? 'rotate(180deg)' : 'none' }}
         />
       </button>
 
@@ -106,6 +106,7 @@ export function DarkSelect({
         {open && (
           <motion.div
             ref={panelRef}
+            className="k-menu"
             initial={{ opacity: 0, y: -6, scale: 0.97 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: -6, scale: 0.97 }}
@@ -116,10 +117,10 @@ export function DarkSelect({
               left: pos.left,
               width: pos.width,
               zIndex: 9999,
-              background: '#181a2e',
-              border: '1px solid rgba(255,255,255,0.10)',
+              background: 'var(--k-card)',
+              border: '1px solid var(--k-line)',
               borderRadius: 12,
-              boxShadow: '0 16px 48px rgba(0,0,0,0.55)',
+              boxShadow: 'var(--k-shadow)',
               overflow: 'hidden',
             }}
           >
@@ -160,13 +161,13 @@ function SelectOpt({ label, selected, onClick, dimmed }: {
       onMouseLeave={() => setHov(false)}
       className="w-full flex items-center gap-2 px-3 py-2 text-sm text-left"
       style={{
-        color: selected ? '#60a5fa' : dimmed ? 'rgba(255,255,255,0.3)' : 'rgba(255,255,255,0.8)',
-        background: selected ? 'rgba(96,165,250,0.09)' : hov ? 'rgba(255,255,255,0.05)' : 'transparent',
+        color: selected ? 'var(--k-link)' : dimmed ? 'var(--k-mute)' : 'var(--k-ink)',
+        background: selected ? 'var(--k-tint)' : hov ? 'var(--k-raise)' : 'transparent',
         transition: 'background 0.1s',
       }}
     >
       <span className="flex-1 truncate">{label}</span>
-      {selected && !dimmed && <Check size={12} style={{ color: '#60a5fa', flexShrink: 0 }} />}
+      {selected && !dimmed && <Check size={12} style={{ color: 'var(--k-link)', flexShrink: 0 }} />}
     </button>
   )
 }
@@ -347,17 +348,17 @@ export function DarkDateTimePicker({ value, onChange }: {
         onClick={toggle}
         className="w-full flex items-center gap-2 rounded-xl px-3 py-2 text-sm text-left transition-all outline-none"
         style={{
-          background: 'rgba(255,255,255,0.05)',
-          border: calOpen ? '1px solid rgba(96,165,250,0.45)' : '1px solid rgba(255,255,255,0.09)',
-          boxShadow: calOpen ? '0 0 0 3px rgba(96,165,250,0.07)' : 'none',
+          background: 'var(--k-raise)',
+          border: calOpen ? '1px solid var(--k-blue-line)' : '1px solid var(--k-line)',
+          boxShadow: calOpen ? '0 0 0 3px var(--k-blue-line)' : 'none',
         }}
       >
-        <Calendar size={13} style={{ color: 'rgba(255,255,255,0.35)', flexShrink: 0 }} />
-        <span className="flex-1 truncate" style={{ color: selDate ? 'rgba(255,255,255,0.85)' : 'rgba(255,255,255,0.3)' }}>
+        <Calendar size={13} style={{ color: 'var(--k-mute)', flexShrink: 0 }} />
+        <span className="flex-1 truncate" style={{ color: selDate ? 'var(--k-ink)' : 'var(--k-mute)' }}>
           {displayDate}
         </span>
         {selDate && (
-          <span className="text-xs font-semibold flex-shrink-0" style={{ color: '#60a5fa' }}>
+          <span className="text-xs font-semibold flex-shrink-0" style={{ color: 'var(--k-link)' }}>
             {hour}:{minute}
           </span>
         )}
@@ -372,16 +373,16 @@ export function DarkDateTimePicker({ value, onChange }: {
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: -8, scale: 0.97 }}
             transition={{ duration: 0.15 }}
-            className="flex"
+            className="k-menu flex max-md:flex-wrap"
             style={{
               position: 'fixed',
               top: pos.top,
               left: pos.left,
               zIndex: 99999,
-              background: '#131526',
-              border: '1px solid rgba(255,255,255,0.09)',
+              background: 'var(--k-card)',
+              border: '1px solid var(--k-line)',
               borderRadius: 16,
-              boxShadow: '0 24px 64px rgba(0,0,0,0.65)',
+              boxShadow: 'var(--k-shadow)',
               /* The clamp in toggle() keeps the panel's top-left on screen, but
                  395px still does not fit a 375px phone, so the last ~30px would
                  stay cut off with nowhere to scroll. Capping to the viewport and
@@ -398,16 +399,16 @@ export function DarkDateTimePicker({ value, onChange }: {
               {/* Month navigation */}
               <div className="flex items-center justify-between mb-3">
                 <button type="button" onClick={prevMonth}
-                  className="flex h-7 w-7 items-center justify-center rounded-lg transition-colors hover:bg-white/10"
-                  style={{ color: 'rgba(255,255,255,0.4)' }}>
+                  className="flex h-8 w-8 max-md:h-11 max-md:w-11 items-center justify-center rounded-lg transition-colors hover:bg-k-raise"
+                  style={{ color: 'var(--k-mute)' }}>
                   <ChevronLeft size={14} />
                 </button>
-                <span className="text-sm font-bold text-white">
+                <span className="text-sm font-bold text-k-ink">
                   {CAL_MONTHS[viewMonth]}, {viewYear}
                 </span>
                 <button type="button" onClick={nextMonth}
-                  className="flex h-7 w-7 items-center justify-center rounded-lg transition-colors hover:bg-white/10"
-                  style={{ color: 'rgba(255,255,255,0.4)' }}>
+                  className="flex h-8 w-8 max-md:h-11 max-md:w-11 items-center justify-center rounded-lg transition-colors hover:bg-k-raise"
+                  style={{ color: 'var(--k-mute)' }}>
                   <ChevronRight size={14} />
                 </button>
               </div>
@@ -415,8 +416,8 @@ export function DarkDateTimePicker({ value, onChange }: {
               {/* Day headers */}
               <div className="grid grid-cols-7 mb-1">
                 {CAL_DAYS.map(d => (
-                  <div key={d} className="flex h-7 items-center justify-center text-[10px] font-bold"
-                    style={{ color: 'rgba(255,255,255,0.22)' }}>
+                  <div key={d} className="flex h-7 items-center justify-center text-xs font-bold"
+                    style={{ color: 'var(--k-mute)' }}>
                     {d}
                   </div>
                 ))}
@@ -443,30 +444,30 @@ export function DarkDateTimePicker({ value, onChange }: {
 
               {/* Footer */}
               <div className="flex items-center justify-between mt-2 pt-2"
-                style={{ borderTop: '1px solid rgba(255,255,255,0.06)' }}>
+                style={{ borderTop: '1px solid var(--k-line)' }}>
                 <button type="button"
                   onClick={() => { setSelDate(null); onChange('') }}
-                  className="text-[11px] font-semibold px-2.5 py-1 rounded-lg transition-colors hover:bg-white/5"
-                  style={{ color: 'rgba(255,255,255,0.35)' }}>
+                  className="text-xs font-semibold px-2.5 py-1 rounded-lg transition-colors hover:bg-k-raise"
+                  style={{ color: 'var(--k-mute)' }}>
                   Clear
                 </button>
                 <button type="button" onClick={goToday}
-                  className="text-[11px] font-semibold px-2.5 py-1 rounded-lg transition-colors hover:bg-blue-500/20"
-                  style={{ color: '#60a5fa', background: 'rgba(96,165,250,0.10)' }}>
+                  className="text-xs font-semibold px-2.5 py-1 rounded-lg transition-colors hover:bg-k-tint"
+                  style={{ color: 'var(--k-link)', background: 'var(--k-tint)' }}>
                   Today
                 </button>
               </div>
             </div>
 
             {/* Divider */}
-            <div style={{ width: 1, background: 'rgba(255,255,255,0.07)', alignSelf: 'stretch', flexShrink: 0 }} />
+            <div style={{ width: 1, background: 'var(--k-raise)', alignSelf: 'stretch', flexShrink: 0 }} />
 
             {/* ── Time picker ── */}
             <div style={{ width: TIME_W, flexShrink: 0, padding: '16px 10px' }}>
               <div className="flex items-center gap-1 justify-center mb-3">
-                <Clock size={11} style={{ color: 'rgba(255,255,255,0.3)' }} />
-                <span className="text-[10px] font-bold uppercase tracking-widest"
-                  style={{ color: 'rgba(255,255,255,0.3)' }}>
+                <Clock size={11} style={{ color: 'var(--k-mute)' }} />
+                <span className="text-[13px] font-bold"
+                  style={{ color: 'var(--k-ink2)' }}>
                   Time
                 </span>
               </div>
@@ -474,8 +475,8 @@ export function DarkDateTimePicker({ value, onChange }: {
               <div className="flex items-start justify-center gap-1">
                 {/* Hours */}
                 <div style={{ width: 46 }}>
-                  <div className="text-center text-[9px] font-bold uppercase tracking-widest mb-1"
-                    style={{ color: 'rgba(255,255,255,0.2)' }}>HH</div>
+                  <div className="text-center text-xs font-bold mb-1"
+                    style={{ color: 'var(--k-mute)' }}>HH</div>
                   <div
                     ref={hourRef}
                     style={{ height: 180, overflowY: 'auto', scrollBehavior: 'smooth', scrollbarWidth: 'none' }}
@@ -485,11 +486,11 @@ export function DarkDateTimePicker({ value, onChange }: {
                     ))}
                   </div>
                 </div>
-                <span className="pt-8 text-sm font-bold" style={{ color: 'rgba(255,255,255,0.25)' }}>:</span>
+                <span className="pt-8 text-sm font-bold" style={{ color: 'var(--k-mute)' }}>:</span>
                 {/* Minutes */}
                 <div style={{ width: 46 }}>
-                  <div className="text-center text-[9px] font-bold uppercase tracking-widest mb-1"
-                    style={{ color: 'rgba(255,255,255,0.2)' }}>MM</div>
+                  <div className="text-center text-xs font-bold mb-1"
+                    style={{ color: 'var(--k-mute)' }}>MM</div>
                   <div
                     ref={minuteRef}
                     style={{ height: 180, overflowY: 'auto', scrollBehavior: 'smooth', scrollbarWidth: 'none' }}
@@ -524,13 +525,13 @@ function DayCell({ day, current, selected, today, onClick }: {
         margin: '0 auto',
         borderRadius: '50%',
         color: selected ? '#fff'
-          : today    ? '#60a5fa'
-          : current  ? 'rgba(255,255,255,0.75)'
-          :            'rgba(255,255,255,0.2)',
-        background: selected ? '#0057b8'
-          : hov && !selected ? 'rgba(255,255,255,0.08)'
+          : today    ? 'var(--k-link)'
+          : current  ? 'var(--k-ink2)'
+          :            'var(--k-mute)',
+        background: selected ? 'var(--k-blue)'
+          : hov && !selected ? 'var(--k-raise)'
           : 'transparent',
-        border: today && !selected ? '1px solid rgba(96,165,250,0.4)' : '1px solid transparent',
+        border: today && !selected ? '1px solid var(--k-blue-line)' : '1px solid transparent',
         fontWeight: selected || today ? 700 : 400,
       }}
     >
@@ -551,8 +552,8 @@ function TimeItem({ value, selected, onSelect }: {
       onMouseLeave={() => setHov(false)}
       className="flex h-9 w-full items-center justify-center rounded-lg text-sm font-semibold transition-all"
       style={{
-        color: selected ? '#fff' : 'rgba(255,255,255,0.3)',
-        background: selected ? '#0057b8' : hov ? 'rgba(255,255,255,0.07)' : 'transparent',
+        color: selected ? '#fff' : 'var(--k-mute)',
+        background: selected ? 'var(--k-blue)' : hov ? 'var(--k-raise)' : 'transparent',
       }}
     >
       {value}

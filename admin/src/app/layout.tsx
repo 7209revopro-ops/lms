@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from 'next'
 import { Providers } from './providers'
+import { THEME_SCRIPT } from '@/components/kit/theme-script'
 import { PwaRegister } from '@/components/PwaRegister'
 import './globals.css'
 
@@ -25,7 +26,7 @@ export const metadata: Metadata = {
 }
 
 export const viewport: Viewport = {
-  themeColor:   '#0057b8',
+  themeColor:   'var(--k-link)',
   width:        'device-width',
   initialScale: 1,
 }
@@ -33,7 +34,9 @@ export const viewport: Viewport = {
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en">
-      <body>
+      {/* The script sets data-theme before React arrives, which React must not call a mistake. */}
+      <body className="kit" suppressHydrationWarning>
+        <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
         <Providers>{children}</Providers>
         <PwaRegister />
       </body>

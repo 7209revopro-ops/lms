@@ -18,9 +18,9 @@ export function isGmailAddress(email: string): boolean {
 
 /** The one-line status under the field — shared by every form that edits it. */
 export function meetEmailHint(value: string, loginEmail: string): { color: string; text: string } {
-  if (value.trim())               return { color: 'rgba(255,255,255,0.35)', text: 'Class Meet links will invite this Google account.' }
-  if (isGmailAddress(loginEmail)) return { color: 'rgba(255,255,255,0.35)', text: 'Empty — their login Gmail is used.' }
-  return { color: '#FBBF24', text: 'Not a Gmail — they get the calendar invite, but co-host controls need the Google account they join with. Add their Gmail.' }
+  if (value.trim())               return { color: 'var(--k-mute)', text: 'Class Meet links will invite this Google account.' }
+  if (isGmailAddress(loginEmail)) return { color: 'var(--k-mute)', text: 'Empty — their login Gmail is used.' }
+  return { color: 'var(--k-amber)', text: 'Not a Gmail — they get the calendar invite, but co-host controls need the Google account they join with. Add their Gmail.' }
 }
 
 export function MeetEmailField({ value, onChange, loginEmail, inputStyle, focusStyle }: {
@@ -37,16 +37,16 @@ export function MeetEmailField({ value, onChange, loginEmail, inputStyle, focusS
 
   return (
     <div>
-      <label className="mb-1.5 block text-xs font-medium" style={{ color: 'rgba(255,255,255,0.45)' }}>
-        Gmail for Google Meet <span style={{ color: 'rgba(255,255,255,0.3)' }}>(optional)</span>
+      <label className="mb-1.5 block text-xs font-medium" style={{ color: 'var(--k-mute)' }}>
+        Gmail for Google Meet <span style={{ color: 'var(--k-mute)' }}>(optional)</span>
       </label>
       <input
         type="email" value={value} onChange={e => onChange(e.target.value)}
         placeholder="e.g. name@gmail.com"
-        className="w-full rounded-xl px-3 py-2.5 text-sm text-white transition-all placeholder:text-white/20"
+        className="w-full rounded-xl px-3 py-2.5 text-sm text-k-ink transition-all placeholder:text-k-mute"
         style={inputStyle} {...focusStyle}
       />
-      <p className="mt-1 text-[11px]" style={{ color: hint.color }}>{hint.text}</p>
+      <p className="mt-1 text-xs" style={{ color: hint.color }}>{hint.text}</p>
     </div>
   )
 }

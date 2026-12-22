@@ -2,7 +2,6 @@
 
 import { useMemo, useState } from 'react'
 import { CalendarDays, ChevronLeft, ChevronRight, CircleSlash, Plus, Users, X } from 'lucide-react'
-import { PageHeader } from '@/components/ui/PageHeader'
 import { PodBadge } from '@/components/live-classes/PodBadge'
 import Spinner from '@/components/ui/Spinner'
 import { useCurrentUser } from '@/lib/api/user'
@@ -12,6 +11,7 @@ import { StaffMeetingDialog } from '@/components/live-classes/StaffMeetingDialog
 import { TimeOffDialog } from '@/components/live-classes/TimeOffDialog'
 import { useCsMentor } from '@/lib/api/csMeetings'
 import Link from 'next/link'
+import { KFilters, KButton, KDialog, KEmpty, KField, KIconButton, KInput, KNotice, KPageHeader, KSearch, KSelect, KStatus, ask, type KTone } from '@/components/kit'
 
 /* Mentor Calendar (CS Portal's user, 2026-10-08): every mentor's week — the hours they set as free,
    their classes and the sessions booked with them — for instructors as well as admins, and a session booked
@@ -107,45 +107,45 @@ export default function MentorCalendarPage() {
     : mentors
 
   return (
-    <div className="space-y-6">
-      <PageHeader title="Mentor Calendar" subtitle={`Every mentor's free hours, classes, booked sessions and time off — book a session with anyone, never in their time off. Times ${tz.replace('_', ' ')}.`} />
-      <div className="flex flex-wrap items-center gap-2">
-        <button type="button" onClick={() => step(-1)} className="rounded-lg border border-white/10 p-2 hover:bg-white/5" aria-label="Previous 7 days"><ChevronLeft className="h-4 w-4" /></button>
-        <button type="button" onClick={() => step(0)} className="flex items-center gap-1.5 rounded-lg border border-white/10 px-3 py-2 text-sm hover:bg-white/5"><CalendarDays className="h-4 w-4" />{fromToday ? 'From today' : days[0].toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}</button>
-        <button type="button" onClick={() => step(1)} className="rounded-lg border border-white/10 p-2 hover:bg-white/5" aria-label="Next 7 days"><ChevronRight className="h-4 w-4" /></button>
-        {staffReach.data?.may && (
-          <button type="button" onClick={() => setStaffOpen(true)} data-testid="staff-meeting-button"
-            className="flex items-center gap-1.5 rounded-lg bg-blue-600 px-3 py-2 text-sm font-medium text-white hover:bg-blue-500"><Users className="h-4 w-4" />Staff meeting</button>
-        )}
-        <button type="button" onClick={() => setOnlyMe(v => !v)} className={`rounded-lg px-3 py-2 text-sm ${onlyMe ? 'bg-blue-600 text-white' : 'border border-white/10 hover:bg-white/5'}`}>{onlyMe ? 'Only me — show everyone' : 'Only me'}</button>
-        {!onlyMe && <input value={query} onChange={e => setQuery(e.target.value)} placeholder="Find a mentor…" className="min-w-[200px] flex-1 rounded-lg border border-white/10 bg-transparent px-3 py-2 text-sm outline-none" />}
-      </div>
-      <div className="flex flex-wrap items-center gap-2">
-        <input value={find} onChange={e => setFind(e.target.value)} placeholder="Search sessions — title, course, module, who it's with…" className="min-w-[240px] flex-1 rounded-lg border border-white/10 bg-transparent px-3 py-2 text-sm outline-none" />
-        <select value={course} onChange={e => setQueryParams({ course: e.target.value, module: null })} className="rounded-lg border border-white/10 bg-transparent px-3 py-2 text-sm" aria-label="Course">
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-5">
+      <KPageHeader title="Mentor calendar" note={`Every mentor's free hours, classes, booked sessions and time off. Times are ${tz.replace('_', ' ')}.`}>
+        {staffReach.data?.may && <KButton tone="main" icon={<Users size={16} />} onClick={() => setStaffOpen(true)} data-testid="staff-meeting-button">Staff meeting</KButton>}
+      </KPageHeader>
+      <div className="flex flex-wrap items-center gap-2.5">
+        <span className="flex items-center gap-1.5">
+          <KIconButton label="Previous 7 days" onClick={() => step(-1)}><ChevronLeft size={16} /></KIconButton>
+          <KButton title="Back to today" icon={<CalendarDays size={16} />} onClick={() => step(0)}>{fromToday ? 'From today' : days[0].toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}</KButton>
+          <KIconButton label="Next 7 days" onClick={() => step(1)}><ChevronRight size={16} /></KIconButton>
+        </span>
+        <KButton aria-pressed={onlyMe} onClick={() => setOnlyMe(v => !v)} className={onlyMe ? 'border-k-link bg-k-tint text-k-link hover:bg-k-tint' : undefined}>Only me</KButton>
+        {!onlyMe && <KSearch label="Find a mentor" value={query} onChange={setQuery} className="w-full sm:w-52" />}
+        <KSearch label="Search sessions: title, course, module, person" value={find} onChange={setFind} className="w-full sm:w-80" />
+        <KFilters on={[course, mod].filter(Boolean).length} onClear={() => setQueryParams({ course: null, module: null })}>
+        <KSelect aria-label="Course" value={course} onChange={e => setQueryParams({ course: e.target.value, module: null })} className="w-auto max-w-[210px]">
           <option value="">All courses</option>
           {courses.map(([id, title]) => <option key={id} value={id}>{title}</option>)}
-        </select>
-        <select value={mod} onChange={e => setMod(e.target.value)} disabled={!course || !modules.length} className="rounded-lg border border-white/10 bg-transparent px-3 py-2 text-sm disabled:opacity-40" aria-label="Module">
+        </KSelect>
+        <KSelect aria-label="Module" value={mod} onChange={e => setMod(e.target.value)} disabled={!course || !modules.length} className="w-auto max-w-[210px]">
           <option value="">{course && !modules.length ? 'No modules' : 'All modules'}</option>
           {modules.map(([id, title]) => <option key={id} value={id}>{title}</option>)}
-        </select>
-        {filtering && <button type="button" onClick={() => setQueryParams({ q: null, course: null, module: null })} className="rounded-lg border border-white/10 px-3 py-2 text-sm hover:bg-white/5">Clear</button>}
+        </KSelect>
+        </KFilters>
+        {filtering && <KButton tone="quiet" onClick={() => setQueryParams({ q: null, course: null, module: null })}>Clear</KButton>}
       </div>
 
       {isLoading && <div className="flex justify-center py-12"><Spinner /></div>}
-      {error && <p className="text-sm text-rose-400">{(error as Error).message || 'The calendar did not load'}</p>}
+      {error && <KNotice tone="red">{(error as Error).message || 'The calendar did not load'}</KNotice>}
 
       {shownMentors.map(m => (
-        <div key={m.id} className="rounded-2xl border border-white/10 p-4">
+        <div key={m.id} className="rounded-[14px] border border-k-line bg-k-card p-4">
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-            <p className="font-semibold">{m.name}{m.email.toLowerCase() === myEmail && <span className="ml-2 text-xs text-blue-400">you</span>}{m.shared && <span className="ml-2 text-xs opacity-60">lent</span>}</p>
+            <h2 className="text-base font-bold">{m.name}{m.email.toLowerCase() === myEmail && <span className="ml-2 text-[13px] text-k-link">you</span>}{m.shared && <span className="ml-2 text-[13px] text-k-mute">lent</span>}</h2>
             <div className="flex flex-wrap gap-2">
-              {mayMark(m) && <button type="button" onClick={() => setOffFor(m)} className="flex items-center gap-1 rounded-lg border border-amber-500/40 px-3 py-1.5 text-xs font-medium text-amber-300 hover:bg-amber-500/10"><CircleSlash className="h-3.5 w-3.5" />Not available</button>}
-              <button type="button" onClick={() => setBooking(m)} className="flex items-center gap-1 rounded-lg bg-blue-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-blue-500"><Plus className="h-3.5 w-3.5" />Book a session</button>
+              {mayMark(m) && <KButton small icon={<CircleSlash size={14} />} onClick={() => setOffFor(m)} className="max-md:min-h-11">Not available</KButton>}
+              <KButton small icon={<Plus size={14} />} onClick={() => setBooking(m)} className="max-md:min-h-11">Book a session</KButton>
             </div>
           </div>
-          <div className="grid gap-2 sm:grid-cols-7">
+          <div className="grid gap-2 md:grid-cols-7">
             {days.map(d => {
               const key = dayKey(d)
               const slots = m.slots.filter(s => s.dayOfWeek === d.getDay())
@@ -154,34 +154,34 @@ export default function MentorCalendarPage() {
               const meetings = m.meetings.filter(v => dayKey(v.startsAt) === key && meetingShown(v))
               const offs = (m.timeOff ?? []).map(t => ({ t, when: offOnDay(t, key) })).filter(x => x.when)
               return (
-                <div key={key} className="min-h-[72px] rounded-lg border border-white/5 p-2 text-[11px]">
-                  <p className="mb-1 font-medium opacity-70">{d.toLocaleDateString(undefined, { weekday: 'short', day: 'numeric' })}</p>
+                <div key={key} className="min-h-[72px] min-w-0 break-words rounded-[10px] border border-k-line bg-k-page p-2 text-xs">
+                  <p className="mb-1 font-semibold text-k-ink2">{d.toLocaleDateString(undefined, { weekday: 'short', day: 'numeric' })}</p>
                   {offs.map(({ t, when }) => (
-                    <p key={t.id} className="mb-1 flex items-start justify-between gap-1 rounded bg-amber-500/15 px-1 text-amber-300"
-                      title={`Not available ${timeOffLabel(t, tz)}${t.reason ? ` — ${t.reason}` : ''}${t.createdByName ? ` (marked by ${t.createdByName})` : ''}`}>
-                      <span>{when} · Not available{t.reason ? <span className="block opacity-70">{t.reason}</span> : null}</span>
+                    <p key={t.id} className="mb-1 flex items-start justify-between gap-1 rounded bg-k-amber-bg px-1 text-k-amber"
+                      title={`Not available ${timeOffLabel(t, tz)}${t.reason ? `, ${t.reason}` : ''}${t.createdByName ? ` (marked by ${t.createdByName})` : ''}`}>
+                      <span className="min-w-0">{when} Not available{t.reason ? <span className="block">{t.reason}</span> : null}</span>
                       {mayMark(m) && (
                         <button type="button" disabled={removeOff.isPending} aria-label="Take this time off away"
-                          onClick={() => { if (confirm(`Take away "${timeOffLabel(t, tz)}"? ${m.name} can be booked then again.`)) removeOff.mutate({ mentorId: m.email.toLowerCase() === myEmail ? 'me' : m.id, id: t.id }) }}
-                          className="opacity-60 hover:opacity-100"><X className="h-3 w-3" /></button>
+                          onClick={async () => { if (await ask(`Take away "${timeOffLabel(t, tz)}"? ${m.name} can be booked then again.`, 'Take away')) removeOff.mutate({ mentorId: m.email.toLowerCase() === myEmail ? 'me' : m.id, id: t.id }) }}
+                          className="grid h-6 w-6 flex-none place-items-center rounded hover:bg-k-card max-md:h-11 max-md:w-11"><X size={14} /></button>
                       )}
                     </p>
                   ))}
-                  {slots.map((s, i) => <p key={i} className="mb-1 rounded bg-emerald-500/10 px-1 text-emerald-400">{s.startTime}–{s.endTime}</p>)}
+                  {slots.map((s, i) => <p key={i} className="mb-1 rounded bg-k-green-bg px-1 text-k-green">{s.startTime}–{s.endTime}</p>)}
                   {classes.map(c => (
                     <button type="button" key={c.id} disabled={!c.mine} onClick={() => setInfoFor(c.id)}
-                      className={`mb-1 block w-full rounded px-1 text-left ${c.status === 'cancelled' ? 'bg-white/5 text-white/40 line-through' : 'bg-blue-500/10 text-blue-300 enabled:hover:bg-blue-500/20'}`}
-                      title={c.status === 'cancelled' ? 'Cancelled' : c.mine ? `${c.booked}/${c.capacity} booked — click for its Info` : 'Another academy'}>
+                      className={`mb-1 block w-full rounded px-1 text-left ${c.status === 'cancelled' ? 'bg-k-raise text-k-mute line-through' : 'bg-k-tint text-k-link enabled:hover:underline max-md:min-h-11'}`}
+                      title={c.status === 'cancelled' ? 'Cancelled' : c.mine ? `${c.booked}/${c.capacity} booked. Click for its info` : 'Another academy'}>
                       {at(c.startsAt)} {c.mine ? (c.title || 'Class') : 'Booked elsewhere'}
-                      {c.status === 'cancelled' && <span className="ml-1 inline-block rounded bg-rose-500/15 px-1 text-[10px] font-medium text-rose-400">Cancelled</span>}
-                      {c.mine && c.course && <span className="block opacity-60">{c.course}{c.module ? ` · ${c.module}` : ''}</span>}
+                      {c.status === 'cancelled' && <span className="ml-1 inline-block rounded bg-k-red-bg px-1 text-xs font-medium text-k-red">Cancelled</span>}
+                      {c.mine && c.course && <span className="block">{c.course}{c.module ? `, ${c.module}` : ''}</span>}
                     </button>
                   ))}
                   {meetings.map(v => (
-                    <p key={v.id} className="mb-1 flex items-start justify-between gap-1 rounded bg-violet-500/10 px-1 text-violet-300" title={`${v.staffMeeting ? `Staff meeting${v.mentorName ? ` (${v.mentorName}'s)` : ''} · ` : ''}${v.title} · ${v.attendeeNames.join(', ')}${v.inPerson ? ` · in person, ${v.location}` : ''}`}>
-                      <span>{at(v.startsAt)} {v.title}{v.staffMeeting && <span className="block opacity-60">Staff meeting · {v.attendeeNames.length + 1} mentors</span>}</span>
+                    <p key={v.id} className="mb-1 flex items-start justify-between gap-1 rounded bg-k-violet-bg px-1 text-k-violet" title={`${v.staffMeeting ? `Staff meeting${v.mentorName ? ` (${v.mentorName}'s)` : ''}: ` : ''}${v.title}, ${v.attendeeNames.join(', ')}${v.inPerson ? `, in person, ${v.location}` : ''}`}>
+                      <span className="min-w-0">{at(v.startsAt)} {v.title}{v.staffMeeting && <span className="block">Staff meeting, {v.attendeeNames.length + 1} mentors</span>}</span>
                       {(v.bookedByEmail.toLowerCase() === myEmail || (me as any)?.role !== 'instructor') && (
-                        <button type="button" disabled={cancel.isPending} onClick={() => { if (confirm(`Cancel "${v.title}"? Everyone on it is emailed.`)) cancel.mutate(v.id) }} aria-label="Cancel this session" className="opacity-60 hover:opacity-100"><X className="h-3 w-3" /></button>
+                        <button type="button" disabled={cancel.isPending} onClick={async () => { if (await ask(`Cancel "${v.title}"? Everyone on it is emailed.`, 'Cancel the session', 'Keep it')) cancel.mutate(v.id) }} aria-label="Cancel this session" className="grid h-6 w-6 flex-none place-items-center rounded hover:bg-k-card max-md:h-11 max-md:w-11"><X size={14} /></button>
                       )}
                     </p>
                   ))}
@@ -191,7 +191,7 @@ export default function MentorCalendarPage() {
           </div>
         </div>
       ))}
-      {!isLoading && !shownMentors.length && <p className="text-sm opacity-60">{filtering ? 'Nothing in these 7 days matches — clear the search or filters.' : 'No mentors to show.'}</p>}
+      {!isLoading && !shownMentors.length && !error && <KEmpty title={filtering ? 'Nothing in these 7 days matches' : 'No mentors to show'} body={filtering ? 'Clear the search or filters.' : undefined} />}
       {booking && <BookDialog mentor={booking} tz={tz} onClose={() => setBooking(null)} />}
       {staffOpen && staffReach.data?.may && (
         <StaffMeetingDialog mentors={data?.mentors ?? []} team={staffReach.data.team} myEmail={myEmail} days={days} tz={tz} onClose={() => setStaffOpen(false)} />
@@ -208,49 +208,43 @@ const EVENT_TEXT: Record<string, (e: { who: string }) => string> = {
   mentor_joined: e => `${e.who || 'The mentor'} (mentor) joined`, joined: e => `${e.who} joined`, ended: () => 'Class ended',
   review: e => `${e.who} sent a review`,
 }
-const STATUS_CLS: Record<string, string> = { attended: 'text-emerald-400', missed: 'text-rose-400', cancelled: 'opacity-50', booked: 'text-sky-300' }
+const STATUS_TONE: Record<string, KTone> = { attended: 'green', missed: 'red', cancelled: 'grey', booked: 'blue' }
 const stars = (n: number) => '★'.repeat(n) + '☆'.repeat(Math.max(0, 5 - n))
 
 function ClassInfoDialog({ id, tz, onClose }: { id: string; tz: string; onClose: () => void }) {
   const { data: c, isLoading, error } = useMentorClass(id)
   const at = (iso: string) => (iso ? new Date(iso).toLocaleString('en-GB', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: tz }) : '')
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4" onClick={onClose}>
-      <div className="max-h-[85vh] w-full max-w-lg space-y-4 overflow-y-auto rounded-2xl border border-white/10 bg-[#0d1117] p-5" onClick={e => e.stopPropagation()}>
-        <div className="flex items-start justify-between gap-3">
-          <div>
-            <p className="text-lg font-semibold">{c?.title || 'Class'}</p>
-            {c && <p className="text-xs opacity-60">{[c.courseTitle, c.instructorName && `with ${c.instructorName}`, at(c.startsAt), `${c.booked}/${c.capacity} booked`].filter(Boolean).join(' · ')}</p>}
-            {c?.pod && <div className="mt-1"><PodBadge pod={c.pod} /></div>}
-          </div>
-          <button type="button" onClick={onClose} aria-label="Close" className="opacity-60 hover:opacity-100"><X className="h-4 w-4" /></button>
-        </div>
+    <KDialog open onClose={onClose} title={c?.title || 'Class'}>
+      <div className="grid gap-4">
+        {c && <p className="text-k-mute">{[c.courseTitle, c.instructorName && `with ${c.instructorName}`, at(c.startsAt), `${c.booked}/${c.capacity} booked`].filter(Boolean).join(', ')}</p>}
+        {c?.pod && <div><PodBadge pod={c.pod} /></div>}
         {isLoading && <div className="flex justify-center py-6"><Spinner /></div>}
-        {error && <p className="text-sm text-rose-400">{(error as Error).message || 'The class did not load'}</p>}
+        {error && <KNotice tone="red">{(error as Error).message || 'The class did not load'}</KNotice>}
         {c && (
           <>
             <div>
-              <p className="mb-1.5 text-xs font-semibold uppercase tracking-wide opacity-60">Students ({c.students?.length ?? 0})</p>
-              {!c.students?.length ? <p className="text-sm opacity-60">Nobody has booked this class.</p> : (
-                <ul className="divide-y divide-white/5 rounded-lg border border-white/10 text-sm">
+              <h3 className="mb-1.5 font-bold">Students ({c.students?.length ?? 0})</h3>
+              {!c.students?.length ? <p className="text-k-mute">Nobody has booked this class.</p> : (
+                <ul className="divide-y divide-k-line rounded-[10px] border border-k-line">
                   {c.students.map((s, i) => (
                     <li key={i} className="px-3 py-2">
-                      <div className="flex items-center justify-between gap-2"><span className="font-medium">{s.name}</span><span className={`text-xs capitalize ${STATUS_CLS[s.status] ?? ''}`}>{s.status}</span></div>
-                      <p className="text-xs opacity-60">{[s.bookedAt && `Booked ${at(s.bookedAt)}`, s.cancelledAt && `cancelled ${at(s.cancelledAt)}`, s.joinedAt && `joined ${at(s.joinedAt)}`].filter(Boolean).join(' · ')}</p>
-                      {s.review && <p className="mt-1 text-xs text-amber-300">{stars(s.review.rating)}{s.review.comment ? <span className="ml-1.5 text-white/80">“{s.review.comment}”</span> : null}</p>}
+                      <div className="flex items-center justify-between gap-2"><span className="font-medium">{s.name}</span><KStatus tone={STATUS_TONE[s.status] ?? 'grey'}><span className="capitalize">{s.status}</span></KStatus></div>
+                      <p className="text-[13px] text-k-mute">{[s.bookedAt && `Booked ${at(s.bookedAt)}`, s.cancelledAt && `cancelled ${at(s.cancelledAt)}`, s.joinedAt && `joined ${at(s.joinedAt)}`].filter(Boolean).join(', ')}</p>
+                      {s.review && <p className="mt-1 text-[13px] text-k-amber">{stars(s.review.rating)}{s.review.comment ? <span className="ml-1.5 text-k-ink">“{s.review.comment}”</span> : null}</p>}
                     </li>
                   ))}
                 </ul>
               )}
             </div>
             <div>
-              <p className="mb-1.5 text-xs font-semibold uppercase tracking-wide opacity-60">Timeline</p>
-              {!c.timeline?.length ? <p className="text-sm opacity-60">Nothing has happened yet.</p> : (
-                <ol className="space-y-1.5 text-sm">
+              <h3 className="mb-1.5 font-bold">Timeline</h3>
+              {!c.timeline?.length ? <p className="text-k-mute">Nothing has happened yet.</p> : (
+                <ol className="space-y-1.5">
                   {c.timeline.map((e, i) => (
                     <li key={i} className="flex gap-2">
-                      <span className="w-28 shrink-0 text-xs leading-5 opacity-60">{at(e.at)}</span>
-                      <span>{(EVENT_TEXT[e.kind] ?? (() => e.kind))(e)}{e.kind === 'review' && e.rating ? <span className="ml-1.5 text-amber-300">{stars(e.rating)}{e.comment ? <span className="ml-1 text-white/70">“{e.comment}”</span> : null}</span> : null}</span>
+                      <span className="w-28 shrink-0 text-[13px] leading-5 text-k-mute">{at(e.at)}</span>
+                      <span>{(EVENT_TEXT[e.kind] ?? (() => e.kind))(e)}{e.kind === 'review' && e.rating ? <span className="ml-1.5 text-k-amber">{stars(e.rating)}{e.comment ? <span className="ml-1 text-k-ink2">“{e.comment}”</span> : null}</span> : null}</span>
                     </li>
                   ))}
                 </ol>
@@ -259,7 +253,7 @@ function ClassInfoDialog({ id, tz, onClose }: { id: string; tz: string; onClose:
           </>
         )}
       </div>
-    </div>
+    </KDialog>
   )
 }
 
@@ -284,33 +278,28 @@ function BookDialog({ mentor, tz, onClose }: { mentor: CalendarMentor; tz: strin
       onClose()
     } catch (e) { setErr(refusal(e, 'Could not book it')) }
   }
-  const field = 'w-full rounded-lg border border-white/10 bg-transparent px-3 py-2 text-sm outline-none'
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4" onClick={onClose}>
-      <div className="w-full max-w-md space-y-3 rounded-2xl border border-white/10 bg-[#0d1117] p-5" onClick={e => e.stopPropagation()}>
-        <p className="text-lg font-semibold">Book a session with {mentor.name}</p>
-        <input className={field} placeholder="Title — intro call, review…" value={f.title} onChange={e => set('title', e.target.value)} />
-        <div className="grid grid-cols-3 gap-2">
-          <input type="date" className={field} value={f.date} onChange={e => set('date', e.target.value)} />
-          <input type="time" className={field} value={f.time} onChange={e => set('time', e.target.value)} />
-          <select className={field} value={f.durationMins} onChange={e => set('durationMins', Number(e.target.value))}>{[15, 30, 45, 60, 90].map(n => <option key={n} value={n}>{n} min</option>)}</select>
+    <KDialog open onClose={onClose} title={`Book a session with ${mentor.name}`}
+      footer={<><KButton onClick={onClose}>Cancel</KButton><KButton tone="main" busy={book.isPending} disabled={!!off || f.title.trim().length < 3 || !f.name.trim() || (f.inPerson && f.location.trim().length < 2)} onClick={() => void submit()}>Book and email them</KButton></>}>
+      <div className="grid gap-3.5">
+        <KField label="Title"><KInput data-first-focus placeholder="Intro call, review" value={f.title} onChange={e => set('title', e.target.value)} /></KField>
+        <div className="grid gap-3 sm:grid-cols-3">
+          <KField label="Date"><KInput type="date" value={f.date} onChange={e => set('date', e.target.value)} /></KField>
+          <KField label="Time"><KInput type="time" value={f.time} onChange={e => set('time', e.target.value)} /></KField>
+          <KField label="Length"><KSelect value={f.durationMins} onChange={e => set('durationMins', Number(e.target.value))}>{[15, 30, 45, 60, 90].map(n => <option key={n} value={n}>{n} min</option>)}</KSelect></KField>
         </div>
-        <select className={field} value={f.kind} onChange={e => set('kind', e.target.value)}><option value="staff">With staff</option>{!asks && <option value="student">With a student</option>}<option value="client">With a client</option></select>
-        {asks && <p className="text-xs text-white/50">A meeting with a student? <Link href="/meeting-requests?new=1" className="text-[#60A5FA] hover:underline">Ask for it on Meeting requests</Link> — the student's CS picks the time.</p>}
-        <div className="grid grid-cols-2 gap-2">
-          <input className={field} placeholder="Their name" value={f.name} onChange={e => set('name', e.target.value)} />
-          <input className={field} placeholder="Their email" value={f.email} onChange={e => set('email', e.target.value)} />
+        <KField label="Who with"><KSelect value={f.kind} onChange={e => set('kind', e.target.value)}><option value="staff">With staff</option>{!asks && <option value="student">With a student</option>}<option value="client">With a client</option></KSelect></KField>
+        {asks && <p className="text-[13px] text-k-mute">A meeting with a student? <Link href="/meeting-requests?new=1" className="text-k-link underline">Ask for it on Meeting requests</Link>. The student's CS picks the time.</p>}
+        <div className="grid gap-3 sm:grid-cols-2">
+          <KField label="Their name"><KInput value={f.name} onChange={e => set('name', e.target.value)} /></KField>
+          <KField label="Their email"><KInput type="email" value={f.email} onChange={e => set('email', e.target.value)} /></KField>
         </div>
-        <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={f.inPerson} onChange={e => set('inPerson', e.target.checked)} />In person (no Meet link)</label>
-        {f.inPerson && <input className={field} placeholder="Where — room or office" value={f.location} onChange={e => set('location', e.target.value)} />}
-        <textarea className={field} rows={2} placeholder="Notes (optional)" value={f.notes} onChange={e => set('notes', e.target.value)} />
-        {off && <p className="rounded-lg bg-amber-500/10 px-3 py-2 text-sm text-amber-300">{mentor.name} is not available then — {timeOffLabel(off, tz)}. Pick another time.</p>}
-        {err && <p className="text-sm text-rose-400">{err}</p>}
-        <div className="flex justify-end gap-2">
-          <button type="button" onClick={onClose} className="rounded-lg border border-white/10 px-4 py-2 text-sm">Cancel</button>
-          <button type="button" disabled={!!off || book.isPending || f.title.trim().length < 3 || !f.name.trim() || (f.inPerson && f.location.trim().length < 2)} onClick={submit} className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white disabled:opacity-50">{book.isPending ? 'Booking…' : 'Book — they are emailed'}</button>
-        </div>
+        <label className="flex min-h-9 items-center gap-2"><input type="checkbox" className="h-4 w-4" checked={f.inPerson} onChange={e => set('inPerson', e.target.checked)} />In person (no Meet link)</label>
+        {f.inPerson && <KField label="Where"><KInput placeholder="Room or office" value={f.location} onChange={e => set('location', e.target.value)} /></KField>}
+        <KField label="Notes" hint="Optional"><textarea rows={2} value={f.notes} onChange={e => set('notes', e.target.value)} className="w-full rounded-[10px] border border-k-line bg-k-card px-3 py-2" /></KField>
+        {off && <KNotice tone="amber">{mentor.name} is not available then ({timeOffLabel(off, tz)}). Pick another time.</KNotice>}
+        {err && <KNotice tone="red">{err}</KNotice>}
       </div>
-    </div>
+    </KDialog>
   )
 }

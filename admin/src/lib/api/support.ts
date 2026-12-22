@@ -41,7 +41,7 @@ export interface ProgramStat {
 }
 
 export const supportKeys = {
-  list:        (p: object)   => ['admin', 'support', 'list', p] as const,
+  lists:       ['admin', 'support', 'list'] as const,
   one:         (id: string)  => ['admin', 'support', 'ticket', id] as const,
   stats:       (prog?: string) => ['admin', 'support', 'stats', prog ?? 'all'] as const,
   performance: ()            => ['admin', 'support', 'performance'] as const,
@@ -65,24 +65,10 @@ export const PROGRAM_LABELS: Record<string, string> = {
 
 export { CATEGORY_LABELS }
 
-/* GET /support/admin */
-export function useAdminTickets(filter: { status?: string; search?: string; program?: string } = {}) {
-  return useQuery({
-    queryKey: supportKeys.list(filter),
-    queryFn:  async () => {
-      const params: Record<string, string> = {}
-      if (filter.status  && filter.status  !== 'all') params.status  = filter.status
-      if (filter.search?.trim())                       params.search  = filter.search.trim()
-      if (filter.program && filter.program !== 'all') params.program = filter.program
-      return (await api.get<{ success: true; data: SupportTicket[] }>('/support/admin', { params })).data.data
-    },
-    staleTime: 10_000,
-  })
-}
-
 /* Lightweight count for the sidebar badge — polls every 60 s */
-export function useUnreadSupportCount() {
+export function useUnreadSupportCount(enabled = true) {
   return useQuery({
+    enabled,
     queryKey: ['admin', 'support', 'unread-count'],
     queryFn:  async () => {
       const data = (await api.get<{ success: true; data: SupportStats }>('/support/admin/stats')).data.data

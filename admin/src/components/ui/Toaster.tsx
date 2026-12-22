@@ -7,9 +7,9 @@ import { CheckCircle2, XCircle, Info, X } from 'lucide-react'
 import { useUIStore, type ToastKind } from '@/store/ui.store'
 
 const STYLES: Record<ToastKind, { fg: string; bg: string; border: string; Icon: React.ElementType }> = {
-  success: { fg: '#4ADE80', bg: 'rgba(34,197,94,0.10)',  border: 'rgba(34,197,94,0.22)', Icon: CheckCircle2 },
-  error:   { fg: '#F87171', bg: 'rgba(239,68,68,0.10)',  border: 'rgba(239,68,68,0.22)', Icon: XCircle      },
-  info:    { fg: '#60A5FA', bg: 'rgba(59,130,246,0.10)', border: 'rgba(59,130,246,0.22)', Icon: Info        },
+  success: { fg: 'var(--k-green)', bg: 'var(--k-green-bg)',  border: 'var(--k-green-line)', Icon: CheckCircle2 },
+  error:   { fg: 'var(--k-red)', bg: 'var(--k-red-bg)',  border: 'var(--k-red-line)', Icon: XCircle      },
+  info:    { fg: 'var(--k-link)', bg: 'var(--k-tint)', border: 'var(--k-blue-line)', Icon: Info        },
 }
 
 export function Toaster() {
@@ -21,7 +21,7 @@ export function Toaster() {
      and every toast hung 24px off the LEFT edge with its status icon sliced.
      max-w-sm (384px) never clamped it. Same bug the client app had. */
   return (
-    <div className="pointer-events-none fixed bottom-6 left-4 right-4 z-[100] flex flex-col gap-2 sm:left-auto sm:right-6 sm:w-full sm:max-w-sm">
+    <div className="pointer-events-none fixed bottom-[calc(var(--dock,0px)+24px)] left-4 right-4 z-[100] flex flex-col gap-2 sm:left-auto sm:right-6 sm:w-full sm:max-w-sm">
       <AnimatePresence initial={false}>
         {toasts.map(t => (
           <ToastCard key={t.id} {...t} onDismiss={() => popToast(t.id)} />
@@ -59,9 +59,9 @@ function ToastCard({
       transition={{ type: 'spring', stiffness: 320, damping: 28 }}
       className="pointer-events-auto flex items-start gap-3 rounded-2xl p-3.5"
       style={{
-        background:      '#13141C',
+        background:      'var(--k-card)',
         border:          `1px solid ${s.border}`,
-        boxShadow:       '0 20px 44px rgba(0,0,0,0.45)',
+        boxShadow:       'var(--k-shadow)',
         backdropFilter:  'blur(8px)',
       }}>
       <div className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-xl"
@@ -71,9 +71,9 @@ function ToastCard({
       {(() => {
         const text = (
           <>
-            <p className="text-sm font-semibold text-white">{title}</p>
+            <p className="text-sm font-semibold text-k-ink">{title}</p>
             {body && (
-              <p className="mt-0.5 line-clamp-3 break-words text-xs leading-relaxed" style={{ color: 'rgba(255,255,255,0.55)' }}>
+              <p className="mt-0.5 line-clamp-3 break-words text-xs leading-relaxed" style={{ color: 'var(--k-ink2)' }}>
                 {body}
               </p>
             )}
@@ -84,8 +84,8 @@ function ToastCard({
           : <div className="min-w-0 flex-1">{text}</div>
       })()}
       <button onClick={onDismiss}
-        className="flex h-6 w-6 flex-shrink-0 items-center justify-center rounded-lg transition-colors hover:bg-white/[0.05]"
-        style={{ color: 'rgba(255,255,255,0.4)' }}>
+        className="flex h-6 w-6 flex-shrink-0 items-center justify-center rounded-lg transition-colors hover:bg-k-raise"
+        style={{ color: 'var(--k-mute)' }}>
         <X size={11} />
       </button>
     </motion.div>

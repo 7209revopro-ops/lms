@@ -136,10 +136,10 @@ export function SharedAcademiesChip({ live }: { live: LiveClass }) {
 export function GuestReadOnlyNote({ hostLabel }: { hostLabel: string }) {
   return (
     <span
-      className="whitespace-nowrap rounded-md px-2 py-1 text-[10px] font-semibold"
-      style={{ background: 'rgba(255,255,255,0.04)', color: 'rgba(255,255,255,0.4)' }}
+      className="whitespace-nowrap rounded-md px-2 py-1 text-xs font-semibold"
+      style={{ background: 'var(--k-raise)', color: 'var(--k-mute)' }}
       title={`${hostLabel} owns this class and is the only academy that can edit, start, end or delete it. Your students' seats and attendance are still yours to manage.`}>
-      {hostLabel}&apos;s class · seats only
+      {hostLabel}&apos;s class, seats only
     </span>
   )
 }
@@ -155,11 +155,11 @@ export function GuestReadOnlyNote({ hostLabel }: { hostLabel: string }) {
    already locked out. */
 export function seatBarColor(fillPct: number, mine: number | null): string {
   if (mine !== null) {
-    if (mine <= 0) return '#EF4444'
-    if (mine <= 3) return '#F59E0B'
-    return '#22C55E'
+    if (mine <= 0) return 'var(--k-red)'
+    if (mine <= 3) return 'var(--k-amber)'
+    return 'var(--k-green)'
   }
-  return fillPct >= 90 ? '#EF4444' : fillPct >= 70 ? '#F59E0B' : '#22C55E'
+  return fillPct >= 90 ? 'var(--k-red)' : fillPct >= 70 ? 'var(--k-amber)' : 'var(--k-green)'
 }
 
 /* Every door's floor and countdown, as a tooltip on the seat block. The

@@ -11,6 +11,7 @@ import { SectionRepository } from '@/repositories/section.repository.ts'
 import { sendSuccess, buildPaginationMeta, parsePagination } from '@/utils/response.ts'
 import { toCourseDTO } from '@/utils/courseDTO.ts'
 import { instructorOwnsSession, andFilter } from '@/utils/tenancy.ts'
+import { escapeRegex } from '@/utils/outboxLog.ts'
 import { studentReachClause, memberClause, callerDepartment, otherDepartmentsOf } from '@/utils/departmentScope.ts'
 import { signAccessToken, toSeconds } from '@/utils/jwt.ts'
 import type { UserRole } from '@/types/index.ts'
@@ -653,6 +654,12 @@ export class AdminController {
         filter['enrollmentStatus'] = status
       }
 
+      if (q['search']) {
+        const rx = new RegExp(escapeRegex(q['search']), 'i')
+        andFilter(filter, { $or: [{ name: rx }, { email: rx }, { phone: rx }, { 'enrollmentApplication.phone': rx }] })
+      }
+      if (q['blocked']) andFilter(filter, { isActive: q['blocked'] === 'yes' ? false : { $ne: false } })
+
       const projection = 'id name email phone avatarUrl category categories enrollmentStatus enrollmentApplication enrollmentCancellationReason rejectionReason approvedBy approvedByEmail approvedByName approvedByRole approvedAt rejectedByEmail rejectedAt isActive createdAt tetraCs'
 
       let docs: unknown[]
@@ -679,7 +686,7 @@ export class AdminController {
         docs = pageIds.map(id => byId.get(String(id))).filter(Boolean)
       } else {
         ;[docs, totalCount] = await Promise.all([
-          UserModel.find(filter).select(projection).sort({ createdAt: -1 })
+          UserModel.find(filter).select(projection).sort({ createdAt: -1, _id: -1 })
             .skip((page - 1) * per_page).limit(per_page).lean({ virtuals: true }),
           UserModel.countDocuments(filter),
         ])

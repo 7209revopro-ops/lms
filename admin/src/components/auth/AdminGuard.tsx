@@ -76,9 +76,9 @@ export function AdminGuard({ children }: { children: React.ReactNode }) {
 
   if (!mounted || isLoading) {
     return (
-      <div className="flex h-screen items-center justify-center gap-3" style={{ background: '#080A12' }}>
+      <div className="flex h-dvh items-center justify-center gap-3" style={{ background: 'var(--k-page)' }}>
         <Spinner size={20} />
-        <p className="text-sm" style={{ color: 'rgba(255,255,255,0.45)' }}>Verifying access…</p>
+        <p className="text-sm" style={{ color: 'var(--k-mute)' }}>Verifying access…</p>
       </div>
     )
   }
@@ -98,13 +98,13 @@ export function AdminGuard({ children }: { children: React.ReactNode }) {
      A role verdict is only honest once a role has actually been read. */
   if (isError || !user) {
     return (
-      <div className="flex h-screen flex-col items-center justify-center gap-4" style={{ background: '#080A12' }}>
+      <div className="flex h-dvh flex-col items-center justify-center gap-4" style={{ background: 'var(--k-page)' }}>
         <div className="flex h-14 w-14 items-center justify-center rounded-3xl"
-          style={{ background: 'rgba(245,158,11,0.10)', border: '1px solid rgba(245,158,11,0.22)' }}>
-          <AlertCircle size={22} style={{ color: '#F59E0B' }} />
+          style={{ background: 'var(--k-amber-bg)', border: '1px solid var(--k-amber-line)' }}>
+          <AlertCircle size={22} style={{ color: 'var(--k-amber)' }} />
         </div>
-        <p className="text-base font-bold" style={{ color: 'white' }}>Could not verify your session</p>
-        <p className="text-sm max-w-sm text-center" style={{ color: 'rgba(255,255,255,0.45)' }}>
+        <p className="text-base font-bold" style={{ color: 'var(--k-ink)' }}>Could not verify your session</p>
+        <p className="text-sm max-w-sm text-center" style={{ color: 'var(--k-mute)' }}>
           The server did not answer. Taking you to sign in — your account is fine.
         </p>
       </div>
@@ -113,13 +113,13 @@ export function AdminGuard({ children }: { children: React.ReactNode }) {
 
   if (!isAllowed) {
     return (
-      <div className="flex h-screen flex-col items-center justify-center gap-4" style={{ background: '#080A12' }}>
+      <div className="flex h-dvh flex-col items-center justify-center gap-4" style={{ background: 'var(--k-page)' }}>
         <div className="flex h-14 w-14 items-center justify-center rounded-3xl"
-          style={{ background: 'rgba(239,68,68,0.10)', border: '1px solid rgba(239,68,68,0.22)' }}>
-          <ShieldOff size={22} style={{ color: '#EF4444' }} />
+          style={{ background: 'var(--k-red-bg)', border: '1px solid var(--k-red-line)' }}>
+          <ShieldOff size={22} style={{ color: 'var(--k-red)' }} />
         </div>
-        <p className="text-base font-bold" style={{ color: 'white' }}>Access denied</p>
-        <p className="text-sm max-w-sm text-center" style={{ color: 'rgba(255,255,255,0.45)' }}>
+        <p className="text-base font-bold" style={{ color: 'var(--k-ink)' }}>Access denied</p>
+        <p className="text-sm max-w-sm text-center" style={{ color: 'var(--k-mute)' }}>
           This portal is for admins and instructors only. Redirecting to login…
         </p>
       </div>

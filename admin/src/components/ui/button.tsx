@@ -7,28 +7,19 @@ import { motion } from 'framer-motion'
 import { cn } from '@/lib/utils'
 
 const buttonVariants = cva(
-  'inline-flex items-center justify-center gap-2 rounded-xl text-sm font-semibold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-60 select-none whitespace-nowrap',
+  'inline-flex items-center justify-center gap-2 rounded-xl text-sm font-semibold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-k-link focus-visible:ring-offset-2 active:scale-[0.98] disabled:pointer-events-none disabled:opacity-60 select-none whitespace-nowrap',
   {
     variants: {
       variant: {
-        default:
-          'bg-gradient-to-br from-[#0057b8] to-[#003d80] text-white shadow-[0_4px_20px_rgba(0,87,184,0.30)] hover:shadow-[0_8px_28px_rgba(0,87,184,0.40)] hover:-translate-y-0.5 active:translate-y-0',
-        secondary:
-          'bg-[#2F6BFF] text-white shadow-[0_4px_20px_rgba(47,107,255,0.24)] hover:bg-[#1A53E0] hover:shadow-[0_8px_28px_rgba(47,107,255,0.34)] hover:-translate-y-0.5 active:translate-y-0',
-        outline:
-          'border border-[#E4E7ED] bg-white text-[#0D0F1A] hover:bg-[#F4F5F8] hover:border-[#CDD0DA] active:bg-[#EDEEF2]',
-        'outline-primary':
-          'border border-[rgba(0,87,184,0.4)] bg-[rgba(0,87,184,0.06)] text-[#0057b8] hover:bg-[rgba(0,87,184,0.12)] hover:border-[rgba(0,87,184,0.6)]',
-        ghost:
-          'text-[#4B5563] hover:bg-[#F3F4F6] hover:text-[#0D0F1A] active:bg-[#EDEEF2]',
-        'ghost-danger':
-          'text-[#EF4444] hover:bg-[#FEE2E2] active:bg-[#FECACA]',
-        destructive:
-          'bg-[#EF4444] text-white hover:bg-[#DC2626] shadow-[0_4px_16px_rgba(239,68,68,0.25)] hover:-translate-y-0.5 active:translate-y-0',
-        link:
-          'text-[#0057b8] underline-offset-4 hover:underline p-0 h-auto shadow-none',
-        dark:
-          'bg-[#0D0F1A] text-white hover:bg-[#1E2235] shadow-card hover:-translate-y-0.5 active:translate-y-0',
+        default:           'bg-k-blue text-white hover:brightness-110',
+        secondary:         'bg-k-blue text-white hover:brightness-110',
+        outline:           'border border-k-line bg-k-card text-k-ink hover:bg-k-raise',
+        'outline-primary': 'border border-k-blue-line bg-k-tint text-k-link hover:border-k-link',
+        ghost:             'text-k-ink2 hover:bg-k-raise hover:text-k-ink',
+        'ghost-danger':    'text-k-red hover:bg-k-red-bg',
+        destructive:       'bg-k-red-fill text-white hover:brightness-110',
+        link:              'text-k-link underline-offset-4 hover:underline p-0 h-auto',
+        dark:              'bg-k-ink text-k-card hover:opacity-90',
       },
       size: {
         default:   'h-10 px-5 py-2.5',

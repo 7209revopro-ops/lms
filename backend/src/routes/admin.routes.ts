@@ -42,7 +42,7 @@ import { wrongAcademyCopy, wrongAcademyMessage } from '@/utils/academyCourseCopy
 import { UserService } from '@/services/user.service.ts'
 import { adminListDevices, adminApproveDevice, adminRevokeDevice } from '@/services/device.service.ts'
 import { deviceLimitMeta, setDeviceLimitEnabled, financeCheckMeta, setFinanceCheckEnabled, isFinanceCheckEnabled } from '@/services/settings.service.ts'
-import { sendSuccess, buildPaginationMeta, parsePagination } from '@/utils/response.ts'
+import { sendSuccess, buildPaginationMeta, pageAsked, parsePagination } from '@/utils/response.ts'
 import { toSafeUser } from '@/models/types.ts'
 import { audit } from '@/middleware/audit.middleware.ts'
 import type { Request, Response, NextFunction } from 'express'
@@ -1150,8 +1150,9 @@ router.get('/devices', requireAnyAdmin, async (req: Request, res: Response, next
       const { UserModel } = await import('@/models/schema.ts')
       ownerIds = await UserModel.distinct('_id', reach) as unknown as MongoTypes.ObjectId[]
     }
-    const devices = await adminListDevices({ status, organizationId: orgId ?? undefined, ownerIds })
-    sendSuccess(res, devices)
+    const paged = pageAsked(req.query)
+    const { devices, total } = await adminListDevices({ status, organizationId: orgId ?? undefined, ownerIds, paged })
+    sendSuccess(res, devices, undefined, 200, paged && buildPaginationMeta(total ?? 0, paged.page, paged.per_page))
   } catch (err) { next(err) }
 })
 
@@ -1217,6 +1218,9 @@ const enrollmentRequestQuerySchema = z.object({
   /* Where the student's enrolment stands in finance (2026-10-13): none raised,
      waiting for approval, sent back, approved. */
   finance:  z.enum(['none', 'pending', 'returned', 'approved']).optional(),
+  /* A name, an email or a phone; and whether they may sign in. */
+  search:   z.string().trim().max(100).optional(),
+  blocked:  z.enum(['yes', 'no']).optional(),
 })
 
 const salesStatusSchema = z.object({ ids: z.array(z.string()).min(1).max(100) })
@@ -2461,8 +2465,11 @@ const programActor = async (req: Request) => ({
 
 router.get('/programs', requireInstructor, async (req: Request, res: Response, next: NextFunction) => {
   try {
-    const { listPrograms } = await import('@/services/program.service.ts')
-    sendSuccess(res, await listPrograms(await programActor(req)))
+    const { listPrograms, pageOfPrograms } = await import('@/services/program.service.ts')
+    const paged = pageAsked(req.query)
+    if (!paged) { sendSuccess(res, await listPrograms(await programActor(req))); return }
+    const { docs, total } = await pageOfPrograms(await programActor(req), paged, req.query['status'] === 'active')
+    sendSuccess(res, docs, undefined, 200, buildPaginationMeta(total, paged.page, paged.per_page))
   } catch (err) { next(err) }
 })
 
@@ -4716,10 +4723,12 @@ router.get('/class-verification', requireInstructor, async (req: Request, res: R
     }
     const [pending, overdue, verified] = await Promise.all(['pending', 'overdue', 'verified'].map(k => LiveClassModel.countDocuments({ ...base, ...byStatus[k] })))
     const status = q['status'] && byStatus[q['status']] ? q['status'] : 'pending'
+    /* The page reads its total from `counts`. */
+    const paged = pageAsked(req.query)
     const classes = await LiveClassModel.find({ ...base, ...byStatus[status] })
       .select('title scheduledStart durationMins isOnline language instructorId courseId verifyRequestedAt verifyFinalReminderAt verifiedAt verifiedBy mentorReview')
       .populate('instructorId', 'name').populate('courseId', 'title').populate('verifiedBy', 'name')
-      .sort({ scheduledStart: status === 'verified' ? -1 : 1 }).limit(300).lean() as any[]
+      .sort({ scheduledStart: status === 'verified' ? -1 : 1, _id: 1 }).skip(paged?.offset ?? 0).limit(paged?.per_page ?? 300).lean() as any[]
     const tallies = await ClassBookingModel.aggregate([
       { $match: { liveClassId: { $in: classes.map(c => c._id) }, status: { $in: ['booked', 'attended', 'missed'] } } },
       { $group: { _id: { c: '$liveClassId', s: '$status' }, n: { $sum: 1 } } },
@@ -5013,7 +5022,11 @@ router.get('/reports/attendance', requireInstructor, requirePermission('reports'
       else if (b.status === 'missed') byStudent[uid].missed++
       else if (b.status === 'booked') byStudent[uid].booked++
     }
-    sendSuccess(res, Object.values(byStudent))
+    const students = Object.values(byStudent), paged = pageAsked(req.query)
+    if (!paged) { sendSuccess(res, students); return }
+    /* A fixed order, or a student could be on two pages: the bookings above come in none. */
+    students.sort((a, b) => String(a.user.name ?? '').localeCompare(String(b.user.name ?? '')) || a.user.id.localeCompare(b.user.id))
+    sendSuccess(res, students.slice(paged.offset, paged.offset + paged.per_page), undefined, 200, buildPaginationMeta(students.length, paged.page, paged.per_page))
   } catch (err) { next(err) }
 })
 

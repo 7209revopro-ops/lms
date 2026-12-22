@@ -5,7 +5,7 @@ import React, { useState, useEffect, useRef } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { useQuery } from '@tanstack/react-query'
 import { api } from '@/lib/axios'
-import { X, Search, UserPlus, Check, AlertCircle, Building2 } from 'lucide-react'
+import { X, Search, UserPlus, AlertCircle, Building2 } from 'lucide-react'
 import { useUsers } from '@/lib/api/users'
 import Spinner from '@/components/ui/Spinner'
 import { useAdminBookForStudent } from '@/lib/api/adminBookings'
@@ -102,7 +102,7 @@ export function BookForStudentModal({ live, onClose, onSuccess }: Props) {
   }) + (foreignZoneTag(live.organizationSlug) ? ' ' + foreignZoneTag(live.organizationSlug) : '')
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4" {...backdrop}>
+    <div className="k-sheet k-pop fixed inset-0 z-50 flex items-center justify-center p-4" role="dialog" aria-modal="true" {...backdrop}>
       <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" />
       <motion.div
         initial={{ opacity: 0, scale: 0.95, y: 8 }}
@@ -110,58 +110,58 @@ export function BookForStudentModal({ live, onClose, onSuccess }: Props) {
         exit={{ opacity: 0, scale: 0.95, y: 8 }}
         transition={{ duration: 0.18 }}
         className="relative w-full max-w-md rounded-2xl border shadow-2xl overflow-hidden"
-        style={{ background: '#141414', borderColor: 'rgba(255,255,255,0.08)' }}
+        style={{ background: 'var(--k-card)', borderColor: 'var(--k-line)' }}
         onClick={e => e.stopPropagation()}>
 
         {/* Header */}
-        <div className="flex items-center justify-between px-5 pt-5 pb-4" style={{ borderBottom: '1px solid rgba(255,255,255,0.06)' }}>
+        <div className="flex items-center justify-between px-5 pt-5 pb-4" style={{ borderBottom: '1px solid var(--k-line)' }}>
           <div className="flex items-center gap-2.5">
-            <div className="flex h-8 w-8 items-center justify-center rounded-lg" style={{ background: 'rgba(52,211,153,0.12)' }}>
-              <Building2 size={14} style={{ color: '#34D399' }} />
+            <div className="flex h-8 w-8 items-center justify-center rounded-lg" style={{ background: 'var(--k-green-bg)' }}>
+              <Building2 size={14} style={{ color: 'var(--k-green)' }} />
             </div>
             <div>
-              <h2 className="text-sm font-semibold text-white">Book Seat for Student</h2>
-              <p className="text-[11px] mt-0.5" style={{ color: 'rgba(255,255,255,0.4)' }}>
+              <h2 className="text-sm font-semibold text-k-ink">Book a seat for a student</h2>
+              <p className="text-xs mt-0.5" style={{ color: 'var(--k-mute)' }}>
                 {live.title} · {scheduledDate}
               </p>
             </div>
           </div>
           <button
             onClick={onClose}
-            className="flex h-7 w-7 items-center justify-center rounded-lg transition-colors hover:bg-white/10"
-            style={{ color: 'rgba(255,255,255,0.4)' }}>
+            className="flex h-8 w-8 max-md:h-11 max-md:w-11 items-center justify-center rounded-lg transition-colors hover:bg-k-raise"
+            style={{ color: 'var(--k-mute)' }}>
             <X size={14} />
           </button>
         </div>
 
         <div className="p-5 space-y-4">
           {/* Capacity info */}
-          <div className="flex items-center justify-between text-xs" style={{ color: 'rgba(255,255,255,0.4)' }}>
+          <div className="flex items-center justify-between text-xs" style={{ color: 'var(--k-mute)' }}>
             <span>Capacity</span>
             <span>
-              <span className="text-white font-semibold">{live.bookedCount}</span>
+              <span className="text-k-ink font-semibold">{live.bookedCount}</span>
               {' / '}
               <span>{live.sessionCapacity}</span>
               {live.bookedCount >= live.sessionCapacity && (
-                <span className="ml-1.5 text-red-400 font-semibold">FULL</span>
+                <span className="ml-1.5 text-k-red font-semibold">FULL</span>
               )}
             </span>
           </div>
 
           {/* Search */}
           <div>
-            <label className="block text-xs font-medium mb-1.5" style={{ color: 'rgba(255,255,255,0.55)' }}>
+            <label className="block text-xs font-medium mb-1.5" style={{ color: 'var(--k-ink2)' }}>
               Search Student
             </label>
             <div className="relative">
-              <Search size={13} className="absolute left-3 top-1/2 -translate-y-1/2" style={{ color: 'rgba(255,255,255,0.3)' }} />
+              <Search size={13} className="absolute left-3 top-1/2 -translate-y-1/2" style={{ color: 'var(--k-mute)' }} />
               <input
                 ref={inputRef}
                 value={search}
                 onChange={e => { setSearch(e.target.value); setSelectedStudent(null); setError(null) }}
                 placeholder="Name or email…"
-                className="w-full rounded-lg border py-2 pl-8 pr-3 text-sm text-white placeholder-white/25 outline-none transition-colors focus:border-orange-500/50"
-                style={{ background: 'rgba(255,255,255,0.04)', borderColor: 'rgba(255,255,255,0.1)' }}
+                className="w-full rounded-lg border py-2 pl-8 pr-3 text-sm text-k-ink placeholder:text-k-mute outline-none transition-colors focus:border-k-amber-line"
+                style={{ background: 'var(--k-card)', borderColor: 'var(--k-line)' }}
               />
               {searching && (
                 <Spinner size={12} variant="muted" className="absolute right-3 top-1/2 -translate-y-1/2" />
@@ -171,26 +171,26 @@ export function BookForStudentModal({ live, onClose, onSuccess }: Props) {
 
           {/* Student list */}
           {students.length > 0 && !selectedStudent && (
-            <div className="max-h-48 overflow-y-auto rounded-xl border" style={{ borderColor: 'rgba(255,255,255,0.08)', background: 'rgba(255,255,255,0.02)' }}>
+            <div className="max-h-48 overflow-y-auto rounded-xl border" style={{ borderColor: 'var(--k-line)', background: 'var(--k-card)' }}>
               {students.map(s => (
                 <button
                   key={s.id}
                   onClick={() => { setSelectedStudent(s); setError(null) }}
-                  className="flex w-full items-center gap-3 px-3 py-2.5 text-left transition-colors hover:bg-white/[0.04]"
-                  style={{ borderBottom: '1px solid rgba(255,255,255,0.04)' }}>
+                  className="flex w-full items-center gap-3 px-3 py-2.5 text-left transition-colors hover:bg-k-raise"
+                  style={{ borderBottom: '1px solid var(--k-line)' }}>
                   <div className="flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-full text-xs font-bold"
-                    style={{ background: 'rgba(0,87,184,0.15)', color: '#0057b8' }}>
+                    style={{ background: 'var(--k-tint)', color: 'var(--k-link)' }}>
                     {s.name.charAt(0).toUpperCase()}
                   </div>
                   <div className="min-w-0 flex-1">
-                    <p className="text-xs font-semibold text-white truncate">{s.name}</p>
-                    <p className="text-[11px] truncate" style={{ color: 'rgba(255,255,255,0.4)' }}>{s.email}</p>
+                    <p className="text-xs font-semibold text-k-ink truncate">{s.name}</p>
+                    <p className="text-xs truncate" style={{ color: 'var(--k-mute)' }}>{s.email}</p>
                     <CsTag cs={s.tetraCs} />
                   </div>
                 </button>
               ))}
               {total > students.length && (
-                <p className="px-3 py-2 text-[11px]" style={{ color: 'rgba(255,255,255,0.35)' }}>
+                <p className="px-3 py-2 text-xs" style={{ color: 'var(--k-mute)' }}>
                   Showing {students.length} of {total} — type more of the name to narrow it down.
                 </p>
               )}
@@ -200,11 +200,11 @@ export function BookForStudentModal({ live, onClose, onSuccess }: Props) {
           {/* Nothing bookable matched — say so, and why */}
           {emptySearch && !selectedStudent && (
             <div className="rounded-xl px-3 py-2.5 text-xs"
-              style={{ background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.08)', color: 'rgba(255,255,255,0.55)' }}>
+              style={{ background: 'var(--k-card)', border: '1px solid var(--k-line)', color: 'var(--k-ink2)' }}>
               <p>No approved student matches “{debouncedSearch}”.</p>
               {(unbookable ?? []).map(({ user, why, fix }) => (
                 <p key={user.id} className="mt-1">
-                  <span className="font-semibold text-white">{user.name}</span> ({user.email}) is {why} — {fix}.
+                  <span className="font-semibold text-k-ink">{user.name}</span> ({user.email}) is {why} — {fix}.
                 </p>
               ))}
             </div>
@@ -212,20 +212,20 @@ export function BookForStudentModal({ live, onClose, onSuccess }: Props) {
 
           {/* Selected student */}
           {selectedStudent && (
-            <div className="flex items-center gap-3 rounded-xl px-3 py-2.5" style={{ background: 'rgba(52,211,153,0.08)', border: '1px solid rgba(52,211,153,0.18)' }}>
+            <div className="flex items-center gap-3 rounded-xl px-3 py-2.5" style={{ background: 'var(--k-green-bg)', border: '1px solid var(--k-green-line)' }}>
               <div className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full text-xs font-bold"
-                style={{ background: 'rgba(52,211,153,0.15)', color: '#34D399' }}>
+                style={{ background: 'var(--k-green-bg)', color: 'var(--k-green)' }}>
                 {selectedStudent.name.charAt(0).toUpperCase()}
               </div>
               <div className="min-w-0 flex-1">
-                <p className="text-xs font-semibold text-white">{selectedStudent.name}</p>
-                <p className="text-[11px]" style={{ color: 'rgba(255,255,255,0.5)' }}>{selectedStudent.email}</p>
+                <p className="text-xs font-semibold text-k-ink">{selectedStudent.name}</p>
+                <p className="text-xs" style={{ color: 'var(--k-mute)' }}>{selectedStudent.email}</p>
                 <CsTag cs={selectedStudent.tetraCs} />
               </div>
               <button
                 onClick={() => { setSelectedStudent(null); setSearch(''); setError(null) }}
-                className="flex h-6 w-6 items-center justify-center rounded-md transition-colors hover:bg-white/10"
-                style={{ color: 'rgba(255,255,255,0.4)' }}>
+                className="flex h-8 w-8 max-md:h-11 max-md:w-11 items-center justify-center rounded-md transition-colors hover:bg-k-raise"
+                style={{ color: 'var(--k-mute)' }}>
                 <X size={12} />
               </button>
             </div>
@@ -239,7 +239,7 @@ export function BookForStudentModal({ live, onClose, onSuccess }: Props) {
                 animate={{ opacity: 1, height: 'auto' }}
                 exit={{ opacity: 0, height: 0 }}
                 className="flex items-start gap-2 rounded-xl px-3 py-2.5 text-xs"
-                style={{ background: 'rgba(239,68,68,0.08)', border: '1px solid rgba(239,68,68,0.2)', color: '#FCA5A5' }}>
+                style={{ background: 'var(--k-red-bg)', border: '1px solid var(--k-red-line)', color: 'var(--k-red)' }}>
                 <AlertCircle size={13} className="mt-0.5 flex-shrink-0" />
                 {error}
               </motion.div>
@@ -251,15 +251,15 @@ export function BookForStudentModal({ live, onClose, onSuccess }: Props) {
         <div className="flex items-center justify-end gap-2 px-5 pb-5">
           <button
             onClick={onClose}
-            className="rounded-lg px-4 py-2 text-xs font-medium transition-colors hover:bg-white/[0.06]"
-            style={{ color: 'rgba(255,255,255,0.5)' }}>
+            className="rounded-lg px-4 py-2 text-xs font-medium transition-colors hover:bg-k-raise"
+            style={{ color: 'var(--k-mute)' }}>
             Cancel
           </button>
           <button
             onClick={handleBook}
             disabled={!selectedStudent || isPending || live.bookedCount >= live.sessionCapacity}
-            className="flex items-center gap-1.5 rounded-lg px-4 py-2 text-xs font-semibold text-white transition-all disabled:opacity-40 disabled:cursor-not-allowed"
-            style={{ background: selectedStudent ? '#34D399' : 'rgba(52,211,153,0.3)', color: '#0a2a1e' }}>
+            className="flex items-center gap-1.5 rounded-lg px-4 py-2 text-xs font-semibold text-k-ink transition-all disabled:opacity-40 disabled:cursor-not-allowed"
+            style={{ background: selectedStudent ? 'var(--k-green-fill)' : 'var(--k-green-bg)', color: 'var(--k-ink)' }}>
             {isPending ? <Spinner size={12} /> : <UserPlus size={12} />}
             {isPending ? 'Booking…' : 'Book Seat'}
           </button>
