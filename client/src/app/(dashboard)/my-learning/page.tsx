@@ -1,5 +1,7 @@
 'use client'
 
+import { HomeHero, NextClassCard } from '@/components/home/NextClassCard'
+import { CourseCover } from '@/components/ui/CourseCover'
 import { useMemo, useState } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import Link from 'next/link'
@@ -68,6 +70,12 @@ export default function MyLearningPage() {
 
   return (
     <div className="space-y-8">
+      {/* ── The app's home: a greeting, then the next class in gold ── */}
+      <div className="space-y-5">
+        <HomeHero />
+        <NextClassCard />
+      </div>
+
       {/* ── Your journey: a level opens that course's classes on the Schedule ── */}
       <div className="-mb-3"><JourneyBar onPickCourse={id => router.push(`/class-bookings?view=courses&course=${id}`)} /></div>
 
@@ -189,9 +197,7 @@ function ContinueCard({ enrollment }: { enrollment: MyEnrollment }) {
         <div className="relative h-40 w-full flex-shrink-0 overflow-hidden rounded-xl sm:h-28 sm:w-32">
           {course.thumbnailUrl
             ? <img src={course.thumbnailUrl} alt={course.title} className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105" />
-            : <div className="flex h-full w-full items-center justify-center" style={{ background: 'var(--color-bg-subtle)' }}>
-                <BookOpen size={26} style={{ color: 'var(--color-text-muted)' }} />
-              </div>}
+            : <CourseCover id={course.id} />}
           <div className="absolute inset-0 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity"
             style={{ background: 'rgba(17,24,39,0.4)' }}>
             <div className="flex h-10 w-10 items-center justify-center rounded-full"
@@ -265,11 +271,7 @@ function EnrollmentCard({ enrollment }: { enrollment: MyEnrollment }) {
           {course.thumbnailUrl
             ? <img src={course.thumbnailUrl} alt=""
                 className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.04]" />
-            : <div className="flex h-full w-full items-center justify-center">
-                {/* strokeWidth matches the global lucide set — the placeholder
-                    used to render heavier than every other icon on the page. */}
-                <BookOpen size={30} strokeWidth={1.75} style={{ color: 'var(--color-text-muted)' }} />
-              </div>}
+            : <CourseCover id={course.id} />}
 
           <div className="absolute inset-0 flex items-center justify-center opacity-0 transition-opacity duration-200 group-hover:opacity-100"
             style={{ background: 'rgba(13,15,26,0.32)' }}>

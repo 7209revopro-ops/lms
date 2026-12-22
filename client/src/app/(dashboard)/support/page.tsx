@@ -299,8 +299,8 @@ export default function SupportPage() {
   return (
     <div className="mx-auto max-w-2xl space-y-0">
       {/* Header */}
-      <div className="mb-6 flex items-center justify-between">
-        <div className="flex items-center gap-3">
+      <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
+        <div className="flex min-w-0 items-center gap-3">
           <div className="flex h-9 w-9 items-center justify-center rounded-xl"
             style={{ background: 'rgba(0,87,184,0.08)' }}>
             <LifeBuoy size={17} style={{ color: 'var(--color-primary)' }} />
@@ -319,7 +319,7 @@ export default function SupportPage() {
           <motion.button
             onClick={() => setView('new')}
             whileHover={{ scale: 1.02 }} whileTap={{ scale: 0.97 }}
-            className="flex items-center gap-1.5 rounded-xl px-4 py-2 text-sm font-bold text-white"
+            className="flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl px-4 py-2 text-sm font-bold text-white"
             style={{ background: 'var(--color-primary)' }}>
             <Plus size={14} /> New Request
           </motion.button>
@@ -349,10 +349,10 @@ export default function SupportPage() {
               style={{ background: 'rgba(0,87,184,0.04)', border: '1px solid rgba(0,87,184,0.12)' }}>
               <LifeBuoy size={15} className="mt-0.5 flex-shrink-0" style={{ color: 'var(--color-primary)' }} />
               <div>
-                <p className="text-sm font-semibold" style={{ color: '#1e3a5f' }}>
+                <p className="text-sm font-semibold" style={{ color: 'var(--color-text-primary)' }}>
                   How can we help?
                 </p>
-                <p className="text-xs mt-0.5" style={{ color: '#4B6A8B' }}>
+                <p className="text-xs mt-0.5" style={{ color: 'var(--color-text-secondary)' }}>
                   Submit a request and our team will respond within 24 hours. You&apos;ll receive a notification when we reply.
                 </p>
               </div>

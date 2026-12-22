@@ -699,8 +699,15 @@ export function ClientTopbar() {
                   animate={{ opacity: 1, y: 0 }}
                   transition={{ type: 'spring', stiffness: 320, damping: 26, delay: 0.05 + i * 0.04 }}
                   className="relative flex h-[44px] items-center gap-1.5 px-3.5 sm:px-4 cursor-pointer select-none">
-                  <span className="whitespace-nowrap text-sm font-medium transition-colors"
-                    style={{ color: active ? 'var(--color-text-primary)' : 'var(--color-text-muted)', fontWeight: active ? 600 : 400 }}>
+                  {/* The dock's sliding grey pill, as in the mobile app. */}
+                  {active && (
+                    <motion.div layoutId="tab-underline"
+                      className="absolute inset-x-0.5 inset-y-[5px] rounded-full"
+                      style={{ background: 'color-mix(in srgb, var(--color-text-primary) 8%, transparent)' }}
+                      transition={{ type: 'spring', stiffness: 420, damping: 34 }} />
+                  )}
+                  <span className="relative whitespace-nowrap text-sm transition-colors"
+                    style={{ color: active ? 'var(--color-primary-on-surface)' : 'var(--color-text-secondary)', fontWeight: active ? 700 : 500 }}>
                     {tab.label}
                   </span>
                   {(() => {
@@ -708,18 +715,12 @@ export function ClientTopbar() {
                     const badge = tab.href === '/messages' ? (chatUnread ? (chatUnread > 9 ? '9+' : chatUnread) : undefined) : tab.badge
                     return badge ? (
                     <span aria-label={`${badge} unread`}
-                      className="flex h-4 w-4 items-center justify-center rounded-full text-[9px] font-bold text-white"
+                      className="relative flex h-4 w-4 items-center justify-center rounded-full text-[9px] font-bold text-white"
                       style={{ background: 'var(--color-primary)' }}>
                       <span aria-hidden="true">{badge}</span>
                     </span>
                     ) : null
                   })()}
-                  {active && (
-                    <motion.div layoutId="tab-underline"
-                      className="absolute bottom-0 left-0 right-0 h-[2.5px] rounded-full"
-                      style={{ background: 'var(--color-primary)' }}
-                      transition={{ type: 'spring', stiffness: 500, damping: 35 }} />
-                  )}
                 </motion.div>
               </Link>
             )

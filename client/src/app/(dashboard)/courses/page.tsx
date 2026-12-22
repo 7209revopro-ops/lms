@@ -1,5 +1,6 @@
 'use client'
 
+import { CourseCover } from '@/components/ui/CourseCover'
 import { useState } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import Link from 'next/link'
@@ -689,11 +690,7 @@ function MaterialCard({ course }: { course: Course }) {
           {showThumb
             ? <img src={course.thumbnailUrl} alt="" onError={() => setThumbFailed(true)}
                 className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105" />
-            : <div className="flex h-full w-full items-center justify-center"
-                style={{ background: 'var(--color-bg-subtle)' }}>
-                {/* strokeWidth matches the global lucide set */}
-                <BookOpen size={28} strokeWidth={1.75} style={{ color: 'var(--color-text-muted)' }} />
-              </div>
+            : <CourseCover id={course.id} />
           }
 
           {/* Dark overlay on hover */}

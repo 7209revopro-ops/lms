@@ -1,5 +1,6 @@
 'use client'
 
+import { CourseCover } from '@/components/ui/CourseCover'
 import { use, useState } from 'react'
 import { motion } from 'framer-motion'
 import Link from 'next/link'
@@ -174,9 +175,7 @@ function CategoryCard({ course, accent }: { course: Course; accent: string }) {
           {course.thumbnailUrl
             ? <img src={course.thumbnailUrl} alt={course.title}
                 className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105" />
-            : <div className="flex h-full w-full items-center justify-center" style={{ background: 'var(--color-bg-subtle)' }}>
-                <BookOpen size={32} style={{ color: 'var(--color-text-muted)' }} />
-              </div>
+            : <CourseCover id={course.id} />
           }
           <div className="absolute inset-0 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center"
             style={{ background: 'rgba(17,24,39,0.35)' }}>

@@ -694,9 +694,9 @@ export default function LiveClassesPage() {
                   onChange={e => setLanguageFilter(e.target.value)}
                   className="rounded-xl px-3 py-2 text-xs font-semibold outline-none transition-all"
                   style={{
-                    background: languageFilter ? 'var(--color-text-primary)' : '#fff',
-                    color: languageFilter ? '#fff' : 'var(--color-text-muted)',
-                    border: languageFilter ? '1px solid var(--color-text-primary)' : '1px solid var(--color-border)',
+                    background: languageFilter ? 'var(--color-primary)' : 'var(--color-bg-surface)',
+                    color: languageFilter ? '#fff' : 'var(--color-text-secondary)',
+                    border: languageFilter ? '1px solid var(--color-primary-hover)' : '1px solid var(--color-border)',
                   }}>
                   <option value="">All Languages</option>
                   {/* From lib/languages. This filter offered Tamil while the

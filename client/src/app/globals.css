@@ -46,8 +46,13 @@
 
   --color-text-primary:   #0D0F1A;
   --color-text-secondary: #4B5563;
-  --color-text-muted:     #9CA3AF;
+  --color-text-muted:     #6B7280;
   --color-text-inverse:   #FFFFFF;
+  /* Titles: the logo's navy, as in the mobile app. */
+  --color-heading:        #122B4F;
+  /* The solid edge a card or a white button stands on. */
+  --color-lip:            #E4E7ED;
+  --color-lip-strong:     #D1D5DB;
 
   /* ── App chrome ───────────────────────────────────
      The fixed header's height, declared ONCE. Everything that has to clear
@@ -126,8 +131,11 @@
 
   --color-text-primary:   #E8EAF0;
   --color-text-secondary: #A9B0C0;
-  --color-text-muted:     #6F7788;
+  --color-text-muted:     #8A93A6;
   --color-text-inverse:   #0B0D14;
+  --color-heading:        #E8EAF0;
+  --color-lip:            #262B3A;
+  --color-lip-strong:     #333A4D;
 
   --shadow-sm:            0 1px 2px rgba(0,0,0,0.40);
   --shadow-md:            0 4px 16px rgba(0,0,0,0.50);
@@ -319,4 +327,92 @@ html:not([data-auth-ready]) .auth-shell [style*="opacity:0"] {
     padding-top: env(safe-area-inset-top, 0px);
     padding-bottom: env(safe-area-inset-bottom, 0px);
   }
+}
+
+/* ── The mobile app's look (mobile/src/theme, components/ui.tsx) ──────────
+   One product on the phone and on the web. Its rules, in the order they show:
+   depth is a solid darker bottom edge (a "lip"), never a soft shadow; titles
+   are Bricolage in the logo's navy; labels are heavy; corners are generous.
+   The pages draw their own cards and buttons with inline styles, so these
+   rules find them by what they are made of rather than by a class. New code
+   should use the classes at the end (.card-lip, .btn-lip, .chip-lip). */
+/* All of it inside :where(), so any rule that names a colour wins. */
+:where(:is(h1, h2, h3):not([class*='text-white'], [style*='color'])) { font-family: var(--font-display); color: var(--color-heading); letter-spacing: -0.01em; }
+h1, h2 { font-weight: 700; }
+
+/* Cards: 2px all round, 5px underneath, no shadow. */
+:is(div, section, article, li, a, aside, form):is(.rounded-2xl, .rounded-3xl):is([style*='1px solid var(--color-border)'], .border),
+.card-lip {
+  border-width: 2px !important; border-bottom-width: 5px !important; border-style: solid; border-color: var(--color-lip) !important;
+  box-shadow: none !important;
+}
+.card-lip { background: var(--color-bg-surface); border-radius: 22px; }
+a:is(.rounded-2xl, .rounded-3xl):is([style*='1px solid var(--color-border)'], .border), a.card-lip, button.card-lip { transition: transform .18s cubic-bezier(.34, 1.4, .64, 1); }
+a:is(.rounded-2xl, .rounded-3xl):is([style*='1px solid var(--color-border)'], .border):active, a.card-lip:active, button.card-lip:active { transform: scale(.98); }
+
+/* Buttons that carry the brand colour stand on its darker shade and sink when pressed. */
+:is(button, a):is([style*='background: var(--color-primary)'], [style*='background:var(--color-primary)'], .bg-primary):not(.lip):not([style*='--color-primary-light']),
+.btn-lip {
+  box-shadow: 0 4px 0 var(--color-primary-hover) !important; font-weight: 700;
+  transition: transform .15s cubic-bezier(.34, 1.56, .64, 1), box-shadow .15s cubic-bezier(.34, 1.56, .64, 1), filter .15s;
+}
+:is(button, a):is([style*='background: var(--color-primary)'], [style*='background:var(--color-primary)'], .bg-primary):not(.lip):not([style*='--color-primary-light']):hover, .btn-lip:hover { filter: brightness(1.06); }
+:is(button, a):is([style*='background: var(--color-primary)'], [style*='background:var(--color-primary)'], .bg-primary):not(.lip):not([style*='--color-primary-light']):active, .btn-lip:active { transform: translateY(4px); box-shadow: 0 0 0 var(--color-primary-hover) !important; }
+:is(button, a)[style*='background: var(--color-danger)'] { box-shadow: 0 4px 0 #B91C1C !important; font-weight: 700; }
+:is(button, a)[style*='background: var(--color-success)'] { box-shadow: 0 4px 0 #059669 !important; font-weight: 700; }
+:is(button, a):is([style*='background: var(--color-danger)'], [style*='background: var(--color-success)']):active { transform: translateY(4px); box-shadow: none !important; }
+.btn-lip { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 0 20px; border-radius: 16px; background: var(--color-primary); color: #fff; }
+/* White buttons: a grey lip. */
+:is(button, a):is(.rounded-xl, .rounded-lg, .rounded-full)[style*='1px solid var(--color-border)']:not([class*='w-']) {
+  border-width: 2px !important; border-bottom-width: 4px !important; font-weight: 700;
+}
+:is(button, a):is(.rounded-xl, .rounded-lg, .rounded-full)[style*='1px solid var(--color-border)']:not([class*='w-']):active { border-bottom-width: 2px !important; translate: 0 2px; }
+.chip-lip { display: inline-flex; align-items: center; min-height: 38px; padding: 0 15px; border-radius: 9999px; border: 2px solid var(--color-lip); border-bottom-width: 4px; background: var(--color-bg-surface); color: var(--color-text-secondary); font-weight: 700; font-size: 13px; }
+.chip-lip[aria-pressed='true'], .chip-lip[aria-selected='true'], .chip-lip.on { background: var(--color-primary); border-color: var(--color-primary-hover); color: #fff; }
+
+/* Fields: a label above, a 2px box with a 4px foot, blue when it has the cursor. */
+:is(input:not([type='checkbox'], [type='radio'], [type='range'], [type='color'], [type='file']), textarea, select):is([style*='1px solid'], .border) {
+  border-width: 2px !important; border-bottom-width: 4px !important; border-radius: 16px; font-weight: 500;
+}
+:is(input, textarea, select):is([style*='1px solid'], .border):focus { border-color: var(--color-primary) !important; }
+label { font-weight: 700; }
+
+/* The curved blue header of a tab's first page, with its faint rings. */
+.page-hero { position: relative; overflow: hidden; border-radius: 28px; padding: 22px 22px 24px; color: #fff; background: linear-gradient(180deg, #0A66D4, #0050AA); box-shadow: 0 6px 0 #003D80; margin-bottom: 6px; }
+.page-hero::before { content: ''; position: absolute; right: -70px; top: -40px; width: 250px; height: 250px; border-radius: 50%; border: 30px solid rgba(255, 255, 255, .06); pointer-events: none; }
+.page-hero::after { content: ''; position: absolute; left: -60px; bottom: -90px; width: 190px; height: 190px; border-radius: 50%; background: rgba(255, 255, 255, .05); pointer-events: none; }
+.page-hero :is(h1, h2) { color: #fff; font-family: var(--font-display); font-size: 30px; line-height: 35px; }
+.page-hero p { color: rgba(255, 255, 255, .86); font-weight: 500; }
+
+/* A page's title block, wherever a dashboard page keeps it (a block with a
+   bottom margin whose first lines are the overline and the h1), is drawn as the
+   app's blue header. Found by shape, because every page writes its own. */
+main :is(div, header):is(.mb-5, .mb-6, .mb-8):has(> h1, > div > h1, > div > div > h1, > div > div > div > h1):not(:has(input, textarea, table, [role='tablist'])) {
+  position: relative; overflow: hidden; border-radius: 28px; padding: 20px 22px 22px;
+  background: linear-gradient(180deg, #0A66D4, #0050AA); box-shadow: 0 6px 0 #003D80; margin-bottom: 26px;
+}
+main :is(div, header):is(.mb-5, .mb-6, .mb-8):has(> h1, > div > h1, > div > div > h1, > div > div > div > h1):not(:has(input, textarea, table, [role='tablist']))::before {
+  content: ''; position: absolute; right: -70px; top: -40px; width: 250px; height: 250px; border-radius: 50%; border: 30px solid rgba(255, 255, 255, .06); pointer-events: none;
+}
+main :is(.mb-5, .mb-6, .mb-8):has(> h1, > div > h1, > div > div > h1, > div > div > div > h1):not(:has(input, textarea, table, [role='tablist'])) :is(h1, p, span, svg, a:not([class*='rounded'])):not(:is(button, [class*='rounded-2xl'], [class*='bg-['], [role='dialog']) *):not([class*='rounded-full']) {
+  color: #fff !important;
+}
+main :is(.mb-5, .mb-6, .mb-8):has(> h1, > div > h1, > div > div > h1, > div > div > div > h1):not(:has(input, textarea, table, [role='tablist'])) h1 { font-size: 28px; line-height: 34px; font-family: var(--font-display) !important; }
+main :is(.mb-5, .mb-6, .mb-8):has(> h1, > div > h1, > div > div > h1, > div > div > div > h1):not(:has(input, textarea, table, [role='tablist'])) p:not(:is(button, [class*='rounded-2xl']) *) { color: rgba(255, 255, 255, .86) !important; font-weight: 500; }
+/* The little icon tile beside a title: glass on the blue. */
+main :is(.mb-5, .mb-6, .mb-8):has(> h1, > div > h1, > div > div > h1, > div > div > div > h1):not(:has(input, textarea, table, [role='tablist'])) div:is(.h-6, .h-9, .h-12):not(:is(button) *) { background: rgba(255, 255, 255, .16) !important; border-color: rgba(255, 255, 255, .26) !important; box-shadow: none !important; }
+/* A button on the blue header is white, on a soft lip. */
+main :is(.mb-5, .mb-6, .mb-8):has(> h1, > div > h1, > div > div > h1, > div > div > div > h1):not(:has(input, textarea, table, [role='tablist'])) :is(button, a)[class*='rounded']:not([class*='rounded-2xl'] *) {
+  background: #fff !important; color: #0057b8 !important; border-color: transparent !important; box-shadow: 0 4px 0 rgba(0, 20, 70, .28) !important; font-weight: 700;
+}
+main :is(.mb-5, .mb-6, .mb-8):has(> h1, > div > h1, > div > div > h1, > div > div > div > h1):not(:has(input, textarea, table, [role='tablist'])) :is(button, a)[class*='rounded']:not([class*='rounded-2xl'] *) :is(svg, span) { color: #0057b8 !important; }
+
+/* Black buttons and chips are the brand blue here, as in the app. */
+:is(button, a):is([style*='background: var(--color-text-primary)'], .bg-black, .bg-gray-900) { background: var(--color-primary) !important; color: #fff !important; box-shadow: 0 4px 0 var(--color-primary-hover) !important; border-color: var(--color-primary-hover) !important; font-weight: 700; }
+
+/* A count beside the title: glass. */
+main :is(.mb-5, .mb-6, .mb-8):has(> h1, > div > h1, > div > div > h1, > div > div > div > h1):not(:has(input, textarea, table, [role='tablist'])) span:is(.rounded-lg, .rounded-full, .rounded-md)[style*='background'] { background: rgba(255, 255, 255, .2) !important; color: #fff !important; }
+/* Desktop tab row: the tab you are on is heavy and navy, on a thick blue bar. */
+@media (prefers-reduced-motion: reduce) {
+  .btn-lip, :is(button, a)[style*='background: var(--color-primary)'] { transition: none !important; }
 }
