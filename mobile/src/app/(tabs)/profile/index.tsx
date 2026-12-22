@@ -12,10 +12,10 @@ import { env } from '@/lib/env'
 import { haptic } from '@/lib/haptics'
 import { useLevel } from '@/lib/level'
 import { registerForPush } from '@/lib/push'
-import { Avatar, Glyph, ScrollIn, Segmented } from '@/components/ui'
+import { Avatar, Glyph, ScrollIn } from '@/components/ui'
 import { Chunky } from '@/components/game'
+import { PageHeader, StatusStrip } from '@/components/pageHeader'
 import { Gradient } from '@/components/media'
-import { setThemePref, useThemePref, type ThemePref } from '@/lib/themePref'
 import { setSoundsOn, useSoundsOn } from '@/lib/sound'
 import { useTheme } from '@/theme'
 import { RevealScrollView } from '@/components/reveal'
@@ -38,11 +38,10 @@ const TINT = {
 } as const
 
 /* Profile — the player card (who, level, status), the stats, shortcuts to
-   learning, then the account, appearance, help, and leaving (sign out;
+   learning, then the account, sound, help, and leaving (sign out;
    delete — which the stores require to be easy to find). */
 export default function Profile() {
   const { t } = useTranslation()
-  const themePref = useThemePref()
   const soundsOn = useSoundsOn()
   const { colors, fonts } = useTheme()
   const { state, signOut } = useAuth()
@@ -70,11 +69,10 @@ export default function Profile() {
   let n = 0
 
   return (
-    <RevealScrollView contentContainerStyle={{ padding: 16, paddingBottom: 130, gap: 14 }}>
+    <>
+    <RevealScrollView contentInsetAdjustmentBehavior="never" contentContainerStyle={{ padding: 16, paddingBottom: 130, gap: 14 }}>
       <ScrollIn index={n++}>
-        <Chunky face={colors.primaryFill} lip={colors.primaryPressed} radius={28} style={{ padding: 20, gap: 16, overflow: 'hidden' }}>
-          <View pointerEvents="none" style={{ position: 'absolute', right: -50, top: -50, width: 190, height: 190, borderRadius: 95, borderWidth: 24, borderColor: 'rgba(255,255,255,0.06)' }} />
-          <View pointerEvents="none" style={{ position: 'absolute', right: 30, top: 26 }}><Glyph name="sparkles" size={18} color="rgba(255,255,255,0.5)" /></View>
+        <PageHeader>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 16 }}>
             <View>
               <Gradient colors={[colors.accentFrom, colors.accentTo]} style={{ width: 84, height: 84, borderRadius: 42, alignItems: 'center', justifyContent: 'center' }}>
@@ -110,7 +108,7 @@ export default function Profile() {
               </Chunky>
             </View>
           </View>
-        </Chunky>
+        </PageHeader>
       </ScrollIn>
 
       {needsFullRegistration(user) && (
@@ -163,16 +161,8 @@ export default function Profile() {
         </Section>
       </ScrollIn>
 
-      {/* The website's theme toggle: follow the phone, or always light / dark. */}
       <ScrollIn index={n++}>
-        <Section title={t('account.sections.appearance')}>
-          <View style={{ padding: 12 }}>
-            <Segmented<ThemePref> value={themePref} onChange={p => { haptic.select(); void setThemePref(p) }} options={[
-              { value: 'system', label: t('account.themeSystem') },
-              { value: 'light', label: t('account.themeLight') },
-              { value: 'dark', label: t('account.themeDark') },
-            ]} />
-          </View>
+        <Section title={t('account.sections.sound')}>
           {/* Interface sounds; they also follow the phone's silent switch. */}
           <Row icon="volume-high" tint={TINT.pink} label={t('account.sounds')} detail={t('account.soundsDetail')}
             right={<Switch value={soundsOn} onValueChange={v => void setSoundsOn(v)} accessibilityLabel={t('account.sounds')}
@@ -204,6 +194,8 @@ export default function Profile() {
         <Text style={{ fontFamily: fonts.medium, fontSize: 12, color: colors.textMuted }}>{t('profile.version', { version: appVersion })}</Text>
       </ScrollIn>
     </RevealScrollView>
+    <StatusStrip />
+    </>
   )
 }
 

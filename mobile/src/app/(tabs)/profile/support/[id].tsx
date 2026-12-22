@@ -1,11 +1,13 @@
 import { useEffect, useState, type ComponentProps } from 'react'
-import { Animated, FlatList, KeyboardAvoidingView, Pressable, Text, TextInput, View } from 'react-native'
+import { Animated, FlatList, Keyboard, KeyboardAvoidingView, Pressable, Text, TextInput, View } from 'react-native'
 import { Stack, useLocalSearchParams } from 'expo-router'
 import { useHeaderHeight } from 'expo-router/react-navigation'
 import Ionicons from '@expo/vector-icons/Ionicons'
 import { useTranslation } from 'react-i18next'
+import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useReply, useTicket, type SupportCategory, type SupportStatus } from '@/lib/api/support'
 import { errorText } from '@/lib/errors'
+import { OWN_DOCK } from '@/lib/dock'
 import { haptic } from '@/lib/haptics'
 import { useReduceMotion } from '@/lib/motion'
 import { fmtWhen } from '@/components/classes'
@@ -37,6 +39,15 @@ export default function Ticket() {
   const ticket = useTicket(id!)
   const reply = useReply(id!)
   const [draft, setDraft] = useState('')
+  /* Our own dock steps aside here, so the reply box clears the home bar itself. */
+  const insets = useSafeAreaInsets()
+  const [keyboardUp, setKeyboardUp] = useState(false)
+  useEffect(() => {
+    const show = Keyboard.addListener('keyboardDidShow', () => setKeyboardUp(true))
+    const hide = Keyboard.addListener('keyboardDidHide', () => setKeyboardUp(false))
+    return () => { show.remove(); hide.remove() }
+  }, [])
+  const foot = OWN_DOCK && !keyboardUp ? insets.bottom : 0
 
   if (ticket.isLoading) return <Loading />
   if (ticket.error || !ticket.data) return <Failed error={ticket.error} onRetry={() => void ticket.refetch()} />
@@ -89,9 +100,9 @@ export default function Ticket() {
           }}
         />
         {closed ? (
-          <View style={{ padding: 12 }}><Notice tone="info">{t('support.closed')}</Notice></View>
+          <View style={{ padding: 12, paddingBottom: 12 + foot }}><Notice tone="info">{t('support.closed')}</Notice></View>
         ) : (
-          <View style={{ paddingHorizontal: 12, paddingTop: 8, paddingBottom: 10, gap: 8, backgroundColor: colors.bgPage }}>
+          <View style={{ paddingHorizontal: 12, paddingTop: 8, paddingBottom: 10 + foot, gap: 8, backgroundColor: colors.bgPage }}>
             {reply.error && <Notice>{errorText(reply.error)}</Notice>}
             <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 10 }}>
               <TextInput value={draft} onChangeText={setDraft} multiline maxLength={5000} placeholder={t('support.reply')}

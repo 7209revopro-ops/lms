@@ -7,7 +7,8 @@ import { haptic } from '@/lib/haptics'
 import { useReduceMotion } from '@/lib/motion'
 import type { Level } from '@/lib/gamify'
 import { useTheme } from '@/theme'
-import { Button, Glyph } from './ui'
+import { Button, Glyph, tabSwipeHold } from './ui'
+import { Float, Pop, Pulse, Shine } from './fx'
 import { Gradient, Img } from './media'
 
 /* The game pieces of Home: the stats bar, the daily quests, the badge shelf
@@ -123,9 +124,9 @@ export function DailyQuests({ streak, booked }: { streak?: StreakLike; booked: b
           <Pressable key={i} onPress={() => { haptic.select(); q.go() }} accessibilityRole="button"
             accessibilityLabel={`${q.title}, ${q.done}/${q.of}${complete ? `, ${t('quests.done')}` : ''}`}
             style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 12, opacity: pressed ? 0.7 : 1 })}>
-            <View style={{ width: 44, height: 44, borderRadius: 14, backgroundColor: complete ? 'rgba(14,204,142,0.15)' : `${q.tint}1F`, alignItems: 'center', justifyContent: 'center' }}>
+            <Pop delay={220 + i * 110} style={{ width: 44, height: 44, borderRadius: 14, backgroundColor: complete ? 'rgba(14,204,142,0.15)' : `${q.tint}1F`, alignItems: 'center', justifyContent: 'center' }}>
               <Glyph name={complete ? 'checkmark-circle' : q.icon} size={24} color={complete ? colors.successInk : q.tint} />
-            </View>
+            </Pop>
             <View style={{ flex: 1, gap: 6 }}>
               <Text style={{ fontFamily: fonts.bold, fontSize: 15, color: colors.textPrimary }}>{q.title}</Text>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
@@ -174,19 +175,20 @@ export function BadgeShelf({ items }: { items: Achievement[] }) {
           <Text style={{ fontFamily: fonts.bold, fontSize: 15, color: colors.primary }}>{t('game.seeAll')}</Text>
         </Pressable>
       </View>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 14, paddingRight: 8 }}>
-        {sorted.slice(0, 10).map(a => (
-          <View key={a.id} style={{ width: 76, alignItems: 'center', gap: 6 }} accessible
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 14, paddingRight: 8 }} {...tabSwipeHold}>
+        {sorted.slice(0, 10).map((a, i) => (
+          <Pop key={a.id} delay={i * 70} style={{ width: 76, alignItems: 'center', gap: 6 }} accessible
             accessibilityLabel={`${a.title}${a.earned ? '' : `, ${a.progress}/${a.target}`}`}>
             {a.earned
-              ? <Gradient colors={['#FCD34D', '#F59E0B']} style={{ width: 64, height: 64, borderRadius: 32, alignItems: 'center', justifyContent: 'center', borderWidth: 3, borderColor: '#FDE68A' }}>
+              ? <Gradient colors={['#FCD34D', '#F59E0B']} style={{ width: 64, height: 64, borderRadius: 32, alignItems: 'center', justifyContent: 'center', borderWidth: 3, borderColor: '#FDE68A', overflow: 'hidden' }}>
                   <Glyph name={BADGE_ICON[a.iconKey] ?? 'star'} size={28} color="#fff" />
+                  <Shine width={22} delay={900 + i * 350} every={4200} />
                 </Gradient>
               : <View style={{ width: 64, height: 64, borderRadius: 32, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.bgMuted, borderWidth: 3, borderColor: colors.border }}>
                   <Glyph name={BADGE_ICON[a.iconKey] ?? 'star'} size={26} color={colors.textMuted} />
                 </View>}
             <Text numberOfLines={2} style={{ textAlign: 'center', fontFamily: fonts.semibold, fontSize: 11, lineHeight: 14, color: a.earned ? colors.textPrimary : colors.textMuted }}>{a.title}</Text>
-          </View>
+          </Pop>
         ))}
       </ScrollView>
     </View>
@@ -204,10 +206,11 @@ export function ExploreTiles() {
   ]
   return (
     <View style={{ flexDirection: 'row', gap: 10 }}>
-      {tiles.map(x => (
+      {tiles.map((x, i) => (
         <View key={x.icon} style={{ flex: 1 }}>
-          <Chunky face={x.face} lip={x.lip} onPress={x.go} accessibilityLabel={x.label} style={{ paddingVertical: 16, alignItems: 'center', gap: 8 }}>
-            <Glyph name={x.icon} size={28} color="#fff" />
+          <Chunky face={x.face} lip={x.lip} onPress={x.go} accessibilityLabel={x.label} style={{ paddingVertical: 16, alignItems: 'center', gap: 8, overflow: 'hidden' }}>
+            <View pointerEvents="none" style={{ position: 'absolute', right: -22, top: -22, width: 70, height: 70, borderRadius: 35, backgroundColor: 'rgba(255,255,255,0.1)' }} />
+            <Float by={4} ms={1300} delay={i * 260}><Glyph name={x.icon} size={30} color="#fff" /></Float>
             <Text numberOfLines={1} style={{ fontFamily: fonts.bold, fontSize: 13, color: '#fff' }}>{x.label}</Text>
           </Chunky>
         </View>
@@ -300,7 +303,7 @@ function AvatarFace({ name, uri }: { name: string; uri?: string | null }) {
 }
 
 /** The XP bar on the dark card: fills from the left in the logo's colours. */
-function XpBar({ percent }: { percent: number }) {
+export function XpBar({ percent }: { percent: number }) {
   const { colors } = useTheme()
   const reduce = useReduceMotion()
   const [v] = useState(() => new Animated.Value(0))
@@ -315,6 +318,7 @@ function XpBar({ percent }: { percent: number }) {
       <Animated.View style={{ width: '100%', height: '100%', borderRadius: 7, transformOrigin: 'left', transform: [{ scaleX: v }] }}>
         <Gradient colors={[colors.accentFrom, colors.accentTo]} style={{ width: '100%', height: '100%' }} />
       </Animated.View>
+      <Shine width={26} every={2600} />
     </View>
   )
 }
@@ -326,8 +330,11 @@ export function BookClassCard() {
   return (
     <View style={{ borderRadius: radius.xl, backgroundColor: colors.bgSurface, borderBottomWidth: 6, borderBottomColor: colors.border, padding: 16, gap: 14 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
-        <View style={{ width: 56, height: 56, borderRadius: 18, backgroundColor: 'rgba(124,58,237,0.12)', alignItems: 'center', justifyContent: 'center' }}>
-          <Glyph name="videocam" size={28} color="#7C3AED" />
+        <View style={{ width: 56, height: 56, alignItems: 'center', justifyContent: 'center' }}>
+          <Pulse size={56} color="rgba(124,58,237,0.35)" />
+          <View style={{ width: 56, height: 56, borderRadius: 18, backgroundColor: '#EFE7FD', alignItems: 'center', justifyContent: 'center' }}>
+            <Float by={3} ms={1100}><Glyph name="videocam" size={28} color="#7C3AED" /></Float>
+          </View>
         </View>
         <View style={{ flex: 1, gap: 2 }}>
           <Text style={{ fontFamily: fonts.bold, fontSize: 16, color: colors.textPrimary }}>{t('home.bookTitle')}</Text>
@@ -344,7 +351,7 @@ export function CourseCarousel({ items }: { items: { id: string; title: string; 
   const { t } = useTranslation()
   const { colors, fonts, radius } = useTheme()
   return (
-    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 12, paddingRight: 8 }}>
+    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 12, paddingRight: 8 }} {...tabSwipeHold}>
       {items.map(c => (
         <View key={c.id} style={{ width: 220 }}>
           <Chunky face={colors.bgSurface} lip={colors.borderStrong} radius={radius.lg}

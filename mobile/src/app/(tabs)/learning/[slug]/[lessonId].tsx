@@ -10,6 +10,7 @@ import { useCourse, useCourseProgress, useMarkComplete } from '@/lib/api/learnin
 import { useStreak } from '@/lib/api/engage'
 import { useAuth } from '@/lib/auth'
 import { errorText } from '@/lib/errors'
+import { useDockSpace } from '@/lib/dock'
 import { haptic } from '@/lib/haptics'
 import { XP } from '@/lib/gamify'
 import { useCelebrate } from '@/components/celebrate'
@@ -36,7 +37,7 @@ export default function Lesson() {
   const streak = useStreak()
   /* Clear of iOS's floating tab bar (its height is in the bottom inset). */
   const insets = useSafeAreaInsets()
-  const bottomInset = Platform.OS === 'ios' ? insets.bottom : 0
+  const bottomInset = Math.max(useDockSpace(), Platform.OS === 'ios' ? insets.bottom : 0)
   /* The playing video, for bookmarks (set by LessonVideo once it has a player). */
   const playerRef = useRef<PlayerHandle | null>(null)
   const onPlayer = useCallback((h: PlayerHandle | null) => { playerRef.current = h }, [])

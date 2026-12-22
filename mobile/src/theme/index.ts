@@ -1,5 +1,4 @@
 import { createContext, useContext } from 'react'
-import { useColorScheme } from 'react-native'
 
 /* The website's tokens (client/src/app/globals.css), light and dark, so the app
    and the site read as one product. Change a colour there, change it here. */
@@ -90,8 +89,13 @@ export const radius = { sm: 8, md: 12, lg: 20, xl: 28, pill: 999 } as const
 export type Accent = { face: string; lip: string; bright: string }
 export const AccentContext = createContext<Accent | null>(null)
 
+/** The app is light only, whatever the phone is set to. The dark colours stay
+    here so a dark theme can come back by changing this one line (and
+    lib/lightOnly.ts, and `userInterfaceStyle` in app.json). */
+const SCHEME = 'light' as 'light' | 'dark'
+
 export function useTheme() {
-  const scheme = useColorScheme()
+  const scheme = SCHEME
   const accent = useContext(AccentContext)
   const base = scheme === 'dark' ? dark : light
   const colors: Colors = accent ? {
@@ -101,5 +105,5 @@ export function useTheme() {
     primaryPressed: accent.lip,
     primaryLight: `${accent.face}${scheme === 'dark' ? '33' : '1A'}`,
   } : base
-  return { colors, accent, scheme: scheme === 'dark' ? 'dark' as const : 'light' as const, fonts, space, radius, type }
+  return { colors, accent, scheme, fonts, space, radius, type }
 }

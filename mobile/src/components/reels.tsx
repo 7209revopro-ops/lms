@@ -384,7 +384,7 @@ export function ReelSkeleton({ bottomGap }: { bottomGap: number }) {
 
 /** "Delta" in a handwritten hand, written in letter by letter each time the
     screen opens. */
-export function ScriptTitle({ text, replay }: { text: string; replay: number }) {
+export function ScriptTitle({ text, replay, color }: { text: string; replay: number; color?: string }) {
   const { fonts } = useTheme()
   const reduce = useReduceMotion()
   const letters = Array.from(text)
@@ -399,7 +399,7 @@ export function ScriptTitle({ text, replay }: { text: string; replay: number }) 
   return (
     <View accessible accessibilityRole="header" accessibilityLabel={text} style={{ flexDirection: 'row', alignItems: 'flex-end' }}>
       {letters.map((ch, i) => (
-        <Animated.Text key={i} style={[{ fontFamily: fonts.script, fontSize: 40, lineHeight: 50, color: '#fff' }, SHADOW, {
+        <Animated.Text key={i} style={[{ fontFamily: fonts.script, fontSize: 40, lineHeight: 50, color: color ?? '#fff' }, !color && SHADOW, {
           opacity: vs[i], transform: [
             { translateY: vs[i]!.interpolate({ inputRange: [0, 1], outputRange: [14, 0] }) },
             { rotate: vs[i]!.interpolate({ inputRange: [0, 1], outputRange: ['-14deg', '0deg'] }) },

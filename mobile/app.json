@@ -6,7 +6,7 @@
     "version": "0.1.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
-    "userInterfaceStyle": "automatic",
+    "userInterfaceStyle": "light",
     "ios": {
       "bundleIdentifier": "com.deltainstitutions.lms",
       "supportsTablet": false,
@@ -77,11 +77,7 @@
         {
           "backgroundColor": "#FFFFFF",
           "image": "./assets/splash-icon.png",
-          "imageWidth": 120,
-          "dark": {
-            "backgroundColor": "#122B4F",
-            "image": "./assets/splash-icon-dark.png"
-          }
+          "imageWidth": 120
         }
       ],
       "@sentry/react-native",

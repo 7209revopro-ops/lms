@@ -1,11 +1,12 @@
 import { Children, createContext, forwardRef, isValidElement, useCallback, useContext, useEffect, useMemo, useState, type ComponentProps, type ComponentRef, type ReactNode } from 'react'
 import {
-  ActivityIndicator, Animated, Easing, KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, Text, TextInput, View, type DimensionValue, type LayoutChangeEvent, type StyleProp, type TextInputProps, type ViewStyle, useWindowDimensions, type FlatListProps, type NativeScrollEvent, type NativeSyntheticEvent, type ScrollViewProps,
+  ActivityIndicator, Animated, Easing, KeyboardAvoidingView, PanResponder, Pressable, ScrollView, StyleSheet, Text, TextInput, View, type DimensionValue, type LayoutChangeEvent, type StyleProp, type TextInputProps, type ViewStyle, useWindowDimensions, type FlatListProps, type NativeScrollEvent, type NativeSyntheticEvent, type ScrollViewProps,
 } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { HeaderHeightContext, NavigationContext } from 'expo-router/react-navigation'
-import { useFocusEffect } from 'expo-router'
+import { router, useFocusEffect, useSegments } from 'expo-router'
 import Ionicons from '@expo/vector-icons/Ionicons'
+import { OWN_DOCK, trackDockScroll, useDockSpace } from '@/lib/dock'
 import { haptic } from '@/lib/haptics'
 import { motion, useReduceMotion } from '@/lib/motion'
 import { useTheme } from '@/theme'
@@ -241,21 +242,73 @@ export function PressScale({ children, onPress, style, accessibilityLabel, acces
   )
 }
 
+/* The tabs in dock order: swiping a tab's first page sideways goes to the
+   one beside it. */
+const TAB_ORDER = ['index', 'schedule', 'reels', 'messages', 'profile'] as const
+type TabName = (typeof TAB_ORDER)[number]
+const TAB_PATH: Record<TabName, '/' | '/schedule' | '/reels' | '/messages' | '/profile'> = {
+  index: '/', schedule: '/schedule', reels: '/reels', messages: '/messages', profile: '/profile',
+}
+let swipeDir = 0
+/* The tab whose first page is on screen, if one is. */
+let liveTab: TabName | null = null
+let heldAt = 0
+/** Spread on a sideways list, so swiping it scrolls it and leaves the tab alone. */
+export const tabSwipeHold = {
+  onTouchStart: () => { heldAt = Date.now() },
+  onTouchEnd: () => { heldAt = 0 },
+  onTouchCancel: () => { heldAt = 0 },
+}
+
 /** A tab's page, each time its tab is picked: fades in and settles up a few
-    points, so switching tabs reads as moving to another place. */
-export function TabFade({ children }: { children: ReactNode }) {
+    points, so switching tabs reads as moving to another place. Given its
+    tab's `name`, its first page also swipes sideways to the next tab, and
+    the page arrived at slides in from that side. */
+export function TabFade({ children, name }: { children: ReactNode; name?: TabName }) {
   const reduce = useReduceMotion()
+  const segments = useSegments() as string[]
+  const atRoot = !!name && segments[0] === '(tabs)' && (segments[1] ?? 'index') === name && segments.length <= 2
   const [v] = useState(() => new Animated.Value(1))
+  const [x] = useState(() => new Animated.Value(0))
+  useEffect(() => {
+    if (!atRoot || !name) return
+    liveTab = name
+    return () => { if (liveTab === name) liveTab = null }
+  }, [atRoot, name])
+  const [pan] = useState(() => {
+    const settle = () => Animated.spring(x, { toValue: 0, useNativeDriver: true, speed: 22, bounciness: 5 }).start()
+    const beside = (dx: number) => (name ? TAB_ORDER[TAB_ORDER.indexOf(name) + (dx < 0 ? 1 : -1)] : undefined)
+    return PanResponder.create({
+      onMoveShouldSetPanResponderCapture: (_, g) =>
+        liveTab === name && Date.now() - heldAt > 10_000 && Math.abs(g.dx) > 16 && Math.abs(g.dx) > Math.abs(g.dy) * 2.2 && !!beside(g.dx),
+      onPanResponderMove: (_, g) => x.setValue(g.dx * 0.45),
+      onPanResponderRelease: (_, g) => {
+        const next = beside(g.dx)
+        if (!next || (Math.abs(g.dx) < 64 && Math.abs(g.vx) < 0.45)) { settle(); return }
+        swipeDir = g.dx < 0 ? 1 : -1
+        router.navigate(TAB_PATH[next])
+      },
+      onPanResponderTerminate: settle,
+    })
+  })
   useFocusEffect(useCallback(() => {
-    if (reduce) { v.setValue(1); return }
+    const from = swipeDir
+    swipeDir = 0
+    if (reduce) { v.setValue(1); x.setValue(0); return }
     v.setValue(0)
-    const a = Animated.timing(v, { toValue: 1, duration: 340, easing: Easing.out(Easing.cubic), useNativeDriver: true })
+    x.setValue(from * 90)
+    const cfg = { duration: 340, easing: Easing.out(Easing.cubic), useNativeDriver: true }
+    const a = Animated.parallel([Animated.timing(v, { toValue: 1, ...cfg }), Animated.timing(x, { toValue: 0, ...cfg })])
     a.start()
     return () => a.stop()
-  }, [reduce, v]))
-  /* The page settles in: fades up from a little lower and a touch smaller. */
+  }, [reduce, v, x]))
+  /* The page settles in: fades up from a little lower and a touch smaller.
+     With our own dock a tab's page is first built while it fades in, and iOS
+     would place its title for the shifted position and leave it under the
+     status bar: there it only fades. */
   return (
-    <Animated.View style={{ flex: 1, opacity: v, transform: [
+    <Animated.View {...pan.panHandlers} style={{ flex: 1, opacity: v, transform: OWN_DOCK ? [{ translateX: x }] : [
+      { translateX: x },
       { translateY: v.interpolate({ inputRange: [0, 1], outputRange: [22, 0] }) },
       { scale: v.interpolate({ inputRange: [0, 1], outputRange: [0.975, 1] }) },
     ] }}>
@@ -597,9 +650,10 @@ export function notificationIcon(kind: string): ComponentProps<typeof Glyph>['na
 type OnScroll = ((e: NativeSyntheticEvent<NativeScrollEvent>) => void) | undefined
 
 /** The page's scroll position on the native thread, for its ScrollIn blocks. */
-function useScrollY(listener: OnScroll) {
+function useScrollY(onPage: OnScroll) {
   const [y] = useState(() => new Animated.Value(0))
   const { height } = useWindowDimensions()
+  const listener = useCallback((e: NativeSyntheticEvent<NativeScrollEvent>) => { trackDockScroll(e); onPage?.(e) }, [onPage])
   const onScroll = useMemo(
     () => Animated.event([{ nativeEvent: { contentOffset: { y } } }], { useNativeDriver: true, listener }),
     [y, listener],
@@ -608,10 +662,14 @@ function useScrollY(listener: OnScroll) {
   return { ctx, onScroll }
 }
 
+/** Room for the app's own dock at the end of a page (older iPhones). */
+export const dockInset = (dock: number) => (dock ? { contentInset: { bottom: dock }, scrollIndicatorInsets: { bottom: dock } } : null)
+
 /** A ScrollView whose direct children each reveal (sticky headers stay still). */
 export const RevealScrollView = forwardRef<ComponentRef<typeof ScrollView>, ScrollViewProps & { children?: ReactNode }>(
   function RevealScrollView({ children, onScroll, stickyHeaderIndices, ...rest }, ref) {
     const { ctx, onScroll: track } = useScrollY(onScroll as OnScroll)
+    const dock = useDockSpace()
     const still = new Set(stickyHeaderIndices ?? [])
     /* toArray drops empty slots, so a sticky index counts only real blocks:
        give it the same list it is counted against. */
@@ -619,7 +677,7 @@ export const RevealScrollView = forwardRef<ComponentRef<typeof ScrollView>, Scro
     let shown = 0
     return (
       <ScrollYContext.Provider value={ctx}>
-        <Animated.ScrollView ref={ref as never} {...rest} stickyHeaderIndices={stickyHeaderIndices} onScroll={track} scrollEventThrottle={16}>
+        <Animated.ScrollView ref={ref as never} {...dockInset(dock)} {...rest} stickyHeaderIndices={stickyHeaderIndices} onScroll={track} scrollEventThrottle={16}>
           {blocks.map((b, i) => still.has(i) || !isValidElement(b)
             ? b
             : <ScrollIn key={(b.key as string | null) ?? i} index={shown++}>{b}</ScrollIn>)}
@@ -639,10 +697,11 @@ function RevealCell({ children, index, onLayout, style }: {
 /** A FlatList whose rows each reveal. */
 export function RevealFlatList<T>(props: FlatListProps<T>) {
   const { ctx, onScroll } = useScrollY(props.onScroll as OnScroll)
+  const dock = useDockSpace()
   const List = Animated.FlatList as unknown as React.ComponentType<FlatListProps<T>>
   return (
     <ScrollYContext.Provider value={ctx}>
-      <List {...props} onScroll={onScroll as never} scrollEventThrottle={16} CellRendererComponent={RevealCell as never} />
+      <List {...dockInset(dock)} {...props} onScroll={onScroll as never} scrollEventThrottle={16} CellRendererComponent={RevealCell as never} />
     </ScrollYContext.Provider>
   )
 }

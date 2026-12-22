@@ -1,6 +1,8 @@
 import '@/i18n'
 import { useEffect, useRef } from 'react'
 import { Linking, Platform } from 'react-native'
+import { NavHeader } from '@/components/navHeader'
+import type { NativeStackHeaderProps } from 'expo-router/native-stack'
 import { StatusBar } from 'expo-status-bar'
 import * as SplashScreen from 'expo-splash-screen'
 import { Stack } from 'expo-router/stack'
@@ -17,7 +19,7 @@ import { useTranslation } from 'react-i18next'
 import { AuthProvider, useAuth } from '@/lib/auth'
 import { useAppGate } from '@/lib/appConfig'
 import { registerForPush, screenForNotification } from '@/lib/push'
-import { restoreThemePref } from '@/lib/themePref'
+import { lightOnly } from '@/lib/lightOnly'
 import { restoreSoundPref } from '@/lib/sound'
 import { env } from '@/lib/env'
 import { appVersion } from '@/lib/device'
@@ -30,8 +32,7 @@ import { useTheme } from '@/theme'
 import { useStackTransitions } from '@/lib/transitions'
 
 void SplashScreen.preventAutoHideAsync()
-/* The student's light / dark choice, back before the first screen draws. */
-void restoreThemePref()
+lightOnly()
 void restoreSoundPref()
 
 /* A link that opens the app straight on a class, the bookings or the
@@ -117,20 +118,23 @@ function RootNavigator() {
   const signedIn = state.status === 'signedIn'
   /* First run, signed out: the intro, once, before sign-in. */
   if (!signedIn && introSeen === null) return null
-  if (!signedIn && !introSeen) return <><StatusBar style={scheme === 'dark' ? 'light' : 'dark'} /><Intro onDone={introDone} /></>
+  if (!signedIn && !introSeen) return <><StatusBar style="light" /><Intro onDone={introDone} /></>
   const detail = {
     headerShown: true,
     headerBackTitle: 'Back',
-    headerStyle: { backgroundColor: colors.bgSurface },
-    headerTintColor: colors.primary,
-    headerTitleStyle: { fontFamily: 'DMSans_600SemiBold', color: colors.textPrimary },
+    headerStyle: { backgroundColor: colors.primaryFill },
+    headerTintColor: '#fff',
+    headerTitleStyle: { fontFamily: 'DMSans_600SemiBold', color: '#fff' },
+    headerShadowVisible: false,
+    header: (p: NativeStackHeaderProps) => <NavHeader {...p} />,
     /* No tab bar under these: keep their content clear of the system
        navigation bar, which the app draws behind (edge to edge). */
     contentStyle: { backgroundColor: colors.bgPage, paddingBottom: insets.bottom },
   }
   return (
     <>
-      <StatusBar style={scheme === 'dark' ? 'light' : 'dark'} />
+      {/* Signed in, every page is topped in the brand blue. */}
+      <StatusBar style={signedIn || scheme === 'dark' ? 'light' : 'dark'} />
       <PushBridge signedIn={signedIn} />
       <Stack screenOptions={{ ...transitions, headerShown: false, contentStyle: { backgroundColor: colors.bgPage } }}>
         <Stack.Protected guard={signedIn}>

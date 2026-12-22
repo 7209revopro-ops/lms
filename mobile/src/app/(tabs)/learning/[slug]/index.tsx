@@ -17,6 +17,7 @@ import { certificatePath, useExamInfo } from '@/lib/api/engage'
 import { useAuth } from '@/lib/auth'
 import { errorText } from '@/lib/errors'
 import { canSaveFiles, downloadAndShare } from '@/lib/files'
+import { useDockSpace } from '@/lib/dock'
 import { haptic } from '@/lib/haptics'
 import { Avatar, Badge, Button, Card, Chip, Field, Glyph, IconButton, Notice, ProgressBar, Reveal, Segmented } from '@/components/ui'
 import { LessonPath, type PathModule } from '@/components/path'
@@ -51,7 +52,7 @@ export default function CoursePage() {
   /* On iOS the system tab bar floats over the screen; its height is in the
      bottom inset, so the action bar sits above it. Android's bar takes its own space. */
   const insets = useSafeAreaInsets()
-  const bottomInset = Platform.OS === 'ios' ? insets.bottom : 0
+  const bottomInset = Math.max(useDockSpace(), Platform.OS === 'ios' ? insets.bottom : 0)
   /* /progress refuses students who are not approved; they browse the outline. */
   const progress = useCourseProgress(slug, approved)
   const enroll = useEnrollFree(slug ?? '')
@@ -91,7 +92,7 @@ export default function CoursePage() {
 
   return (
     <>
-      <Stack.Screen options={{ title: '', headerRight: () => <FavoriteHeart course={c} /> }} />
+      <Stack.Screen options={{ headerRight: () => <FavoriteHeart course={c} /> }} />
       {/* The review comment and its Post button must stay above the keyboard. */}
       <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding" keyboardVerticalOffset={headerHeight}>
       <RevealScrollView keyboardShouldPersistTaps="handled"
@@ -132,12 +133,12 @@ export default function CoursePage() {
 
 function FavoriteHeart({ course }: { course: CourseSummary }) {
   const { t } = useTranslation()
-  const { colors } = useTheme()
+  
   const fav = useIsFavorite(course.id)
   const toggle = useToggleFavorite(course)
   const on = !!fav.data
   return (
-    <IconButton icon={on ? 'heart' : 'heart-outline'} color={on ? colors.danger : colors.textPrimary} active={on}
+    <IconButton icon={on ? 'heart' : 'heart-outline'} color={on ? '#FF9DB0' : '#fff'} active={on}
       label={on ? t('favorites.remove') : t('favorites.add')}
       onPress={() => { haptic.tap(); toggle.mutate(!on) }} />
   )

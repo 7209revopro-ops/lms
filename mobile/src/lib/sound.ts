@@ -19,7 +19,7 @@ const FILES: Record<Sound, number> = {
   error: require('../../assets/sounds/error.wav'),
 }
 /* Quieter for the frequent ones, so they stay in the background. */
-const VOLUME: Record<Sound, number> = { tap: 0.35, select: 0.3, success: 0.7, xp: 0.7, levelup: 0.8, error: 0.6 }
+const VOLUME: Record<Sound, number> = { tap: 0.5, select: 0.42, success: 0.7, xp: 0.7, levelup: 0.8, error: 0.6 }
 
 const KEY = 'lms.pref.sounds'
 const listeners = new Set<(on: boolean) => void>()

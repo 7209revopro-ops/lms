@@ -1,6 +1,6 @@
 """Synthesises the app's sound effects into assets/sounds/*.wav.
 
-Original sounds made from sine tones, so there is no licence to track and
+Original sounds made from sine tones and a little noise, so there is no licence to track and
 anyone can regenerate or retune them:
 
     python3 scripts/make-sounds.py
@@ -26,6 +26,25 @@ def note(freq: float, dur: float, *, vol: float = 0.5, decay: float = 6.0,
         env = min(1.0, t / attack) * math.exp(-decay * t)
         s = sum(a * math.sin(2 * math.pi * freq * k * t) for k, a in partials)
         out.append(vol * env * s / sum(a for _, a in partials))
+    return out
+
+
+def click(f0: float, f1: float, dur: float, *, decay: float = 70.0, snap: float = 0.5, seed: int = 7):
+    """A soft button click: a short body whose pitch drops (the thump of a key
+    going down) under a few milliseconds of filtered noise (the snap)."""
+    import random
+    rnd = random.Random(seed)
+    n = int(RATE * dur)
+    out, phase, low = [], 0.0, 0.0
+    for i in range(n):
+        t = i / RATE
+        k = t / dur
+        f = f1 + (f0 - f1) * math.exp(-6 * k)
+        phase += 2 * math.pi * f / RATE
+        body = math.sin(phase) * math.exp(-decay * t) * min(1.0, t / 0.0012)
+        low += 0.35 * (rnd.uniform(-1, 1) - low)
+        noise = low * math.exp(-900 * t)
+        out.append(0.8 * body + snap * noise)
     return out
 
 
@@ -68,10 +87,10 @@ C5, E5, G5, C6, E6, G6, B6, A4, F4 = (hz(3), hz(7), hz(10), hz(15), hz(19), hz(2
 
 if __name__ == "__main__":
     print(f"writing to {OUT}")
-    # A soft press: a very short, high, quiet blip.
-    write("tap", note(1900, 0.045, vol=0.35, decay=90, attack=0.001, partials=((1, 1.0),)), gain=0.5)
-    # A tab change: lighter still.
-    write("select", note(1400, 0.035, vol=0.3, decay=120, attack=0.001, partials=((1, 1.0),)), gain=0.45)
+    # A press: a soft, low click, like a rounded key going down.
+    write("tap", click(760, 250, 0.07, decay=62, snap=0.55), gain=0.8)
+    # A tab change: the same click, lighter and a little higher.
+    write("select", click(980, 420, 0.05, decay=85, snap=0.4, seed=11), gain=0.7)
     # Something worked: two bell notes, a fourth apart.
     write("success", mix((0, note(E6, 0.35, decay=9)), (0.09, note(B6, 0.45, decay=8))), gain=0.6)
     # XP earned: a quick sparkle up a major triad.

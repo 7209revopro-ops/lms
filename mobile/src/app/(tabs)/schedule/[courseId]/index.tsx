@@ -1,5 +1,5 @@
 import { RefreshControl, Text, View } from 'react-native'
-import { Stack, router, useLocalSearchParams } from 'expo-router'
+import { router, useLocalSearchParams } from 'expo-router'
 import { useTranslation } from 'react-i18next'
 import { GENERAL_MODULE_ID, programName } from '@shared'
 import { moduleParam, useCatalog } from '@/lib/catalog'
@@ -24,7 +24,6 @@ export default function CourseModules() {
   const ordered = course.modules.filter(m => m.id !== GENERAL_MODULE_ID)
   return (
     <AccentContext.Provider value={courseHue(course.id || course.title)}>
-      <Stack.Screen options={{ title: '' }} />
       <RevealFlatList
         data={course.modules}
         keyExtractor={m => moduleParam(m.id)}

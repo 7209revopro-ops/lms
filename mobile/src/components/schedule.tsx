@@ -14,7 +14,7 @@ import { useAuth } from '@/lib/auth'
 import { useCatalog } from '@/lib/catalog'
 import { useNow } from '@/hooks/useNow'
 import { Gradient } from './media'
-import { Avatar, Glyph, RevealScrollView } from './ui'
+import { Avatar, Glyph, RevealScrollView, tabSwipeHold } from './ui'
 import { ClassAction, StatusPill, fmtTime } from './classes'
 import { Empty } from './states'
 import { haptic } from '@/lib/haptics'
@@ -379,7 +379,9 @@ interface Dated { lc: LiveClass; group: ClassGroup; booking?: MyBooking; status:
  * session still ahead, banded by the student's own calendar day. The weekly
  * series survives as the one-seat-per-series rule (hasOther), not as a card.
  */
-export function SessionsBoard({ groups, bookingMap, blocked = false, header, refreshing, onRefresh, resetKey }: {
+export function SessionsBoard({ groups, bookingMap, blocked = false, header, fullTop = false, refreshing, onRefresh, resetKey }: {
+  /** The header runs up behind the status bar (a tab's first page). */
+  fullTop?: boolean
   groups: ClassGroup[]
   bookingMap: Map<string, MyBooking>
   /** The whole module is barred for this student (drawn locked). */
@@ -476,7 +478,8 @@ export function SessionsBoard({ groups, bookingMap, blocked = false, header, ref
   return (
     <>
       <RevealScrollView stickyHeaderIndices={buckets.length > 0 ? [1] : undefined}
-        contentContainerStyle={{ paddingBottom: 32, flexGrow: 1 }} keyboardShouldPersistTaps="handled"
+        contentInsetAdjustmentBehavior={fullTop ? 'never' : undefined}
+        contentContainerStyle={{ paddingBottom: fullTop ? 120 : 32, flexGrow: 1 }} keyboardShouldPersistTaps="handled"
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primary} />}>
         <View style={{ paddingHorizontal: 16, paddingTop: 16, gap: 16 }}>
           {header}
@@ -486,7 +489,7 @@ export function SessionsBoard({ groups, bookingMap, blocked = false, header, ref
         {buckets.length > 0 ? (
           <View style={{ backgroundColor: colors.bgPage, paddingVertical: 8 }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingRight: 16 }}>
-              <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flex: 1 }}
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flex: 1 }} {...tabSwipeHold}
                 contentContainerStyle={{ gap: 8, paddingLeft: 16, paddingRight: 4 }}>
                 {[{ key: 'all', label: t('schedule.all'), n: shown, date: false }, ...(liveCount ? [{ key: 'live', label: t('schedule.liveNow'), n: liveCount, date: false }] : []), ...buckets.map(b => ({ key: b.key, label: b.label, n: b.items.length, date: true }))].map(c => (
                   <DayChip key={c.key} label={c.label} dateKey={c.date ? c.key : undefined} live={c.key === 'live'} count={c.n} active={day === c.key}

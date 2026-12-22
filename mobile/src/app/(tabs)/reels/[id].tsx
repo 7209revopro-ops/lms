@@ -1,7 +1,6 @@
 import { useCallback, useState } from 'react'
 import { Platform, Pressable, View } from 'react-native'
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router'
-import { StatusBar } from 'expo-status-bar'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useTranslation } from 'react-i18next'
 import { useMyReels, useToggleLike } from '@/lib/api/reels'
@@ -27,7 +26,6 @@ export default function ReelView() {
 
   return (
     <View style={{ flex: 1, backgroundColor: '#000' }} onLayout={e => setHeight(e.nativeEvent.layout.height)}>
-      {focused && <StatusBar style="light" />}
       {!reel ? (!mine.isLoading && <Empty icon="videocam-outline" title={t('reels.mineEmpty')} />) : height > 0 && (
         <ReelItem reel={reel} height={height} active={focused} muted={muted} bottomGap={bottomGap}
           onToggleMute={() => setMuted(m => !m)}

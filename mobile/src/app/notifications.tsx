@@ -58,7 +58,10 @@ export default function Notifications() {
   const toast = useToast()
   const [refreshing, setRefreshing] = useState(false)
   const notes = useMemo(() => feed.data?.pages.flatMap(p => p.items) ?? [], [feed.data])
-  const unread = notes.filter(n => !n.readAt).length
+  /* The server's count of everything unread, the same number the bell on Home
+     shows; the rows loaded so far are only the newest page. */
+  const loadedUnread = notes.filter(n => !n.readAt).length
+  const unread = Math.max(feed.data?.pages[0]?.unreadCount ?? 0, loadedUnread)
 
   /* The hero, then each day's heading before its first notification. */
   const items = useMemo(() => {

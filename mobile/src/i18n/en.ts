@@ -75,6 +75,14 @@ export const en = {
       start: 'Finish a lesson today to start a streak.',
     },
   },
+  buddy: {
+    label: 'Dee, your guide. Tap for the next tip.',
+    hello: 'Hi {{name}}! I’m Dee, your guide. Tap me for tips.',
+    nextClass: '{{title}} is your next class: {{when}}.',
+    noClass: 'No class booked yet. Shall we pick one?',
+    updates_one: 'You have {{count}} new update.', updates_other: 'You have {{count}} new updates.',
+    go: { class: 'Open class', schedule: 'See classes', progress: 'My progress', updates: 'Open updates', rate: 'Rate now' },
+  },
   profile: {
     version: 'Version {{version}}', email: 'Email', status: 'Enrolment', bookings: 'My bookings',
     edit: 'Edit profile',
@@ -90,6 +98,7 @@ export const en = {
     startingSoon: 'Starting soon',
   },
   classes: {
+    class: 'Class',
     directions: 'Get directions',
     noSameDayCancel: 'In-person seats cannot be cancelled on the day of the class. If you cannot come, let the academy know.',
     bookingsFailed: 'We could not load your bookings, so we cannot show what you can do with this class yet.',
@@ -137,6 +146,7 @@ export const en = {
     gone: 'This class is no longer available',
   },
   schedule: {
+    headerBody: 'Pick a course, then book the class that suits you.',
     title: 'Class schedule',
     modules: 'Modules',
     sessions: 'Sessions',
@@ -277,6 +287,8 @@ export const en = {
   },
   learning: {
     title: 'My learning',
+    course: 'Course',
+    lesson: 'Lesson',
     myCourses: 'My courses',
     continue: 'Continue learning',
     all: 'All',
@@ -594,10 +606,7 @@ export const en = {
     completeRegistration: 'Complete your registration',
     completeRegistrationBody: 'Add your details and documents so the academy can approve your enrolment.',
     registrationRejected: 'Your registration needs changes',
-    sections: { learning: 'Learning', account: 'Account', support: 'Help', danger: 'Account removal', appearance: 'Appearance' },
-    themeSystem: 'System',
-    themeLight: 'Light',
-    themeDark: 'Dark',
+    sections: { learning: 'Learning', account: 'Account', support: 'Help', danger: 'Account removal', sound: 'Sound' },
     sounds: 'Sounds',
     soundsDetail: 'Taps, rewards and level-ups. Off when the phone is on silent.',
     heroes: {
@@ -996,6 +1005,10 @@ export const en = {
     mine: 'Your reels',
     empty: 'No reels yet',
     emptyBody: 'Be the first: share a tip, a win or a moment from class.',
+    soon: 'Reels are coming soon',
+    soonBody: 'Short videos from your classmates will show up here once Reels is switched on.',
+    failed: 'Reels did not load',
+    failedBody: 'Check your connection and try again.',
     like: 'Like',
     unlike: 'Unlike',
     comments: 'Comments',

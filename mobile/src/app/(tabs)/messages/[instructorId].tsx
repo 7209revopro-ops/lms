@@ -150,13 +150,13 @@ export default function Thread() {
 
 /** The mentor's face, name and line in the top bar. */
 function HeaderTitle({ name, headline, avatar }: { name: string; headline?: string; avatar?: string }) {
-  const { colors, fonts } = useTheme()
+  const { fonts } = useTheme()
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, maxWidth: 260 }} accessible accessibilityRole="header" accessibilityLabel={name}>
       <Avatar name={name || '?'} uri={avatar || null} size={34} />
       <View style={{ flexShrink: 1 }}>
-        <Text numberOfLines={1} style={{ fontFamily: fonts.bold, fontSize: 16, color: colors.textPrimary }}>{name}</Text>
-        {!!headline && <Text numberOfLines={1} style={{ fontFamily: fonts.body, fontSize: 12, color: colors.textMuted }}>{headline}</Text>}
+        <Text numberOfLines={1} style={{ fontFamily: fonts.bold, fontSize: 16, color: '#fff' }}>{name}</Text>
+        {!!headline && <Text numberOfLines={1} style={{ fontFamily: fonts.body, fontSize: 12, color: 'rgba(255,255,255,0.8)' }}>{headline}</Text>}
       </View>
     </View>
   )

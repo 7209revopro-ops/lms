@@ -30,7 +30,7 @@ export function useNotifications() {
     queryFn: async ({ pageParam }) => {
       const res = await http.get<ApiSuccess<{ items: AppNotification[]; unreadCount: number }> & { meta?: { has_next?: boolean } }>(
         '/notifications', { params: { page: pageParam, per_page: PER_PAGE } })
-      return { items: res.data.data.items, hasNext: !!res.data.meta?.has_next, page: pageParam }
+      return { items: res.data.data.items, unreadCount: res.data.data.unreadCount, hasNext: !!res.data.meta?.has_next, page: pageParam }
     },
     getNextPageParam: last => (last.hasNext ? last.page + 1 : undefined),
     staleTime: 10_000,

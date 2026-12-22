@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useState } from 'react'
-import { RefreshControl, Text, View } from 'react-native'
+import { Pressable, RefreshControl, Text, View } from 'react-native'
 import { router, useFocusEffect } from 'expo-router'
 import { useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
@@ -8,7 +8,9 @@ import { journeyKeys, markNewClassesSeen, useJourney, useNewClassCount } from '@
 import { useCatalog } from '@/lib/catalog'
 import { Empty, Failed, Loading } from '@/components/states'
 import { Glyph, SearchField, Segmented } from '@/components/ui'
-import { Chunky } from '@/components/game'
+import { PageHeader, StatusStrip } from '@/components/pageHeader'
+import { Float, Shine } from '@/components/fx'
+import { haptic } from '@/lib/haptics'
 import { CourseCard, SessionsBoard } from '@/components/schedule'
 import { useTheme } from '@/theme'
 import { RevealFlatList } from '@/components/reveal'
@@ -20,7 +22,7 @@ type View_ = 'courses' | 'sessions'
    Opening it reads the "new class scheduled" notices, as the website does. */
 export default function ScheduleCourses() {
   const { t } = useTranslation()
-  const { colors, fonts } = useTheme()
+  const { fonts } = useTheme()
   const qc = useQueryClient()
   const { catalog, bookingMap, isLoading, error, refreshing, refresh } = useCatalog()
   const journey = useJourney()
@@ -50,17 +52,21 @@ export default function ScheduleCourses() {
 
   const onRefresh = () => { refresh(); void journey.refetch() }
 
-  const header = (
-    <View style={{ gap: 12 }}>
+  const TEAL: [string, string] = ['#0A7F8C', '#075F6B']
+  const top = (
+    <PageHeader title={t('schedule.title')} subtitle={t('schedule.headerBody')} tones={TEAL} lip="#054650">
       {levels.length > 0 && (
-        <Chunky face="#0E7C8C" lip="#095863" radius={20} onPress={() => router.push('/schedule/journey')}
-          accessibilityLabel={`${t('journey.entry')}. ${t('journey.entryBody')}`} style={{ padding: 16, gap: 12, overflow: 'hidden' }}>
-          <View pointerEvents="none" style={{ position: 'absolute', right: -34, top: -34, width: 120, height: 120, borderRadius: 60, borderWidth: 16, borderColor: 'rgba(255,255,255,0.1)' }} />
+        <Pressable onPress={() => { haptic.tap(); router.push('/schedule/journey') }} accessibilityRole="button"
+          accessibilityLabel={`${t('journey.entry')}. ${t('journey.entryBody')}`}
+          style={({ pressed }) => ({ borderRadius: 22, padding: 14, gap: 12, overflow: 'hidden', borderWidth: 1.5, borderColor: 'rgba(255,255,255,0.26)',
+            backgroundColor: pressed ? 'rgba(255,255,255,0.24)' : 'rgba(255,255,255,0.15)' })}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-            <View style={{ width: 48, height: 48, borderRadius: 16, backgroundColor: '#FCD34D', alignItems: 'center', justifyContent: 'center',
-              borderBottomWidth: 4, borderBottomColor: '#D97706' }}>
-              <Glyph name="trophy" size={24} color="#7C2D12" />
-            </View>
+            <Float by={3} ms={1400}>
+              <View style={{ width: 48, height: 48, borderRadius: 16, backgroundColor: '#FCD34D', alignItems: 'center', justifyContent: 'center',
+                borderBottomWidth: 4, borderBottomColor: '#D97706' }}>
+                <Glyph name="trophy" size={24} color="#7C2D12" />
+              </View>
+            </Float>
             <View style={{ flex: 1, gap: 2 }}>
               <Text style={{ fontFamily: fonts.display, fontSize: 19, color: '#fff' }}>{t('journey.entry')}</Text>
               <Text numberOfLines={2} style={{ fontFamily: fonts.medium, fontSize: 13, color: 'rgba(255,255,255,0.85)' }}>{t('journey.entryBody')}</Text>
@@ -69,12 +75,18 @@ export default function ScheduleCourses() {
           </View>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
             <View style={{ flex: 1, height: 12, borderRadius: 6, backgroundColor: 'rgba(255,255,255,0.22)', overflow: 'hidden' }}>
-              <View style={{ width: `${levels.length ? Math.round((held / levels.length) * 100) : 0}%`, height: '100%', borderRadius: 6, backgroundColor: '#8ED0A8' }} />
+              <View style={{ width: `${levels.length ? Math.round((held / levels.length) * 100) : 0}%`, height: '100%', borderRadius: 6, backgroundColor: '#B8F3C9' }} />
             </View>
             <Text style={{ fontFamily: fonts.bold, fontSize: 13, color: '#fff', fontVariant: ['tabular-nums'] }}>{t('schedule.levelsHeld', { held, total: levels.length })}</Text>
           </View>
-        </Chunky>
+          <Shine every={5200} width={60} delay={1200} />
+        </Pressable>
       )}
+    </PageHeader>
+  )
+  const header = (
+    <View style={{ gap: 12 }}>
+      {top}
       {!!fresh.data && (
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12, borderRadius: 16, backgroundColor: '#FFD43B', borderBottomWidth: 4, borderBottomColor: '#E0A800' }}>
           <Glyph name="sparkles" size={20} color="#7A4A00" />
@@ -89,21 +101,24 @@ export default function ScheduleCourses() {
     </View>
   )
 
-  if (isLoading) return <View style={{ padding: 16 }}><Loading cards={3} /></View>
-  if (error && catalog.length === 0) return <Failed error={error} onRetry={refresh} />
+  const strip = <StatusStrip color={TEAL[0]} />
+  if (isLoading) return <View style={{ flex: 1, padding: 16, gap: 16 }}>{top}<Loading cards={3} />{strip}</View>
+  if (error && catalog.length === 0) return <View style={{ flex: 1, padding: 16, gap: 16 }}>{top}<Failed error={error} onRetry={refresh} />{strip}</View>
 
   if (view === 'sessions') {
-    return <SessionsBoard groups={groups} bookingMap={bookingMap} header={header} refreshing={refreshing} onRefresh={onRefresh} resetKey={q} />
+    return <><SessionsBoard groups={groups} bookingMap={bookingMap} header={header} fullTop refreshing={refreshing} onRefresh={onRefresh} resetKey={q} />{strip}</>
   }
 
   return (
+    <>
     <RevealFlatList
       data={courses}
       keyExtractor={c => c.id || 'unassigned'}
-      contentContainerStyle={{ padding: 16, gap: 14, flexGrow: 1 }}
+      contentInsetAdjustmentBehavior="never"
+      contentContainerStyle={{ padding: 16, gap: 14, flexGrow: 1, paddingBottom: 120 }}
       ListHeaderComponent={<View style={{ marginBottom: 2 }}>{header}</View>}
       keyboardShouldPersistTaps="handled"
-      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primary} />}
+      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor="#fff" />}
       ListEmptyComponent={q
         ? <Empty icon="search-outline" title={t('schedule.noCourseMatch')} body={t('schedule.noCourseMatchBody')} />
         : <Empty icon="calendar-outline" title={t('schedule.noneTitle')} body={t('schedule.noneBody')} />}
@@ -112,5 +127,7 @@ export default function ScheduleCourses() {
           onPress={() => router.push({ pathname: '/schedule/[courseId]', params: { courseId: c.id || '_none' } })} />
       )}
     />
+    {strip}
+    </>
   )
 }
