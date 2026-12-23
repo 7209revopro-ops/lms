@@ -1,6 +1,7 @@
 import { SignJWT, jwtVerify, type JWTPayload } from 'jose'
 import { randomBytes } from 'crypto'
 import { env } from '@/config/env.ts'
+import { isDemoChild } from '@/demo/child.ts'
 import type { AccessTokenPayload, RefreshTokenPayload, TokenPair, UserRole } from '@/types/index.ts'
 
 /* Random JWT ID — guarantees two tokens issued in the same second
@@ -14,6 +15,9 @@ function newJti(): string {
 ───────────────────────────────────────────────────── */
 const accessKey  = new TextEncoder().encode(env.JWT_ACCESS_SECRET)
 const refreshKey = new TextEncoder().encode(env.JWT_REFRESH_SECRET)
+
+/** Says what a sign-in from the demo is (demo/inside.ts); its keys are its own, so none is good outside it. */
+const demoClaim = () => (isDemoChild() ? { demo: true } : {})
 
 /* ─── Issuer + audience  (L-06) ─────────────────────
    The admin portal and the student portal are signed with the SAME key, so a
@@ -108,6 +112,7 @@ export async function signAccessToken(payload: {
     email: payload.email,
     role:  payload.role,
     type:  'access',
+    ...demoClaim(),
     /* Impersonation only (M-04): who is really behind the request, and which
        revocable session authorises it. */
     ...(impersonation && {
@@ -150,7 +155,7 @@ function safeDuration(duration: string, fallback: string): string {
    Long-lived (default 30d), only carries sub
 ───────────────────────────────────────────────────── */
 export async function signRefreshToken(userId: string, audience?: TokenAudience, expiresIn?: string): Promise<string> {
-  const jwt = new SignJWT({ type: 'refresh' } satisfies Omit<RefreshTokenPayload, 'sub'>)
+  const jwt = new SignJWT({ type: 'refresh', ...demoClaim() } satisfies Omit<RefreshTokenPayload, 'sub'>)
     .setProtectedHeader({ alg: 'HS256' })
     .setSubject(userId)
     .setJti(newJti())

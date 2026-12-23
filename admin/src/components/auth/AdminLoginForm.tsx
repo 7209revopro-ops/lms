@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import Link from 'next/link'
 import { useForm } from 'react-hook-form'
@@ -10,6 +10,7 @@ import { motion, AnimatePresence } from 'framer-motion'
 import { Mail, Lock, Eye, EyeOff, ArrowRight, ArrowLeft, AlertCircle, Shield } from 'lucide-react'
 import { api } from '@/lib/axios'
 import { safeReturnPath } from '@/lib/returnPath'
+import { backToLive, demoTab, leaveDemo } from '@/lib/demo'
 import Spinner from '@/components/ui/Spinner'
 
 const schema = z.object({
@@ -57,12 +58,16 @@ export function AdminLoginForm() {
   const [code,           setCode]           = useState('')
   const [verifying,      setVerifying]      = useState(false)
 
+  /* Arrived here from inside the demo: this form is the live one, so load it afresh (lib/demo.ts). */
+  useEffect(() => { if (demoTab()) leaveDemo(window.location.search) }, [])
+
   const { register, handleSubmit, formState: { errors, isSubmitting } } = useForm<Values>({
     resolver: zodResolver(schema),
   })
 
   /* ── Post-login handling (shared by password + 2FA paths) ── */
   const completeLogin = () => {
+    backToLive()
     /* Back to the page that sent them here (?from=, this site's own pages
        only — lib/returnPath), else the dashboard. */
     router.replace(safeReturnPath(searchParams.get('from')))

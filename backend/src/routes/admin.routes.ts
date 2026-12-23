@@ -2279,6 +2279,8 @@ async function mentorCalendarOrg(req: Request): Promise<string> {
   const asked = typeof req.query['org'] === 'string' ? req.query['org'] : ''
   if (asked) return asked
   const { OrganizationModel } = await import('@/models/schema.ts')
+  /* A demo visitor has picked none yet: the first one's, rather than an empty page. */
+  if (process.env['DEMO_CHILD'] === 'on') return String((await OrganizationModel.findOne({ slug: 'dubai' }).select('_id').lean() as any)?._id)
   const orgs = await OrganizationModel.find().select('_id').limit(2).lean() as any[]
   if (orgs.length === 1) return String(orgs[0]._id)
   throw new ProgramError('Say which academy (?org=)', 400)

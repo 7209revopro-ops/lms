@@ -11,6 +11,7 @@ import {
 import { useUsers, useUpdateUser, useImpersonateClient, useRecheckCs, useStudentLoginLink, type AdminUser, type StudentLoginLink } from '@/lib/api/users'
 import { useCurrentUser } from '@/lib/api/user'
 import { useQueryState } from '@/lib/useQueryState'
+import { inDemo } from '@/lib/demo'
 import { categoryScopeOf, isProgrammeScoped } from '@/lib/programScope'
 import Spinner from '@/components/ui/Spinner'
 import { AvatarImg } from '@/components/ui/AvatarImg'
@@ -327,6 +328,7 @@ function UserRow({ user, index, onEdit, onViewHistory, readOnly = false }: {
          would eat a window opened later from an async continuation. */
       const opened = window.open(handoff.clientUrl, '_blank', 'noopener,noreferrer')
       if (!opened) {
+        if (inDemo()) return   // stopped, and said why (DemoNotice)
         toast.error('Allow pop-ups to open the student portal',
           'The link expires in 60 seconds, so try again once pop-ups are allowed.')
         return

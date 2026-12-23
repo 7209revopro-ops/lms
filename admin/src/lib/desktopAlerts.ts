@@ -12,8 +12,9 @@
    Chrome refuses `new Notification()`; app-sw.js opens the chat on a tap.
 ───────────────────────────────────────────────────────────── */
 import { useCallback, useEffect, useState } from 'react'
+import { inDemo } from '@/lib/demo'
 
-const supported = () => typeof window !== 'undefined' && 'Notification' in window
+const supported = () => typeof window !== 'undefined' && 'Notification' in window && !inDemo()
 
 export function useDesktopAlerts() {
   const [perm, setPerm] = useState<NotificationPermission | 'unsupported'>('unsupported')

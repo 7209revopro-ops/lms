@@ -1,6 +1,8 @@
 import { google, type calendar_v3 } from 'googleapis'
 import * as fs from 'fs'
 import * as path from 'path'
+import { randomBytes } from 'node:crypto'
+import { isDemoChild } from '@/demo/child.ts'
 
 function makeOAuth2Client() {
   const clientId     = process.env.GOOGLE_CLIENT_ID
@@ -578,6 +580,9 @@ export async function createGoogleMeetLink(opts: {
   /* Students join as viewers — live classes pass meetJoinAsViewer(). */
   joinAsViewer?:        boolean
 }): Promise<CreatedMeet> {
+  /* The demo reaches no Google: a made-up room, at an address nobody has. */
+  if (isDemoChild()) { const code = randomBytes(5).toString('hex'); return { meetingUrl: `https://meet.lms-demo.example/${code}`, meetingCode: code, accessType: 'OPEN' } }
+
   const WORKSPACE_DOMAIN     = process.env.GOOGLE_WORKSPACE_DOMAIN ?? 'deltagroups.ae'
   const instructorIsInternal = opts.instructorEmail?.endsWith(`@${WORKSPACE_DOMAIN}`) ?? false
 

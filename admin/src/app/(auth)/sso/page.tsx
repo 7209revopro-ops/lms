@@ -2,11 +2,13 @@
 
 import { Suspense, useEffect, useRef, useState } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
+import axios from 'axios'
 import { AlertCircle, ArrowRight } from 'lucide-react'
 import Link from 'next/link'
 import { AuthShell } from '@/components/auth/AuthShell'
 import Spinner from '@/components/ui/Spinner'
-import { api } from '@/lib/axios'
+import { api, demoStarting } from '@/lib/axios'
+import { backToLive, DEMO_BASE, enterDemo } from '@/lib/demo'
 
 /**
  * Arriving from the Root portal.
@@ -24,6 +26,8 @@ function Redeem() {
   const router = useRouter()
   const params = useSearchParams()
   const token = params.get('token')
+  /* From Root's demo: the pass goes to the demo, never to the live sign-in (lib/demo.ts). */
+  const demo = params.get('demo') === '1'
   const [error, setError] = useState<string | null>(null)
 
   /*
@@ -44,21 +48,32 @@ function Redeem() {
       return
     }
 
-    void (async () => {
+    const signIn = async (left: number): Promise<void> => {
       try {
+        if (demo) {
+          await axios.post(`${DEMO_BASE}/admin/auth/sso-login`, { token }, { withCredentials: true, timeout: 30_000, headers: { Authorization: `Bearer ${token}`, 'X-Auth-Mode': 'bearer' } })
+          enterDemo()
+          // A full page load: nothing of a live session that was open in this tab stays in memory.
+          window.location.replace('/')
+          return
+        }
         await api.post('/admin/auth/sso-login', { token })
+        backToLive()
         // replace, not push: the address holds a spent token, and Back should
         // not return to a page that will now refuse.
         router.replace('/')
         router.refresh()
       } catch (err) {
+        // It takes a few seconds to start; the pass is not spent until it has.
+        if (demo && demoStarting(err) && left > 0) { setTimeout(() => signIn(left - 1), 1500); return }
         const message =
           (err as { response?: { data?: { error?: { message?: string } } } })?.response?.data?.error
             ?.message ?? 'That sign-in could not be completed. Open the LMS from the portal again.'
         setError(message)
       }
-    })()
-  }, [token, router])
+    }
+    void signIn(20)
+  }, [token, demo, router])
 
   if (error) {
     return (
@@ -84,7 +99,7 @@ function Redeem() {
   return (
     <div className="space-y-4 text-center">
       <Spinner />
-      <p className="text-sm text-muted-foreground">Signing you in…</p>
+      <p className="text-sm text-muted-foreground">{demo ? 'Getting the demo ready…' : 'Signing you in…'}</p>
     </div>
   )
 }

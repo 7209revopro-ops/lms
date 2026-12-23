@@ -144,6 +144,23 @@
 
 ---
 
+## Demo inside
+
+Somebody who opens the LMS from Root's demo gets the real admin app as Super Admin, on made-up data only.
+
+| Feature | File | Status | Notes |
+|---------|------|--------|-------|
+| Door, start and stop | `demo/inside.ts` | ✅ | `/api/v1/in-demo/*` goes to a second copy of the server on `127.0.0.1:14719` with its own throwaway mongod; all PM2 processes share the one demo |
+| No way out | `demo/child.ts` | ✅ | outgoing connections refused; no live setting is passed to it; no cron |
+| Sign-in | `demo/session.ts` | ✅ | one-time pass from Root (`/sso?demo=1&token=`), key made from `ROOT_ERP_SECRET`; own cookies `lms_demo_*` |
+| Made-up data | `demo/seed.ts`, `demo/partners.ts` | ✅ | about 100 days up to today; HRMS, Root and CS Portal answers are made up too |
+| Website | `admin/src/lib/demo.ts` | ✅ | per tab; notice on every page; links to other systems say it is a demo |
+
+Optional settings: `DEMO_INSIDE=off` switches it off, `DEMO_INSIDE_PORT` moves it. Check: `backend/scripts/demo-check.sh` (needs `mongod` on PATH).
+A new call from the admin website must go through `lib/axios.ts` (or `apiBase()`); a new outside system needs an answer in `demo/partners.ts` or it is simply refused.
+
+---
+
 ## Data Models (Mongoose)
 
 All in `backend/src/models/schema.ts`:

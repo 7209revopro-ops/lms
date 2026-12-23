@@ -57,6 +57,11 @@ const nextConfig: NextConfig = {
         source:      '/api/v1/uploads/:path*',
         destination: `${API_ORIGIN}/api/v1/uploads/:path*`,
       },
+      /* The demo's, the same way (backend/src/demo). */
+      {
+        source:      '/api/v1/in-demo/uploads/:path*',
+        destination: `${API_ORIGIN}/api/v1/in-demo/uploads/:path*`,
+      },
       {
         source:      '/uploads/:path*',
         destination: `${API_ORIGIN}/uploads/:path*`,

@@ -1,5 +1,8 @@
 import '@/config/timezone.ts'   // MUST be first — pins the process to UAE time (reload)
+// Then: in the demo's own process this checks the database and closes every way out, before a setting is read.
+import { isDemoChild } from '@/demo/child.ts'
 import 'dotenv/config'
+import { fileURLToPath } from 'node:url'
 import app from './app.ts'
 import { env } from '@/config/env.ts'
 import { connectDatabase, disconnectDatabase } from '@/config/database.ts'
@@ -21,6 +24,7 @@ import { TabbyService } from '@/services/tabby.service.ts'
 import { TamaraService } from '@/services/tamara.service.ts'
 import { seedDefaultRoles } from '@/utils/seedRoles.ts'
 import { seedOrganizations } from '@/utils/seedOrganizations.ts'
+import { demoEntry } from '@/demo/inside.ts'
 import { UserModel, OrganizationModel, CourseModel, LiveClassModel, EnrollmentModel, OrderModel, CouponModel, SupportTicketModel } from '@/models/schema.ts'
 
 async function bootstrap() {
@@ -422,4 +426,9 @@ async function bootstrap() {
   })
 }
 
-bootstrap()
+/* The demo's own process: made-up data and the app, none of the above (demo/inside.ts). */
+if (isDemoChild()) void import('@/demo/boot.ts').then(m => m.bootDemo(app)).catch(err => { console.error('Demo:', err); process.exit(1) })
+else {
+  demoEntry(fileURLToPath(import.meta.url))
+  bootstrap()
+}

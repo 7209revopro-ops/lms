@@ -3,6 +3,7 @@ import { useImpersonationStore } from '@/store/impersonation.store'
 import { useOrgStore } from '@/store/org.store'
 import { PUBLIC_PATHS } from '@/lib/publicPaths'
 import { returnParamFor } from '@/lib/returnPath'
+import { apiBase, inDemo, leaveDemo } from '@/lib/demo'
 
 /**
  * Admin API client.
@@ -38,10 +39,22 @@ const tokenIn = (data: unknown): string | null => {
   return typeof t === 'string' && t.length > 0 ? t : null
 }
 
+/* The demo (lib/demo.ts) takes a few seconds to start when nobody has used it for a while, and says so: asked again
+   until it is up. A live answer never carries this code. */
+const DEMO_TRIES = 10
+export const demoStarting = (err: any): boolean => err?.response?.data?.error?.code === 'DEMO_STARTING'
+const aMoment = () => new Promise(r => setTimeout(r, 1500))
+async function askRefresh() {
+  for (let i = 0; ; i++) {
+    try { return await axios.post(`${apiBase()}/admin/auth/refresh`, null, { withCredentials: true, headers: AUTH_MODE }) }
+    catch (err) { if (!demoStarting(err) || i >= DEMO_TRIES) throw err; await aMoment() }
+  }
+}
+
 /* One refresh at a time, whoever asks: the first call of a fresh page, or a 401 further down. */
 let refreshing: Promise<boolean> | null = null
 function refreshSession(): Promise<boolean> {
-  refreshing ??= axios.post('/api/v1/admin/auth/refresh', null, { withCredentials: true, headers: AUTH_MODE })
+  refreshing ??= askRefresh()
     .then(res => { accessToken = tokenIn(res.data) ?? accessToken; return true })
     .finally(() => { refreshing = null })
   return refreshing
@@ -64,6 +77,7 @@ async function ensureAccessToken(url: string | undefined): Promise<void> {
 /* ── Request interceptor — the Bearer token (impersonation's, else the admin's own) ── */
 api.interceptors.request.use(async config => {
   if (typeof window !== 'undefined') {
+    config.baseURL = apiBase()
     config.headers = config.headers ?? {}
     config.headers['X-Auth-Mode'] = 'bearer'
     const impersonation = useImpersonationStore.getState().token
@@ -147,6 +161,7 @@ export const EXPIRED_PARAM = 'session=expired'
    admin to /login before they could see the form, let alone use it. */
 function toLogin() {
   if (PUBLIC_PATHS.has(window.location.pathname)) return
+  if (inDemo()) return leaveDemo(`?${EXPIRED_PARAM}`)
   /* And back to this page once signed in again (lib/returnPath). */
   const from = returnParamFor(window.location.pathname, window.location.search)
   window.location.href = `/login?${EXPIRED_PARAM}${from ? `&from=${encodeURIComponent(from)}` : ''}`
@@ -164,6 +179,12 @@ api.interceptors.response.use(
   },
   async err => {
     const original = err.config
+
+    if (original && demoStarting(err) && (original._demoTries ?? 0) < DEMO_TRIES) {
+      original._demoTries = (original._demoTries ?? 0) + 1
+      await aMoment()
+      return api(original)
+    }
 
     if (err.response?.status !== 401 || original?._retry) {
       return Promise.reject(err)

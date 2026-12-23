@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { ShieldOff, AlertCircle } from 'lucide-react'
 import { useCurrentUser, logout } from '@/lib/api/user'
+import { inDemo, leaveDemo } from '@/lib/demo'
 import Spinner from '@/components/ui/Spinner'
 
 const ALLOWED_ROLES = ['super_admin', 'admin', 'sub_admin', 'support', 'instructor']
@@ -60,6 +61,7 @@ export function AdminGuard({ children }: { children: React.ReactNode }) {
        renders the form; and the axios interceptor, which is the only place
        that KNOWS the refresh was rejected, carries the marker itself. */
     if (isError || !user) {
+      if (inDemo()) { leaveDemo(); return }
       router.replace('/login')
       return
     }

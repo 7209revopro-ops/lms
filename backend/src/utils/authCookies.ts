@@ -3,6 +3,7 @@ import { mobileDeviceId } from '@/utils/mobileClient.ts'
 import type { Request, Response } from 'express'
 import { env } from '@/config/env.ts'
 import type { TokenPair } from '@/types/index.ts'
+import { isDemoChild } from '@/demo/child.ts'
 
 /* ─────────────────────────────────────────────────────
    Auth cookie helpers
@@ -31,13 +32,14 @@ const DEVICE_TTL_MS = 400 * 86_400_000 // 400 days (Chrome's max cookie lifetime
    WITHOUT asking the server: that site has public pages, where a signed-out visitor must cause no refresh call at
    all. It grants nothing — the API never reads it; forging it buys a refused refresh. */
 export const SESSION_COOKIE = 'lms_s'
-export const ADMIN_ACCESS_COOKIE  = 'lms_admin_at'
-export const ADMIN_REFRESH_COOKIE = 'lms_admin_rt'
+/* The demo (demo/inside.ts) has its own three, so a demo and a live sign-in live side by side in one browser. */
+export const ADMIN_ACCESS_COOKIE  = isDemoChild() ? 'lms_demo_at' : 'lms_admin_at'
+export const ADMIN_REFRESH_COOKIE = isDemoChild() ? 'lms_demo_rt' : 'lms_admin_rt'
 /* "An admin session exists in this browser" — the value is just '1'. The admin website's page guard can only see
    cookies sent with a page (lms_admin_rt is Path=/api/v1/admin/auth), and since 2026-11-27 the access token is no
    longer a cookie there: the website keeps it in memory and sends it as `Authorization: Bearer` (the user: "do as
    bearer token in admin side also instead of cookie"). It grants nothing — the API never reads it. */
-export const ADMIN_SESSION_COOKIE = 'lms_admin_s'
+export const ADMIN_SESSION_COOKIE = isDemoChild() ? 'lms_demo_s' : 'lms_admin_s'
 
 /* Client-portal impersonation rides its OWN cookie rather than overwriting
    `lms_at`. A super admin usually has a real student session in the same
@@ -52,7 +54,7 @@ export const IMPERSONATION_COOKIE = 'lms_imp_at'
 export const IMPERSONATION_FLAG_COOKIE = 'lms_imp'
 
 const REFRESH_PATH       = '/api/v1/auth'
-const ADMIN_REFRESH_PATH = '/api/v1/admin/auth'
+const ADMIN_REFRESH_PATH = isDemoChild() ? '/api/v1/in-demo/admin/auth' : '/api/v1/admin/auth'
 
 const isProd = () => env.NODE_ENV === 'production'
 
@@ -229,7 +231,7 @@ const adminSameSite = (): 'lax' | 'none' => (isProd() ? 'none' : 'lax')
 export function setAdminAuthCookies(res: Response, tokens: TokenPair, opts: { bearer?: boolean } = {}): void {
   const sessionMs = parseDurationMs(env.JWT_REFRESH_EXPIRES_IN)
   res.cookie(ADMIN_SESSION_COOKIE, '1', {
-    httpOnly: true,
+    httpOnly: !isDemoChild(),   // the demo's is read by the page: a new tab has to know it opens in the demo
     secure:   isProd(),
     sameSite: adminSameSite(),
     domain:   cookieDomain(),
