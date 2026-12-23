@@ -4,7 +4,7 @@ import { useState, useEffect, useRef, Suspense } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
 import Link from 'next/link'
-import {
+import { Milestone,
   Search, Bell, X, MessageSquare, BookOpen,
   GraduationCap, Heart, Sparkles, Trophy,
   Settings, Clock, Star, Users, Video, Flame, Menu, ShoppingCart, Map, CalendarDays, LifeBuoy,
@@ -31,6 +31,7 @@ import { AvatarImg } from '@/components/ui/AvatarImg'
 const SIDEBAR_TABS = [
   { label: 'Schedule',    href: '/class-bookings', icon: CalendarDays },
   { label: 'My Learning', href: '/my-learning',    icon: GraduationCap },
+  { label: 'Your Journey', href: '/journey',        icon: Milestone },
   { label: 'My Bookings', href: '/my-bookings',    icon: Ticket },
   { label: 'Rate Classes', href: '/reviews',       icon: Star },
   { label: 'Messages',     href: '/messages',      icon: MessageCircle },
@@ -46,6 +47,7 @@ const SIDEBAR_TABS = [
 const TOPBAR_TABS = [
   { label: 'Class Schedule', href: '/class-bookings', icon: CalendarDays },
   { label: 'My Learning',    href: '/my-learning',    icon: GraduationCap },
+  { label: 'Your Journey',  href: '/journey',        icon: Milestone },
   /* The seats you hold, next to the place you take them. This row is the ONLY
      navigation a desktop window gets - the hamburger that opens the drawer is
      `lg:hidden` - so a page missing from here is a page reachable only by
@@ -630,7 +632,7 @@ export function ClientTopbar() {
             <ThemeToggle />
 
             {/* Profile */}
-            <Link href="/settings">
+            <Link href="/profile">
               <div className="flex cursor-pointer items-center gap-2.5 rounded-xl px-0 py-1 transition-colors hover:bg-[var(--color-hover)] sm:px-2">
                 <div className="flex h-11 w-11 items-center justify-center overflow-hidden rounded-full text-xs font-bold text-white ring-2 ring-blue-100 lg:h-9 lg:w-9"
                   style={{ background: 'var(--color-primary)' }}>

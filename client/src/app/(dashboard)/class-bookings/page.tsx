@@ -12,7 +12,7 @@ import {
 import Link from 'next/link'
 import { useToast } from '@/store/ui.store'
 import { useAllLiveClasses, type LiveClass } from '@/lib/api/liveClasses'
-import { JourneyBar } from '@/components/class-schedule/JourneyBar'
+import { ScheduleHero } from '@/components/class-schedule/ScheduleHero'
 import { showModuleLocked } from '@/lib/api/journey'
 import { useClearNewClasses, useNewClassesCount } from '@/lib/api/notifications'
 import { useMyBookings, useCreateBooking, useCancelBooking, type MyBooking } from '@/lib/api/bookings'
@@ -210,7 +210,7 @@ function MiniCalendar({rangeStart,rangeEnd,onRangeChange,onClose}: {
       /* Anchored left on a phone: the nav wraps onto its own line at the page
          gutter, so right-0 pushed a 270px popover off the left edge and took
          the Sunday column with it. 270 fits the 343px content box. */
-      className="absolute left-0 top-full z-30 mt-2 w-[270px] rounded-2xl p-4 sm:left-auto sm:right-0"
+      className="pop-sheet absolute left-0 top-full z-30 mt-2 w-[270px] rounded-2xl p-4 sm:left-auto sm:right-0"
       style={{background: 'var(--color-bg-surface)',border: '1px solid var(--color-border)',boxShadow:'0 20px 48px rgba(0,0,0,0.13)'}}>
       <div className="mb-3 flex items-center justify-between">
         <button onClick={()=>setMonth(new Date(month.getFullYear(),month.getMonth()-1,1))}
@@ -1651,8 +1651,10 @@ export default function ClassBookingsPage() {
       <div className="dm mx-auto max-w-5xl pb-20">
 
         {/* ─── HERO ─────────────────────────────────────────────── */}
+        {/* The catalogue wears the app's Schedule header; the dated list keeps its own. */}
+        {isTree&&<ScheduleHero/>}
         <motion.div initial={{opacity:0,y:-12}} animate={{opacity:1,y:0}}
-          transition={{type:'spring',stiffness:280,damping:26}} className="mb-5">
+          transition={{type:'spring',stiffness:280,damping:26}} className="mb-5 hero-teal" style={isTree?{display:'none'}:undefined}>
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
               <div className="mb-1 flex items-center gap-2">
@@ -1712,7 +1714,6 @@ export default function ClassBookingsPage() {
 
         {/* ─── YOUR JOURNEY ─────────────────────────────────────── */}
         {/* Courses view only — the Sessions list is a plain timetable. */}
-        {view==='courses'&&<JourneyBar onPickCourse={id=>navigate(id,null)}/>}
 
         {/* ─── STATS ────────────────────────────────────────────── */}
         {!isTree&&!isLoading&&filterDelivery!=='offline'&&(

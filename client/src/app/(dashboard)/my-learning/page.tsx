@@ -1,6 +1,10 @@
 'use client'
 
-import { HomeHero, NextClassCard } from '@/components/home/NextClassCard'
+import { ModuleJourney } from '@/components/home/ModuleJourney'
+import { NextClassCard } from '@/components/home/NextClassCard'
+import { HomeHeader, DailyQuests, BadgeShelf, ExploreTiles, JourneyEntry, ComingUp, SectionHeader, useUpcomingBookings } from '@/components/home/AppHome'
+import { useMyStreak } from '@/lib/api/streaks'
+import { useMyAchievements } from '@/lib/api/achievements'
 import { CourseCover } from '@/components/ui/CourseCover'
 import { useMemo, useState } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
@@ -10,9 +14,6 @@ import {
 } from 'lucide-react'
 import { useMyEnrollments, type MyEnrollment } from '@/lib/api/enrollments'
 import type { Course } from '@/types/index'
-import { StreakWidget } from '@/components/ui/StreakWidget'
-import { JourneyBar } from '@/components/class-schedule/JourneyBar'
-import { useRouter } from 'next/navigation'
 import Spinner from '@/components/ui/Spinner'
 import { titleCase } from '@/lib/titleCase'
 
@@ -34,11 +35,13 @@ function bucketOf(e: MyEnrollment): 'not_started' | 'in_progress' | 'completed' 
 }
 
 export default function MyLearningPage() {
-  const router = useRouter()
   const [activeTab, setActiveTab] = useState<StatusTab>('All Status')
   const [search, setSearch] = useState('')
 
   const { data: enrollments, isLoading } = useMyEnrollments()
+  const { data: streak } = useMyStreak()
+  const { data: achievements } = useMyAchievements()
+  const { list: upcoming } = useUpcomingBookings()
 
   const continuing = useMemo(
     () => (enrollments ?? []).filter(e => bucketOf(e) === 'in_progress').slice(0, 4),
@@ -70,17 +73,18 @@ export default function MyLearningPage() {
 
   return (
     <div className="space-y-8">
-      {/* ── The app's home: a greeting, then the next class in gold ── */}
-      <div className="space-y-5">
-        <HomeHero />
+      {/* ── The app's home screen: header, quests, next class, journey, badges ── */}
+      <HomeHeader />
+      <DailyQuests streak={streak} booked={upcoming.length > 0} />
+      <section className="space-y-3">
+        <SectionHeader title="Your next class" action={{ label: 'All bookings', href: '/my-bookings' }} />
         <NextClassCard />
-      </div>
-
-      {/* ── Your journey: a level opens that course's classes on the Schedule ── */}
-      <div className="-mb-3"><JourneyBar onPickCourse={id => router.push(`/class-bookings?view=courses&course=${id}`)} /></div>
-
-      {/* ── Streak widget ───────────────────────────── */}
-      <StreakWidget />
+      </section>
+      <ModuleJourney />
+        <JourneyEntry />
+      {!!achievements?.items.length && <BadgeShelf items={achievements.items} />}
+      <ComingUp rows={upcoming.slice(1)} />
+      <ExploreTiles />
 
       {/* ── Continue Learning ───────────────────────── */}
       {continuing.length > 0 && (

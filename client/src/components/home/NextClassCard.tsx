@@ -1,13 +1,11 @@
 'use client'
 
-/* The gold "next class" card from the mobile app's home screen, and the blue
-   greeting above it. The class is the student's earliest booked one that has
+/* The gold "next class" card from the mobile app's home screen, The class is the student's earliest booked one that has
    not ended; times are in the device's zone, like everywhere on this site. */
+import { BookClassCard } from './ModuleJourney'
 import Link from 'next/link'
 import { CalendarDays, Clock, MapPin, Video, ChevronRight } from 'lucide-react'
-import { useMyBookings } from '@/lib/api/bookings'
-import { useCurrentUser } from '@/lib/api/user'
-import { Dee } from '@/components/ui/Dee'
+import { useUpcomingBookings } from '@/components/home/AppHome'
 
 const GOLD = { face: 'linear-gradient(180deg, #FFE680, #FFD43B)', lip: '#E0A800', ink: '#3B2F00', soft: 'rgba(59,47,0,0.72)' }
 
@@ -19,46 +17,14 @@ function when(start: Date) {
   return { day, time: start.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }) }
 }
 
-export function HomeHero() {
-  const { data: user } = useCurrentUser()
-  const first = (user?.name ?? '').trim().split(/\s+/)[0]
-  const hour = new Date().getHours()
-  const hello = hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening'
-  return (
-    <div className="page-hero flex items-center gap-4">
-      <div className="relative min-w-0 flex-1">
-        <p className="text-[13px] font-bold uppercase tracking-widest" style={{ color: 'rgba(255,255,255,0.8)' }}>{hello}</p>
-        <h1 className="truncate">{first ? `Hi, ${first}` : 'Welcome back'}</h1>
-        <p className="mt-1 text-sm">Pick up where you left off.</p>
-      </div>
-      <Dee size={92} className="relative -mb-3 -mr-1" />
-    </div>
-  )
-}
-
 export function NextClassCard() {
-  const { data, isLoading } = useMyBookings({ status: 'booked', per_page: 50 })
+  const { list, isLoading } = useUpcomingBookings()
   if (isLoading) return null
-
   const now = Date.now()
-  const next = (data?.docs ?? [])
-    .filter(b => b.liveClassId && b.liveClassId.status !== 'cancelled'
-      && new Date(b.liveClassId.scheduledStart).getTime() + (b.liveClassId.durationMins ?? 0) * 60_000 > now)
-    .sort((a, b) => +new Date(a.liveClassId.scheduledStart) - +new Date(b.liveClassId.scheduledStart))[0]
+  const next = list[0]
 
   if (!next) {
-    return (
-      <Link href="/class-bookings" className="card-lip flex items-center gap-3 p-4">
-        <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl" style={{ background: 'var(--color-primary-light)' }}>
-          <CalendarDays size={20} style={{ color: 'var(--color-primary)' }} />
-        </span>
-        <span className="min-w-0 flex-1">
-          <span className="block text-[15px] font-bold" style={{ color: 'var(--color-text-primary)' }}>No class booked yet</span>
-          <span className="block text-sm" style={{ color: 'var(--color-text-secondary)' }}>Open the schedule and reserve your next seat.</span>
-        </span>
-        <ChevronRight size={18} style={{ color: 'var(--color-text-muted)' }} />
-      </Link>
-    )
+    return <BookClassCard />
   }
 
   const c = next.liveClassId

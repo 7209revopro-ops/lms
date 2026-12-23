@@ -416,3 +416,60 @@ main :is(.mb-5, .mb-6, .mb-8):has(> h1, > div > h1, > div > div > h1, > div > di
 @media (prefers-reduced-motion: reduce) {
   .btn-lip, :is(button, a)[style*='background: var(--color-primary)'] { transition: none !important; }
 }
+
+/* The app's home header: blue, edge to edge of the column, curved at the foot
+   and standing on its darker lip. */
+.home-header { border-radius: 34px; padding: 22px 20px 20px; background: linear-gradient(180deg, #0A66D4, #0050AA); box-shadow: 0 6px 0 #003D80; margin-bottom: 6px; }
+@media (max-width: 639px) { .home-header { margin: -24px -16px 6px; border-radius: 0 0 34px 34px; padding-top: 18px; } }
+
+/* A coloured block that stands on its lip (--lip) and sinks when pressed:
+   the app's "Chunky". */
+.chunky { box-shadow: 0 5px 0 var(--lip, rgba(0, 0, 0, .2)); margin-bottom: 5px; transition: transform .15s cubic-bezier(.34, 1.56, .64, 1), box-shadow .15s cubic-bezier(.34, 1.56, .64, 1), filter .15s; }
+.chunky:hover { filter: brightness(1.05); }
+.chunky:active { transform: translateY(5px); box-shadow: 0 0 0 var(--lip, rgba(0, 0, 0, .2)); }
+@media (prefers-reduced-motion: reduce) { .chunky { transition: none; } }
+
+/* The journey map: a rounded panel in the column on wide screens, edge to
+   edge on a phone; the card for the stop you picked sits over the dock. */
+/* clip, not hidden: hidden would make the map the scroller its floating bar sticks to. */
+.journey-map { border-radius: 28px; overflow: clip; }
+.journey-card { bottom: 24px; }
+@media (max-width: 1023px) { .journey-card { bottom: calc(86px + env(safe-area-inset-bottom, 0px)); } }
+@media (max-width: 639px) { .journey-map { margin: -24px -16px -8px; border-radius: 0; } }
+@keyframes journey-float { 0%, 100% { translate: 0 0; } 50% { translate: 0 -6px; } }
+.journey-float { animation: journey-float 2.8s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { .journey-float { animation: none; } }
+@media (max-width: 767px) { .chat-thread-full.card-lip { border-width: 0 !important; border-radius: 0; } }
+.chat-row { transition: transform .15s cubic-bezier(.34, 1.4, .64, 1); }
+.chat-row:active { transform: translateY(3px); border-bottom-width: 2px !important; }
+
+/* The Schedule tab's header is teal in the app; the pages about classes follow it. */
+main .hero-teal:is(.mb-5, .mb-6, .mb-8):has(h1) { background: linear-gradient(180deg, #0A7F8C, #075F6B) !important; box-shadow: 0 6px 0 #054A54 !important; }
+main .hero-teal:is(.mb-5, .mb-6, .mb-8):has(h1) :is(button, a)[class*='rounded']:not([class*='rounded-2xl'] *), main .hero-teal:has(h1) :is(button, a)[class*='rounded'] :is(svg, span) { color: #075F6B !important; }
+
+/* The Schedule header's own teal (the .page-hero shape, another colour). */
+.page-hero.hero-teal-solid { background: linear-gradient(180deg, #0A7F8C, #075F6B); box-shadow: 0 6px 0 #054650; }
+
+/* On a phone a popover is a drawer: anything marked .pop-sheet leaves its
+   anchor and rises from the bottom edge, over a dimmed page. The dimming is
+   the sheet's own far-spread shadow, so no extra element is needed. `translate`
+   carries the slide so it does not fight the transforms framer-motion sets. */
+@media (max-width: 639px) {
+  html body .pop-sheet.pop-sheet {
+    position: fixed !important; inset: auto 0 0 0 !important; z-index: 90 !important;
+    width: auto !important; max-width: none !important; margin: 0 !important;
+    max-height: 78dvh; overflow-y: auto !important;
+    border-radius: 28px 28px 0 0 !important; border: 0 !important;
+    padding: 30px 16px calc(18px + env(safe-area-inset-bottom, 0px)) !important;
+    background: var(--color-bg-surface) !important;
+    box-shadow: 0 0 0 200vmax rgba(13, 15, 26, .5) !important;
+    transform: none !important; animation: pop-sheet-up .28s cubic-bezier(.2, .9, .3, 1);
+  }
+  .pop-sheet::before {
+    content: ''; position: absolute; left: 50%; top: 10px; width: 44px; height: 5px; margin-left: -22px;
+    border-radius: 3px; background: var(--color-lip-strong, #D1D5DB);
+  }
+  .pop-sheet :is(button, a, li, [role='option']) { min-height: 48px; font-size: 15px; }
+}
+@keyframes pop-sheet-up { from { translate: 0 100%; } }
+@media (prefers-reduced-motion: reduce) { .pop-sheet { animation: none; } }

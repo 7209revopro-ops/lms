@@ -365,7 +365,7 @@ export default function CoursesPage() {
                 {showSort && (
                     <motion.div key="sort-menu" initial={{ opacity: 0, y: -8, scale: 0.96 }} animate={{ opacity: 1, y: 0, scale: 1 }}
                       exit={{ opacity: 0, y: -8, scale: 0.96 }} transition={{ type: 'spring', stiffness: 400, damping: 28 }}
-                      className="absolute right-0 top-full mt-1 w-52 rounded-2xl p-1.5 z-50 bg-[var(--color-bg-surface)]"
+                      className="pop-sheet absolute right-0 top-full mt-1 w-52 rounded-2xl p-1.5 z-50 bg-[var(--color-bg-surface)]"
                       style={{ border: '1px solid var(--color-border)', boxShadow: '0 16px 40px rgba(0,0,0,0.10)' }}>
                       {SORTS.map(s => (
                         <Button key={s.value} onClick={() => { update({ sort: s.value }); setShowSort(false) }}

@@ -333,7 +333,7 @@ function CustomSelect({ options, value, onChange, error, placeholder, icon: Fiel
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: -6, scale: 0.98 }}
             transition={{ duration: 0.12 }}
-            className="absolute left-0 right-0 top-full z-[999] mt-1.5 overflow-hidden rounded-xl border border-[var(--color-border)] bg-[var(--color-bg-surface)] shadow-xl">
+            className="pop-sheet absolute left-0 right-0 top-full z-[999] mt-1.5 overflow-hidden rounded-xl border border-[var(--color-border)] bg-[var(--color-bg-surface)] shadow-xl">
             {options.map(opt => (
               <button key={opt.value} type="button"
                 onClick={() => { onChange(opt.value); setOpen(false) }}
@@ -453,7 +453,7 @@ function DatePicker({ value, onChange, error, min, max, placeholder = 'Select da
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: -6, scale: 0.98 }}
             transition={{ duration: 0.12 }}
-            className="absolute left-0 top-full z-[999] mt-1.5 w-80 max-w-[calc(100vw-2rem)] select-none overflow-hidden rounded-2xl border border-[var(--color-border)] bg-[var(--color-bg-surface)] shadow-2xl">
+            className="pop-sheet absolute left-0 top-full z-[999] mt-1.5 w-80 max-w-[calc(100vw-2rem)] select-none overflow-hidden rounded-2xl border border-[var(--color-border)] bg-[var(--color-bg-surface)] shadow-2xl">
 
             {mode === 'day' && (<>
               <div className="flex items-center justify-between px-4 py-3" style={{ borderBottom: '1px solid #F1F3F8' }}>
@@ -671,7 +671,7 @@ function PhoneInput({ value, onChange, error, placeholder = '50 000 0000' }: {
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: -6, scale: 0.98 }}
             transition={{ duration: 0.12 }}
-            className="absolute left-0 top-full z-[999] mt-1.5 overflow-hidden rounded-xl border border-[var(--color-border)] bg-[var(--color-bg-surface)] shadow-xl"
+            className="pop-sheet absolute left-0 top-full z-[999] mt-1.5 overflow-hidden rounded-xl border border-[var(--color-border)] bg-[var(--color-bg-surface)] shadow-xl"
             /* A fixed 300px panel anchored to the field's left edge runs past
                the right edge of the viewport on a narrow phone (iPhone SE,
                older Android at 320-360px) once the field itself isn't flush
@@ -773,7 +773,7 @@ function CountryPicker({ value, onChange, error, placeholder = 'Search and selec
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: -6, scale: 0.98 }}
             transition={{ duration: 0.12 }}
-            className="absolute left-0 right-0 top-full z-[999] mt-1.5 overflow-hidden rounded-xl border border-[var(--color-border)] bg-[var(--color-bg-surface)] shadow-xl">
+            className="pop-sheet absolute left-0 right-0 top-full z-[999] mt-1.5 overflow-hidden rounded-xl border border-[var(--color-border)] bg-[var(--color-bg-surface)] shadow-xl">
             {/* Search */}
             <div className="border-b border-[var(--color-border)] p-2.5">
               <div className="flex items-center gap-2 rounded-lg border border-[var(--color-border)] bg-[var(--color-bg-muted)] px-2.5 py-1.5">

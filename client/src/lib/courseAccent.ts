@@ -12,7 +12,7 @@ export const COURSE_ACCENTS = [
 
 export function courseAccent(id: string | undefined | null) {
   let h = 0x811c9dc5
-  const s = id ?? ''
+  const s = id || 'delta'
   for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0 }
   return COURSE_ACCENTS[h % COURSE_ACCENTS.length]!
 }

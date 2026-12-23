@@ -4,13 +4,14 @@ import { useEffect, useState } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
-import {
+import { Bell, Milestone,
   BookOpen, GraduationCap, Trophy,
   Settings, LogOut, Flame, Map, X, Video, CalendarDays, LifeBuoy, ClipboardList,
   Ticket, Receipt, Sparkles, Sun, Moon, Monitor, Star, MessageCircle, Search, ShoppingCart, Download,
 } from 'lucide-react'
 import { useChatUnread } from '@/lib/api/chat'
-import { useNewClassesCount } from '@/lib/api/notifications'
+import { useNewClassesCount, useUnreadCount } from '@/lib/api/notifications'
+import { useSheets } from '@/store/sheets.store'
 import { useInstallOffer, promptInstall } from '@/lib/pwaInstall'
 import { useUIStore } from '@/store/ui.store'
 import { useThemeStore } from '@/store/theme.store'
@@ -23,6 +24,7 @@ const navItems = [
   { label: 'Cart',           href: '/cart',           icon: ShoppingCart },
   { label: 'Class Schedule', href: '/class-bookings', icon: CalendarDays },
   { label: 'My Learning',    href: '/my-learning',    icon: GraduationCap },
+  { label: 'Your Journey',  href: '/journey',        icon: Milestone },
   { label: 'My Bookings',    href: '/my-bookings',    icon: Ticket },
   { label: 'Rate Classes',   href: '/reviews',        icon: Star },
   { label: 'Messages',       href: '/messages',       icon: MessageCircle },
@@ -63,6 +65,8 @@ function SidebarContent({ onClose }: { onClose: () => void }) {
   const { data: user } = useCurrentUser()
   const { data: chatUnread } = useChatUnread(user?.role === 'student')
   const { data: newClasses } = useNewClassesCount()
+  const { data: unread } = useUnreadCount()
+  const setNotificationsOpen = useSheets(st => st.setNotificationsOpen)
   const installOffer = useInstallOffer()
   const [iosHint, setIosHint] = useState(false)
   const displayName    = user?.name ?? 'Account'
@@ -79,7 +83,8 @@ function SidebarContent({ onClose }: { onClose: () => void }) {
   return (
     <>
       {/* ── Logo ─────────────────────────────── */}
-      <div className="flex h-[60px] flex-shrink-0 items-center gap-3 px-4"
+      <span aria-hidden className="mx-auto mt-2.5 block h-[5px] w-11 flex-shrink-0 rounded-full" style={{ background: 'var(--color-lip-strong, #D1D5DB)' }} />
+      <div className="flex h-[52px] flex-shrink-0 items-center gap-3 px-4"
         style={{ borderBottom: '1px solid var(--color-border)' }}>
         <img
           src="/logo-dark.png"
@@ -95,8 +100,8 @@ function SidebarContent({ onClose }: { onClose: () => void }) {
       </div>
 
       {/* ── Nav ──────────────────────────────── */}
-      <nav className="flex flex-1 flex-col gap-0.5 overflow-y-auto px-2 py-4">
-        <p className="mb-1 px-2 text-[10px] font-semibold uppercase tracking-[0.15em]"
+      <nav className="grid min-h-0 flex-1 grid-cols-2 content-start gap-0.5 overflow-y-auto overscroll-contain px-2 py-3">
+        <p className="col-span-2 mb-1 px-2 text-[10px] font-semibold uppercase tracking-[0.15em]"
           style={{ color: 'var(--color-text-muted)' }}>Menu</p>
 
         {navItems.map((item, i) => {
@@ -151,6 +156,18 @@ function SidebarContent({ onClose }: { onClose: () => void }) {
         </button>
 
         <button type="button"
+          onClick={() => { onClose(); setNotificationsOpen(true) }}
+          className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 transition-colors hover:bg-[var(--color-hover)] lg:hidden"
+          style={{ color: 'var(--color-text-muted)' }}>
+          <Bell size={17} strokeWidth={1.8} className="flex-shrink-0" />
+          <span className="whitespace-nowrap text-sm font-medium">Notifications</span>
+          {!!unread && (
+            <span className="ml-auto flex h-5 min-w-5 items-center justify-center rounded-full px-1.5 text-[10px] font-bold text-white"
+              style={{ background: 'var(--color-danger)' }}>{unread > 99 ? '99+' : unread}</span>
+          )}
+        </button>
+
+        <button type="button"
           onClick={cycleTheme}
           aria-label={`${themeLabel} — tap to change`}
           className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 transition-colors hover:bg-[var(--color-hover)] sm:hidden"
@@ -201,7 +218,7 @@ function SidebarContent({ onClose }: { onClose: () => void }) {
           </div>
           {/* Tapping your own name should take you to your account, not sit
               inert next to a bare sign-out icon. */}
-          <Link href="/settings" onClick={onClose} className="min-w-0 flex-1">
+          <Link href="/profile" onClick={onClose} className="min-w-0 flex-1">
             <p className="truncate text-xs font-semibold" style={{ color: 'var(--color-text-primary)' }}>{displayName}</p>
             <p className="truncate text-[10px]" style={{ color: 'var(--color-text-muted)' }}>{displayEmail}</p>
           </Link>
@@ -287,10 +304,12 @@ export function ClientSidebar() {
       {mobileNavOpen && (
           <motion.aside
             key="client-mobile-drawer"
-            initial={{ x: '-100%' }}
-            animate={{ x: 0 }}
-            exit={{ x: '-100%' }}
-            transition={{ type: 'spring', stiffness: 300, damping: 30 }}
+            /* A bottom drawer, as a phone app's menu: it rises from the dock's
+               edge, and a tap outside (or the close button) puts it away. */
+            initial={{ y: '100%' }}
+            animate={{ y: 0 }}
+            exit={{ y: '100%' }}
+            transition={{ type: 'spring', stiffness: 320, damping: 34 }}
             /* 100dvh, NOT h-screen. On iOS Safari 100vh is the LARGE viewport -
                the height the page would have if the toolbars were retracted -
                so an h-screen drawer runs about 85px below the glass. This one
@@ -301,8 +320,8 @@ export function ClientSidebar() {
             role="dialog"
             aria-modal="true"
             aria-label="Main menu"
-            className="fixed left-0 top-0 z-50 flex h-[100dvh] w-[min(280px,85vw)] flex-col overflow-hidden bg-[var(--color-bg-surface)]"
-            style={{ borderRight: '1px solid var(--color-border)' }}>
+            className="fixed inset-x-0 bottom-0 z-50 mx-auto flex max-h-[88dvh] w-full max-w-[560px] flex-col overflow-hidden rounded-t-[28px] bg-[var(--color-bg-surface)] pb-[env(safe-area-inset-bottom)]"
+            style={{ boxShadow: '0 -8px 30px rgba(13,15,26,0.18)' }}>
             <SidebarContent onClose={() => setMobileNav(false)} />
           </motion.aside>
       )}

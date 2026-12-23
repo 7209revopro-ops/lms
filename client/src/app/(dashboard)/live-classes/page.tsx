@@ -576,7 +576,7 @@ export default function LiveClassesPage() {
     <div className="mx-auto max-w-6xl">
       {/* Header */}
       <motion.div initial={{ opacity: 0, y: -8 }} animate={{ opacity: 1, y: 0 }}
-        className="mb-6 flex flex-wrap items-end justify-between gap-4">
+        className="mb-6 hero-teal flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold" style={{ color: 'var(--color-text-primary)', fontFamily: 'Bricolage Grotesque, sans-serif' }}>
             Live Classes

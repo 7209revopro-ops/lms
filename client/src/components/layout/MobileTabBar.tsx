@@ -3,23 +3,25 @@
 /* ─────────────────────────────────────────────────────────────
    Bottom tab bar — phones and tablets (below `lg`), every student page.
    A floating pill like a native app's:
-     Home (My Learning) · Schedule (badge: new classes) · Support ·
-     Notifications (badge: unread; opens the drawer) · More (the menu).
+     Home (My Learning) · Schedule (badge: new classes) · Messages ·
+     Profile · More (the menu; its badge is your unread notifications,
+     which now open from a row inside it).
    Sits above the iPhone home indicator (safe-area inset); the dashboard
    layout reserves the same height at the bottom of the page.
 ───────────────────────────────────────────────────────────── */
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { motion, useReducedMotion } from 'framer-motion'
-import { Home, CalendarDays, LifeBuoy, Bell, Menu } from 'lucide-react'
+import { Home, CalendarDays, MessageCircle, UserRound, Menu } from 'lucide-react'
 import { useUIStore } from '@/store/ui.store'
 import { useSheets } from '@/store/sheets.store'
 import { useUnreadCount, useNewClassesCount } from '@/lib/api/notifications'
 
 const LINKS = [
-  { label: 'Schedule', href: '/class-bookings', icon: CalendarDays },
   { label: 'Home',     href: '/my-learning',    icon: Home },
-  { label: 'Support',  href: '/support',        icon: LifeBuoy },
+  { label: 'Schedule', href: '/class-bookings', icon: CalendarDays },
+  { label: 'Messages', href: '/messages',       icon: MessageCircle },
+  { label: 'Profile',  href: '/profile',        icon: UserRound },
 ] as const
 
 function Badge({ n, tone }: { n: number; tone: string }) {
@@ -37,7 +39,7 @@ export function MobileTabBar() {
   const path = usePathname() ?? '/'
   const reduce = useReducedMotion()
   const { mobileNavOpen, setMobileNav } = useUIStore()
-  const { notificationsOpen, setNotificationsOpen } = useSheets()
+  const { notificationsOpen } = useSheets()
   const { data: unread = 0 } = useUnreadCount()
   const { data: newClasses = 0 } = useNewClassesCount()
   const isActive = (href: string) => path === href || path.startsWith(`${href}/`)
@@ -74,12 +76,8 @@ export function MobileTabBar() {
             </Link>
           )
         })}
-        <button type="button" onClick={() => setNotificationsOpen(true)} className="flex-1 outline-none"
-          aria-label={unread ? `Notifications, ${unread} unread` : 'Notifications'}>
-          {tab(notificationsOpen, Bell, 'Notifications', <Badge n={unread} tone="var(--color-danger)" />)}
-        </button>
         <button type="button" onClick={() => setMobileNav(true)} aria-label="More" aria-expanded={mobileNavOpen} className="flex-1 outline-none">
-          {tab(mobileNavOpen, Menu, 'More')}
+          {tab(mobileNavOpen, Menu, 'More', <Badge n={unread} tone="var(--color-danger)" />)}
         </button>
       </div>
     </nav>

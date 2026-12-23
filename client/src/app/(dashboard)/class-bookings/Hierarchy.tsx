@@ -30,8 +30,10 @@ import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
 import {
   BookOpen, ChevronRight, Globe, Layers, Lock, Users, Clock,
   Share2, Calendar, ArrowLeft, Radio, MapPin, Video, User,
-  CheckCircle2, AlertCircle, X, SlidersHorizontal,
+  CheckCircle2, AlertCircle, X, SlidersHorizontal, Trophy,
 } from 'lucide-react'
+import { courseAccent } from '@/lib/courseAccent'
+import { courseIcon } from '@/components/journey/JourneyMap'
 import type { LiveClass } from '@/lib/api/liveClasses'
 import type { MyBooking } from '@/lib/api/bookings'
 import { titleCase } from '@/lib/titleCase'
@@ -309,14 +311,6 @@ function CourseCard({ node, index, onOpen }: {
 }) {
   const moduleCount = node.modules.length
   const empty       = node.sessionCount === 0
-  /* A thumbnail that fails to load falls back to the branded header. */
-  const [failedSrc, setFailedSrc] = useState<string | null>(null)
-  const cover = node.thumbnailUrl && node.thumbnailUrl !== failedSrc ? node.thumbnailUrl : null
-  const skin = useMemo(
-    () => moduleSkin(node.id, node.title, moduleHash(node.id || node.title) % 6, node.program ?? 'delta'),
-    [node.id, node.title, node.program],
-  )
-
   /* The journey (already loaded for the page) knows the course's level and
      how many of ALL its modules are open; the catalogue only knows modules
      that have classes. */
@@ -353,77 +347,63 @@ function CourseCard({ node, index, onOpen }: {
     nextLabel ? `, next ${nextLabel}` : '',
   ].join('')
 
+  /* A course as a bright card with a drawn emblem, as in the app: no photo, so
+     every course looks finished, whatever pictures it has. Its colour is its
+     own, the same every time. The whole card is the button. */
+  const hue = empty ? { face: '#64748B', lip: '#475569' } : courseAccent(node.id || node.title)
+  const Icon = courseIcon(`${node.title} ${node.program ?? ''}`)
+  const programme = node.program ? titleCase(node.program.replace('4x-trading', 'Forex').replace(/-/g, ' ')) : null
+  const pills: { icon: typeof Layers; text: string }[] = [
+    { icon: Layers, text: `${open}/${total} modules open` },
+    ...(!empty ? [{ icon: Calendar, text: `${week} this week` }] : []),
+    ...(nextLabel ? [{ icon: Clock, text: nextLabel }] : []),
+  ]
   return (
     <motion.button type="button" onClick={onOpen}
-      {...cardHover}
       initial={{ opacity: 0, y: 16 }}
       animate={{ opacity: 1, y: 0, transition: { ...spring, delay: Math.min(index, 11) * 0.04 } }}
-      style={CARD}
       aria-label={label}
-      className="dm group flex h-full w-full min-w-0 flex-col overflow-hidden rounded-2xl sm:rounded-[20px] bg-[var(--color-bg-surface)] text-left outline-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[color:var(--color-primary-on-surface,var(--color-primary))]">
-      {/* ── the photo, clean: only two small badges on it ── */}
-      <div className="relative aspect-video w-full flex-shrink-0 overflow-hidden" style={{ background: skin.wash }}>
-        <div className="absolute inset-0 transition-transform duration-500 group-hover:scale-105">
-          {cover ? (
-            <img src={cover} alt="" loading="lazy" decoding="async" draggable={false}
-              onError={() => setFailedSrc(cover)} className="h-full w-full object-cover" />
-          ) : (
-            <ModuleGeometry skin={skin} />
-          )}
-        </div>
-        <div className="absolute left-1.5 right-1.5 top-1.5 flex items-start justify-between gap-1 sm:left-2.5 sm:right-2.5 sm:top-2.5">
-          <span className="rounded-full px-2 py-0.5 text-[10px] font-bold shadow-sm sm:px-2.5 sm:py-1 sm:text-[11px]" style={{ background: 'rgba(255,255,255,0.95)', color: '#0C447C' }}>
-            {empty ? 'No sessions' : week ? `${week} this week` : plural(node.sessionCount, 'session')}
+      className="dm chunky group relative flex h-full w-full min-w-0 flex-col gap-3.5 overflow-hidden rounded-[28px] p-[18px] text-left outline-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"
+      style={{ background: hue.face, '--lip': hue.lip, boxShadow: `0 6px 0 ${hue.lip}`, border: 0 } as React.CSSProperties}>
+      <span aria-hidden className="absolute -right-6 -top-8 flex h-[190px] w-[190px] items-center justify-center rounded-full" style={{ background: 'rgba(255,255,255,0.12)' }}>
+        <span className="flex h-[136px] w-[136px] items-center justify-center rounded-full" style={{ background: 'rgba(255,255,255,0.16)' }}>
+          <span className="journey-float flex h-[84px] w-[84px] items-center justify-center rounded-full bg-white" style={{ borderBottom: '5px solid rgba(0,0,0,0.14)' }}>
+            <Icon size={38} color={hue.face} strokeWidth={2.4} />
           </span>
-          {jl ? (
-            <span className="rounded-full px-2 py-0.5 text-[10px] font-bold shadow-sm sm:px-2.5 sm:py-1 sm:text-[11px]" style={{ background: '#0ECC8E', color: '#04342C' }}><span className="sm:hidden">L{jl.level}</span><span className="hidden sm:inline">Level {jl.level}</span></span>
-          ) : node.shared ? (
-            <span className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold shadow-sm sm:px-2.5 sm:py-1 sm:text-[11px]" style={{ background: 'rgba(255,255,255,0.95)', color: '#3C3489' }}>
-              <Share2 size={10} strokeWidth={2.5} /><span className="hidden sm:inline">Shared</span>
-            </span>
-          ) : null}
-        </div>
-      </div>
-
-      {/* ── the course, in dark type (compact: two cards per row on phones) ── */}
-      <div className="flex flex-1 flex-col gap-2 p-3 sm:gap-2.5 sm:p-4">
-        <div>
-          <h3 className="line-clamp-2 text-[13.5px] font-bold leading-tight sm:text-[15px] sm:leading-snug" style={{ color: 'var(--color-text-primary)' }}>
-            {titleCase(node.title)}
-          </h3>
-          <p className="mt-0.5 truncate text-[11px] font-medium sm:mt-1 sm:text-[12.5px]" style={{ color: 'var(--color-text-secondary)' }}>
-            {plural(total, 'module')}{node.program ? ` · ${titleCase(node.program.replace('4x-trading', 'Forex').replace(/-/g, ' '))}` : ''}
-          </p>
-        </div>
-
-        <div>
-          <div className="flex items-center justify-between text-[10.5px] font-semibold sm:text-[12px]" style={{ color: 'var(--color-text-secondary)' }}>
-            <span><span className="sm:hidden">Open</span><span className="hidden sm:inline">Modules open</span></span>
-            <span style={{ color: 'var(--color-text-primary)' }}>{open}/{total}</span>
-          </div>
-          <div className="mt-1 h-1.5 w-full overflow-hidden rounded-full sm:mt-1.5 sm:h-2" style={{ background: 'var(--color-bg-inset)' }}>
-            <div className="h-full rounded-full" style={{ width: `${total ? Math.round((open / total) * 100) : 0}%`, background: 'var(--color-primary)' }} />
-          </div>
-        </div>
-
-        {nextLabel && (
-          <div className="flex items-start gap-1.5 rounded-xl px-2 py-1.5 sm:items-center sm:gap-2 sm:px-3 sm:py-2" style={{ background: 'var(--color-primary-light)' }}>
-            <Clock size={13} strokeWidth={2.25} className="mt-px flex-shrink-0 sm:mt-0" style={{ color: 'var(--color-primary-on-surface, var(--color-primary))' }} />
-            <span className="text-[11px] font-semibold leading-tight sm:text-[12.5px]" style={{ color: 'var(--color-text-primary)' }}>
-              <span className="hidden sm:inline">Next class: </span>{nextLabel}
-            </span>
-          </div>
-        )}
-
-        <span aria-hidden
-          className="mt-auto flex w-full items-center justify-center gap-1 rounded-xl py-2 text-[12px] font-bold transition-opacity group-hover:opacity-90 sm:gap-1.5 sm:py-2.5 sm:text-[13px]"
-          style={empty
-            ? { background: 'var(--color-bg-inset)', color: 'var(--color-text-muted)', border: '1px solid var(--color-border)' }
-            : { background: 'var(--color-primary)', color: '#fff', boxShadow: '0 2px 8px rgba(0,87,184,0.25)' }}>
-          {empty ? <><span className="sm:hidden">No classes</span><span className="hidden sm:inline">Nothing scheduled</span></> : <><span className="sm:hidden">View</span><span className="hidden sm:inline">View modules</span></>}
-          {!empty && <ChevronRight size={14} strokeWidth={2.5} className="transition-transform duration-300 group-hover:translate-x-0.5" />}
         </span>
-      </div>
+      </span>
+
+      <span className="relative flex flex-wrap gap-1.5 pr-[110px]">
+        <span className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-bold text-white" style={{ background: 'rgba(255,255,255,0.22)' }}>
+          {!empty && week > 0 && <span className="h-[7px] w-[7px] rounded-full" style={{ background: '#8ED0A8' }} />}
+          {empty ? 'No sessions' : week ? 'Live this week' : plural(node.sessionCount, 'session')}
+        </span>
+        {jl ? (
+          <span className="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-bold" style={{ background: '#FCD34D', color: '#7C2D12' }}><Trophy size={12} />Level {jl.level}</span>
+        ) : node.shared ? (
+          <span className="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-bold text-white" style={{ background: 'rgba(255,255,255,0.22)' }}><Share2 size={11} strokeWidth={2.5} />Shared</span>
+        ) : null}
+      </span>
+
+      <span className="relative block min-h-[62px] pr-[110px]">
+        {programme && <span className="block text-xs font-bold uppercase" style={{ letterSpacing: 1, color: 'rgba(255,255,255,0.8)' }}>{programme}</span>}
+        <span className="line-clamp-3 block text-2xl leading-7 text-white" style={{ fontFamily: 'var(--font-display)', fontWeight: 700 }}>{titleCase(node.title)}</span>
+      </span>
+
+      <span className="relative flex flex-wrap gap-1.5">
+        {pills.map((p, k) => (
+          <span key={k} className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1.5 text-xs font-semibold text-white" style={{ background: 'rgba(255,255,255,0.18)' }}>
+            <p.icon size={13} />{p.text}
+          </span>
+        ))}
+      </span>
+
+      {/* Drawn as a chunky white button (the whole card is what is pressed). */}
+      <span aria-hidden className="relative mt-auto flex w-full items-center justify-center gap-1.5 rounded-2xl bg-white py-3 text-[15px] font-bold uppercase"
+        style={{ letterSpacing: 0.6, color: hue.face, borderBottom: '4px solid rgba(0,0,0,0.15)' }}>
+        {empty ? 'Nothing scheduled' : 'View classes'}
+        {!empty && <ChevronRight size={17} strokeWidth={2.6} className="transition-transform duration-300 group-hover:translate-x-0.5" />}
+      </span>
     </motion.button>
   )
 }
@@ -1987,7 +1967,7 @@ export function Hierarchy({
           title={q ? 'No courses match' : 'No upcoming sessions'}
           body={q ? 'Try a different search term.' : 'When classes are scheduled for your courses they will appear here.'} />
       ) : (
-        <div className="grid grid-cols-2 gap-2.5 sm:gap-4 lg:grid-cols-3 xl:grid-cols-4">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
           {visibleCourses.map((c, i) => (
             <CourseCard key={c.id || 'unassigned'} node={c} index={i}
               onOpen={() => onNavigate(c.id, null)} />
