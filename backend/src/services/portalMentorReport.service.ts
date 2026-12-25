@@ -47,6 +47,10 @@ type Day = {
   classesCancelledByMentor: number; classesCancelledUnclassified: number
   /** Program classes held, and their bookings attended / missed (the rest is regular classes). */
   programHeld: number; programAttended: number; programMissed: number
+  /** Program classes scheduled (not cancelled) and cancelled. */
+  programClasses: number; programCancelled: number
+  /** Classes marked with a Program that no longer exists: which kind they were isn't known. Inside the program figures too. */
+  unknownClasses: number; unknownHeld: number; unknownAttended: number; unknownMissed: number
   /** Class assignments sent in the dates (by when sent): reviewed, due (reviewed, or waiting over 24 hours), hours to review. */
   assignmentsSubmitted: number; assignmentsReviewed: number; assignmentsDue: number; reviewHoursSum: number; reviewsTimed: number
   /** Meetings over and not cancelled; booked by CS Portal (askOutcome) or by the mentor themselves; called off by the mentor. */
@@ -58,7 +62,8 @@ const blank = (): Day => ({
   classes: 0, held: 0, classesCancelled: 0, bookings: 0, bookingsCancelled: 0, attended: 0, missed: 0, meetings: 0, meetingsCancelled: 0,
   mCoursePitch: 0, mOverview: 0, mOther: 0, mCourseUpgrade: 0, mOverallAssessment: 0, mNone: 0, lateJoins: 0, lateMinutes: 0, notJoined: 0, reviews: 0, ratingSum: 0,
   lowRatings: 0, r1: 0, r2: 0, r3: 0, r4: 0, r5: 0,
-  classesCancelledByMentor: 0, classesCancelledUnclassified: 0, programHeld: 0, programAttended: 0, programMissed: 0,
+  classesCancelledByMentor: 0, classesCancelledUnclassified: 0, programHeld: 0, programAttended: 0, programMissed: 0, programClasses: 0, programCancelled: 0,
+  unknownClasses: 0, unknownHeld: 0, unknownAttended: 0, unknownMissed: 0,
   assignmentsSubmitted: 0, assignmentsReviewed: 0, assignmentsDue: 0, reviewHoursSum: 0, reviewsTimed: 0,
   meetingsHeld: 0, meetingsHeldCs: 0, meetingsHeldOwn: 0, meetingsCancelledByMentor: 0,
   reportsDue: 0, reportsOnTime: 0, reportsFilled: 0, meetingsInterested: 0,
@@ -74,7 +79,7 @@ export async function mentorReportForPortal(q: { from?: unknown; to?: unknown; e
   const emails = typeof q.emails === 'string' && q.emails.trim()
     ? [...new Set(q.emails.split(',').map(e => e.trim().toLowerCase()).filter(Boolean))] : null
 
-  const { UserModel, LiveClassModel, ClassBookingModel, MentorMeetingModel, InstructorReviewModel, ClassAssignmentModel } = await import('@/models/schema.ts')
+  const { UserModel, LiveClassModel, ClassBookingModel, MentorMeetingModel, InstructorReviewModel, ClassAssignmentModel, ProgramModel } = await import('@/models/schema.ts')
   // Only these instructors when the portal names them (a chief's team); otherwise everyone who taught, met or was reviewed.
   const named = emails
     ? await UserModel.find({ email: { $in: emails } }, { name: 1, email: 1 }).lean() as any[]
@@ -124,18 +129,25 @@ export async function mentorReportForPortal(q: { from?: unknown; to?: unknown; e
     if (!d) days.set(day, d = blank())
     return d
   }
+  const programIds = [...new Set(classes.filter(c => c.programId).map(c => String(c.programId)))]
+  const known = new Set((programIds.length ? await ProgramModel.find({ _id: { $in: programIds } }, { _id: 1 }).lean() as any[] : []).map(p => String(p._id)))
+  const lost = (c: any) => !!c.programId && !known.has(String(c.programId))
   for (const c of classes) {
     const d = cell(c.instructorId, c.scheduledStart)
     if (c.status === 'cancelled') {
       d.classesCancelled++
+      if (c.programId) d.programCancelled++
       if (c.cancelCause === 'mentor') d.classesCancelledByMentor++
       else if (!c.cancelCause) d.classesCancelledUnclassified++
       continue
     }
     d.classes++
+    if (c.programId) d.programClasses++
+    if (lost(c)) d.unknownClasses++
     if (c.status === 'ended' || c.status === 'live' || c.startedAt) {
       d.held++
       if (c.programId) d.programHeld++
+      if (lost(c)) d.unknownHeld++
     }
     const join = joinOf(c)
     if (join.state === 'late') { d.lateJoins++; d.lateMinutes += join.lateMins }
@@ -154,8 +166,8 @@ export async function mentorReportForPortal(q: { from?: unknown; to?: unknown; e
     const d = cell(c.instructorId, c.scheduledStart)
     d.bookings += b.n
     if (b._id.s === 'cancelled') d.bookingsCancelled += b.n
-    else if (b._id.s === 'attended') { d.attended += b.n; if (c.programId) d.programAttended += b.n }
-    else if (b._id.s === 'missed') { d.missed += b.n; if (c.programId) d.programMissed += b.n }
+    else if (b._id.s === 'attended') { d.attended += b.n; if (c.programId) d.programAttended += b.n; if (lost(c)) d.unknownAttended += b.n }
+    else if (b._id.s === 'missed') { d.missed += b.n; if (c.programId) d.programMissed += b.n; if (lost(c)) d.unknownMissed += b.n }
   }
   const now = Date.now()
   for (const a of assignments) {

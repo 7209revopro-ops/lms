@@ -463,6 +463,18 @@ router.get('/pending', wrap(async (req, res) => {
   sendSuccess(res, await pendingForPortal(), 'Pending')
 }))
 
+/* Support tickets as facts (2026-12-26, portalTicketFacts.service.ts): when each was opened and first answered by a
+   person, and its state now — ids and moments, no subject, message, name or address. ?from=&to= (days, Dubai),
+   &cursor=, &limit=. For Root's performance system. Read only. The Root portal's alone. */
+router.get('/ticket-facts', wrap(async (req, res) => {
+  if (req.caller !== 'portal') {
+    sendError(res, 'FORBIDDEN', 'Only the Root portal reads ticket facts', 403)
+    return
+  }
+  const { ticketFactsForPortal } = await import('@/services/portalTicketFacts.service.ts')
+  sendSuccess(res, await ticketFactsForPortal(req.query), 'Ticket facts')
+}))
+
 /* Students (2026-10-29, portalStudentReport.service.ts): the dates' bookings, the most-booked students and classes,
    who attended fully, and the non-active students by CS — for the Root portal's Reports → Students. Read only. The
    Root portal's alone: it lists students across both academies. */
