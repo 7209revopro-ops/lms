@@ -14,11 +14,11 @@ import { courseAccent } from '@/lib/courseAccent'
 import { Dee } from '@/components/ui/Dee'
 import Spinner from '@/components/ui/Spinner'
 
-type Tone = 'done' | 'live' | 'next' | 'locked'
-type Stop = { id: string; title: string; badge: string; tone: Tone; icon: LucideIcon; progress?: number; flag?: string; label: string }
+type Tone = 'done' | 'live' | 'open' | 'next' | 'quiet' | 'locked'
+export type Stop = { id: string; title: string; badge: string | null; tone: Tone; icon: LucideIcon; progress?: number; note?: string; flag?: string; label: string }
 type Theme = { kind: 'meadow' | 'desert' | 'ice' | 'night'; sky: [string, string]; hill: string; hill2: string; road: string; edge: string; dash: string; tree: string; leaf: string; trunk: string; rock: string }
 
-const THEMES: Theme[] = [
+export const THEMES: Theme[] = [
   { kind: 'meadow', sky: ['#8FDD9F', '#55C476'], hill: '#6FCF88', hill2: '#A9E8B5', road: '#FBEBC2', edge: '#C9A55C', dash: '#E6CC90', tree: '#228B4A', leaf: '#4DBF72', trunk: '#8A5A33', rock: '#8FA3A0' },
   { kind: 'desert', sky: ['#FBDFA2', '#F0BC62'], hill: '#F3C877', hill2: '#FFEBC0', road: '#FFF7E3', edge: '#C98F3C', dash: '#EFD49C', tree: '#2F8F58', leaf: '#5DBB81', trunk: '#2F8F58', rock: '#C4803F' },
   { kind: 'ice', sky: ['#BFE9FF', '#74C4EE'], hill: '#9AD6F5', hill2: '#E4F6FF', road: '#FFFFFF', edge: '#7FB2D6', dash: '#CBE4F4', tree: '#2F7FB6', leaf: '#F1FAFF', trunk: '#6B5B4B', rock: '#9DBDD3' },
@@ -128,8 +128,9 @@ function StopButton({ stop: l, hue, x, y, side, guide, selected, onPress }: {
   stop: Stop; hue: { face: string; lip: string }; x: number; y: number; side: 'left' | 'right'; guide: boolean; selected: boolean; onPress: () => void
 }) {
   const reduce = useReducedMotion()
-  const [face, lip] = l.tone === 'done' ? ['#10B981', '#047857'] : l.tone === 'live' ? [hue.face, hue.lip] : l.tone === 'next' ? ['#F59E0B', '#B45309'] : ['#D5DAE3', '#9AA3B2']
-  const dim = l.tone === 'locked', W = 190, H = NODE + 14
+  const [face, lip] = l.tone === 'done' ? ['#10B981', '#047857'] : l.tone === 'live' || l.tone === 'open' ? [hue.face, hue.lip] : l.tone === 'next' ? ['#F59E0B', '#B45309']
+    : l.tone === 'quiet' ? ['#EEF1F6', '#B7C0CE'] : ['#D5DAE3', '#9AA3B2']
+  const dim = l.tone === 'locked' || l.tone === 'quiet', W = 190, H = NODE + 14
   return (
     <div style={box({ left: x - W / 2, top: y - H / 2, width: W, display: 'flex', flexDirection: 'column', alignItems: 'center', zIndex: selected ? 3 : 2 })}>
       {guide && <span style={box({ top: -26, [side === 'left' ? 'right' : 'left']: W / 2 + NODE / 2 + 4 })}><Dee size={98} /></span>}
@@ -159,10 +160,11 @@ function StopButton({ stop: l, hue, x, y, side, guide, selected, onPress }: {
           <span aria-hidden style={box({ top: 7, left: 14, width: 30, height: 13, borderRadius: 8, background: 'rgba(255,255,255,0.28)', transform: 'rotate(-18deg)' })} />
           <l.icon size={32} color={dim ? '#7B8494' : '#fff'} strokeWidth={2.6} fill={l.icon === Play || l.icon === Star ? (dim ? '#7B8494' : '#fff') : 'none'} />
         </button>
-        <span aria-hidden className="tabular-nums" style={box({ right: 2, top: 0, minWidth: 26, height: 26, padding: '0 6px', borderRadius: 13, display: 'flex', alignItems: 'center', justifyContent: 'center', background: '#fff', border: `2px solid ${lip}`, fontWeight: 700, fontSize: 12.5, color: lip })}>{l.badge}</span>
+        {l.badge !== null && <span aria-hidden className="tabular-nums" style={box({ right: 2, top: 0, minWidth: 26, height: 26, padding: '0 6px', borderRadius: 13, display: 'flex', alignItems: 'center', justifyContent: 'center', background: '#fff', border: `2px solid ${lip}`, fontWeight: 700, fontSize: 12.5, color: lip })}>{l.badge}</span>}
       </div>
       <div className="mt-0.5 flex flex-col items-center gap-1 rounded-xl bg-white px-2.5 py-1.5" style={{ maxWidth: W - 8, borderBottom: '3px solid rgba(0,0,0,0.14)' }}>
         <span className="line-clamp-2 text-center text-[12.5px] font-bold leading-4" style={{ color: dim ? '#6B7280' : '#1F2937' }}>{l.title}</span>
+        {l.note && <span className="text-center text-[11px] font-semibold leading-3" style={{ color: '#6B7280' }}>{l.note}</span>}
         {l.progress !== undefined && (
           <span className="block h-[7px] w-[84px] overflow-hidden rounded-full" style={{ background: '#E5E7EB' }}>
             <span className="block h-full rounded-full" style={{ width: `${Math.max(4, Math.min(100, l.progress))}%`, background: 'linear-gradient(90deg,#3EC4D6,#8ED0A8)' }} />
@@ -174,7 +176,7 @@ function StopButton({ stop: l, hue, x, y, side, guide, selected, onPress }: {
 }
 
 /** One programme's land. */
-function Land({ w, lead = 0, stops, hue, label, count, th, from, here, chosen, onPick }: {
+export function Land({ w, lead = 0, stops, hue, label, count, th, from, here, chosen, onPick }: {
   w: number; lead?: number; stops: Stop[]; hue: { face: string; lip: string }; label: string; count: string; th: Theme; from?: string; here?: string; chosen?: string; onPick: (id: string) => void
 }) {
   const cx = w / 2, top = lead + 196
@@ -247,7 +249,7 @@ function Land({ w, lead = 0, stops, hue, label, count, th, from, here, chosen, o
   )
 }
 
-const GLASS = { border: '1.5px solid rgba(255,255,255,0.4)', background: 'rgba(0,24,66,0.5)', backdropFilter: 'blur(8px)' } as const
+export const GLASS = { border: '1.5px solid rgba(255,255,255,0.4)', background: 'rgba(0,24,66,0.5)', backdropFilter: 'blur(8px)' } as const
 
 function Close({ onClose }: { onClose: () => void }) {
   return (

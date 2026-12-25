@@ -6,6 +6,7 @@ import { X, Send, Sparkles, Bot, User, RotateCcw } from 'lucide-react'
 import { usePathname } from 'next/navigation'
 import { useAIChat, type ChatMessage } from '@/lib/api/ai'
 import Spinner from '@/components/ui/Spinner'
+import { useIsMobile } from '@/hooks/useIsMobile'
 
 /* ─── Context extraction from URL ───────────────────── */
 function useAIContext(): { lessonId?: string; courseSlug?: string } {
@@ -57,6 +58,9 @@ interface AIChatPanelProps {
 }
 
 export function AIChatPanel({ open, onClose }: AIChatPanelProps) {
+  /* On a phone the panel is a drawer that rises from the bottom; on wider
+     screens it stays a column on the right. */
+  const phone = useIsMobile(640)
   const [history, setHistory] = useState<ChatMessage[]>([])
   const [input,   setInput]   = useState('')
   const bottomRef = useRef<HTMLDivElement>(null)
@@ -133,11 +137,12 @@ export function AIChatPanel({ open, onClose }: AIChatPanelProps) {
       {open && (
           <motion.div
             key="ai-panel"
-            className="fixed right-0 top-0 bottom-0 z-50 flex flex-col bg-[var(--color-bg-surface)] w-full sm:w-[380px]"
-            style={{ borderLeft: '1px solid var(--color-border)', boxShadow: '-8px 0 32px rgba(0,0,0,0.10)' }}
-            initial={{ x: '100%' }} animate={{ x: 0 }} exit={{ x: '100%' }}
+            className="fixed bottom-0 right-0 z-50 flex h-[90dvh] w-full flex-col overflow-hidden rounded-t-[28px] bg-[var(--color-bg-surface)] sm:top-0 sm:h-auto sm:w-[380px] sm:rounded-none"
+            style={phone ? { boxShadow: '0 -8px 30px rgba(13,15,26,0.18)' } : { borderLeft: '1px solid var(--color-border)', boxShadow: '-8px 0 32px rgba(0,0,0,0.10)' }}
+            initial={phone ? { y: '100%' } : { x: '100%' }} animate={{ x: 0, y: 0 }} exit={phone ? { y: '100%' } : { x: '100%' }}
             transition={{ type: 'spring', stiffness: 320, damping: 32 }}>
 
+            <span aria-hidden className="mx-auto mt-2.5 block h-[5px] w-11 flex-shrink-0 rounded-full sm:hidden" style={{ background: 'var(--color-lip-strong, #D1D5DB)' }} />
             {/* Header */}
             <div className="flex items-center gap-3 px-4 py-3.5 flex-shrink-0"
               style={{ borderBottom: '1px solid var(--color-border)' }}>

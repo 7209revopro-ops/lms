@@ -1652,7 +1652,7 @@ export default function ClassBookingsPage() {
 
         {/* ─── HERO ─────────────────────────────────────────────── */}
         {/* The catalogue wears the app's Schedule header; the dated list keeps its own. */}
-        {isTree&&<ScheduleHero/>}
+        {isTree&&!hCourse&&<ScheduleHero/>}
         <motion.div initial={{opacity:0,y:-12}} animate={{opacity:1,y:0}}
           transition={{type:'spring',stiffness:280,damping:26}} className="mb-5 hero-teal" style={isTree?{display:'none'}:undefined}>
           <div className="flex flex-wrap items-start justify-between gap-3">

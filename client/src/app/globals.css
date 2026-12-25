@@ -473,3 +473,10 @@ main .hero-teal:is(.mb-5, .mb-6, .mb-8):has(h1) :is(button, a)[class*='rounded']
 }
 @keyframes pop-sheet-up { from { translate: 0 100%; } }
 @media (prefers-reduced-motion: reduce) { .pop-sheet { animation: none; } }
+
+/* A map that sits under other things on its page (a course's modules, below the
+   schedule's search) keeps its place: no pull up to the top edge. */
+@media (max-width: 639px) { .journey-map.journey-map--inline { margin: 0 -16px; border-radius: 0; } }
+/* The day tiles and the class cards on a course's pages. */
+.day-tile { transition: transform .12s; }
+.day-tile:active { transform: translateY(3px); border-bottom-width: 1px !important; }

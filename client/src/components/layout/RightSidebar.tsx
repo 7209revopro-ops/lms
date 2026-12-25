@@ -18,6 +18,7 @@ import Spinner from '@/components/ui/Spinner'
 import { titleCase } from '@/lib/titleCase'
 import { AvatarImg } from '@/components/ui/AvatarImg'
 import { useJoinClock } from '@/hooks/useJoinClock'
+import { useIsMobile } from '@/hooks/useIsMobile'
 import JoinMeetButton from '@/components/live-classes/JoinMeetButton'
 
 /* ── Helpers ──────────────────────────────────────────── */
@@ -72,6 +73,8 @@ function Divider() {
 ───────────────────────────────────────────────────── */
 export function RightSidebar() {
   const { rightPanelOpen, setRightPanel } = useUIStore()
+  /* Below the desktop width the panel is a drawer that rises from the bottom. */
+  const sheet = useIsMobile(1024)
 
   /* Below `lg` this panel is an overlay sheet, not a docked column, and the
      open/closed flag is persisted — so a user who left it open on their
@@ -134,7 +137,7 @@ export function RightSidebar() {
       {rightPanelOpen && (
           <motion.div
             key="right-backdrop"
-            className="fixed inset-0 z-20 bg-black/30 lg:hidden"
+            className="fixed inset-0 z-40 bg-black/40 lg:hidden"
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
@@ -145,24 +148,25 @@ export function RightSidebar() {
       {rightPanelOpen && (
           <motion.aside
             key="right-panel"
-            initial={{ x: 340, opacity: 0 }}
-            animate={{ x: 0, opacity: 1 }}
-            exit={{ x: 340, opacity: 0 }}
+            initial={sheet ? { y: '100%', opacity: 1 } : { x: 340, opacity: 0 }}
+            animate={{ x: 0, y: 0, opacity: 1 }}
+            exit={sheet ? { y: '100%', opacity: 1 } : { x: 340, opacity: 0 }}
             transition={{ type: 'spring', stiffness: 320, damping: 32 }}
             /* Offsets read the header token rather than repeating its value:
                hardcoded 100px here left the panel's first 13px tucked behind
                the header once the header grew. */
             /* dvh on mobile for the same reason as the nav drawer; the lg rule
                keeps vh, because a desktop viewport has no retracting toolbar. */
-            className="fixed right-0 top-0 z-30 flex h-[100dvh] w-[min(320px,100vw)] flex-col lg:z-20 lg:top-[var(--app-header-h)] lg:h-[calc(100vh-var(--app-header-h))]"
+            className="fixed inset-x-0 bottom-0 z-50 mx-auto flex max-h-[85dvh] w-full max-w-[560px] flex-col overflow-hidden rounded-t-[28px] pb-[env(safe-area-inset-bottom)] lg:inset-x-auto lg:bottom-auto lg:right-0 lg:z-20 lg:mx-0 lg:max-h-none lg:w-[320px] lg:max-w-none lg:rounded-none lg:pb-0 lg:top-[var(--app-header-h)] lg:h-[calc(100vh-var(--app-header-h))]"
             style={{
               background: 'var(--color-bg-inset)',
-              borderLeft: '1px solid var(--color-border)',
-              boxShadow: '-6px 0 20px rgba(13,15,26,0.05)',
+              borderLeft: sheet ? undefined : '1px solid var(--color-border)',
+              boxShadow: sheet ? '0 -8px 30px rgba(13,15,26,0.18)' : '-6px 0 20px rgba(13,15,26,0.05)',
             }}>
+            <span aria-hidden className="mx-auto mt-2.5 block h-[5px] w-11 flex-shrink-0 rounded-full lg:hidden" style={{ background: 'var(--color-lip-strong, #D1D5DB)' }} />
 
             {/* Scrollable area */}
-            <div className="flex flex-col gap-0 overflow-y-auto scrollbar-none">
+            <div className="flex min-h-0 flex-col gap-0 overflow-y-auto overscroll-contain scrollbar-none">
 
               {/* ── Profile card ─────────────────────── */}
               <div
