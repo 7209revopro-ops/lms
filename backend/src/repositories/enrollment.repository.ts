@@ -14,9 +14,20 @@ export class EnrollmentRepository extends BaseRepository<IEnrollment> {
     return EnrollmentModel.findOne({ userId, courseId }).exec()
   }
 
+  /* The enrolment that lets the student into the course: any but a dropped one (2026-12-25 — a refunded
+     enrolment is dropped by finance, and a dropped student opens no lesson, exam, quiz, assignment or
+     discussion). findByUserCourse stays status-blind for the enrol paths, which must not make a second row. */
+  async findAccessByUserCourse(
+    userId: string | Types.ObjectId,
+    courseId: string | Types.ObjectId,
+  ): Promise<IEnrollment | null> {
+    return EnrollmentModel.findOne({ userId, courseId, status: { $ne: 'dropped' } }).exec()
+  }
+
+  /* My Learning: dropped enrolments are not listed (2026-12-25). */
   async listForUser(userId: string | Types.ObjectId): Promise<IEnrollment[]> {
     return EnrollmentModel
-      .find({ userId })
+      .find({ userId, status: { $ne: 'dropped' } })
       .sort({ updatedAt: -1 })
       .populate({
         path: 'courseId',

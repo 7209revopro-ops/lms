@@ -27,7 +27,7 @@ router.get('/lessons/:lessonId', authenticate, requireRegistrationComplete, asyn
     if (assignment && req.user!.role === 'student') {
       const { EnrollmentRepository } = await import('@/repositories/enrollment.repository.ts')
       const enrolled = await new EnrollmentRepository()
-        .findByUserCourse(req.user!.id, assignment.courseId.toString())
+        .findAccessByUserCourse(req.user!.id, assignment.courseId.toString())
       if (!enrolled) {
         res.status(403).json({
           success: false,

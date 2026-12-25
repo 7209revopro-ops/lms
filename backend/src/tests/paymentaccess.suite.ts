@@ -9,6 +9,8 @@
      C. a module added to the course keeps part-payers to their half: the new
         one is locked past the half, and the half grows when it should;
      D. enrolments the rule does not govern are never touched.
+     E. a finance cancellation drops the invoice's enrolments, and its undo
+        puts back only those (services/financeCancellation.service.ts).
 
    The finance → LMS round trip is proven from the finance side
    (finance-delta scripts/lms-provision-e2e.sh); this is the LMS half.
@@ -109,6 +111,46 @@ await EnrollmentModel.updateOne({ _id: ananya._id }, { $addToSet: { blockedLesso
 r = await raisePaymentAccess(ananya._id, 'paid')
 check('paid in full: every module open, including one an admin had locked', r?.changed === true && await blocked(ananya._id) === '')
 check('...and it stays paid', (await EnrollmentModel.findById(ananya._id).lean())?.paymentAccess?.status === 'paid')
+
+step('E. Finance cancels the invoice, and undoes it (2026-12-25)')
+const { applyFinanceCancellation } = await import('@/services/financeCancellation.service.ts')
+const status = async (id: unknown) => (await EnrollmentModel.findById(id).lean())?.status
+const mark = async (id: unknown) => (await EnrollmentModel.findById(id).lean())?.financeCancellation ?? null
+// A bundle: its first course under the invoice, a second under `<invoice>:<slug>`; plus one somebody else dropped.
+const bundleFirst  = await enrol('bundle-first@paymentaccess.test')
+const bundleSecond = await enrol('bundle-second@paymentaccess.test')
+const otherDrop    = await enrol('other-drop@paymentaccess.test')
+await applyInitialPaymentAccess(bundleFirst._id,  course._id, 'paid', 'inv-bundle')
+await applyInitialPaymentAccess(bundleSecond._id, course._id, 'paid', 'inv-bundle:second-course')
+await applyInitialPaymentAccess(otherDrop._id,    course._id, 'paid', 'inv-bundle:third-course')
+await EnrollmentModel.updateOne({ _id: otherDrop._id }, { $set: { status: 'dropped' } })
+
+check('unknown invoice: null (404)', await applyFinanceCancellation('inv-nobody', true) === null)
+let c = await applyFinanceCancellation('inv-bundle', true)
+check('cancel drops the invoice\'s active enrolments, bundle included', c?.changed === 2
+  && await status(bundleFirst._id) === 'dropped' && await status(bundleSecond._id) === 'dropped', JSON.stringify(c))
+check('...each marked with the status it had', (await mark(bundleFirst._id))?.prevStatus === 'active')
+check('...the one somebody else dropped is not marked', await mark(otherDrop._id) === null)
+check('...another invoice\'s enrolment is untouched', await status(rahul._id) === 'active' && await mark(rahul._id) === null)
+check('...an invoice id that only starts the same is untouched',
+  (await applyFinanceCancellation('inv-bundl', true)) === null)
+c = await applyFinanceCancellation('inv-bundle', true)
+check('cancel again changes nothing', c?.changed === 0)
+// F. A dropped enrolment opens nothing (2026-12-25): every lesson/exam/quiz/assignment gate asks findAccessByUserCourse.
+const { EnrollmentRepository } = await import('@/repositories/enrollment.repository.ts')
+const enrollRepo = new EnrollmentRepository()
+const dropped = await EnrollmentModel.findById(bundleFirst._id).lean()
+check('dropped: no access to the course', await enrollRepo.findAccessByUserCourse(dropped!.userId, dropped!.courseId) === null)
+check('...but the enrol paths still see the row (no second one made)', (await enrollRepo.findByUserCourse(dropped!.userId, dropped!.courseId)) !== null)
+check('...and My Learning does not list it', (await enrollRepo.listForUser(dropped!.userId)).length === 0)
+check('an active enrolment still has access', (await enrollRepo.findAccessByUserCourse(rahul.userId, rahul.courseId)) !== null)
+c = await applyFinanceCancellation('inv-bundle', false)
+check('undo puts both back', c?.changed === 2
+  && await status(bundleFirst._id) === 'active' && await status(bundleSecond._id) === 'active'
+  && await mark(bundleFirst._id) === null, JSON.stringify(c))
+check('...and leaves the one somebody else dropped dropped', await status(otherDrop._id) === 'dropped')
+c = await applyFinanceCancellation('inv-bundle', false)
+check('undo again changes nothing', c?.changed === 0 && c.enrolments.length === 3)
 
 await mongoose.connection.dropDatabase()
 await mongoose.disconnect()

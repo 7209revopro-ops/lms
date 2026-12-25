@@ -141,7 +141,7 @@ export class EnrollmentService {
     if (!Types.ObjectId.isValid(courseId)) {
       throw new EnrollmentError('INVALID_COURSE_ID', 'Invalid course id', 400)
     }
-    const enrollment = await this.enrollRepo.findByUserCourse(userId, courseId)
+    const enrollment = await this.enrollRepo.findAccessByUserCourse(userId, courseId)
     if (!enrollment) {
       return { isEnrolled: false, progressPercent: 0, status: null, lastLessonId: null }
     }
@@ -168,7 +168,7 @@ export class EnrollmentService {
       throw new EnrollmentError('COURSE_NOT_FOUND', 'Course not found', 404)
     }
 
-    const enrollment = await this.enrollRepo.findByUserCourse(userId, course.id)
+    const enrollment = await this.enrollRepo.findAccessByUserCourse(userId, course.id)
     const completedLessons = enrollment
       ? await this.progressRepo.listCompletedLessonsForCourse(userId, course.id)
       : []

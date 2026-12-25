@@ -36,7 +36,7 @@ export class DiscussionService {
     if (!lesson) throw new DiscussionError('LESSON_NOT_FOUND', 'Lesson not found', 404)
 
     const courseId = lesson.courseId.toString()
-    const enrolled = await this.enrollRepo.findByUserCourse(userId, courseId)
+    const enrolled = await this.enrollRepo.findAccessByUserCourse(userId, courseId)
     if (!enrolled) {
       throw new DiscussionError('NOT_ENROLLED', 'You must be enrolled to post in Q&A', 403)
     }
@@ -64,7 +64,7 @@ export class DiscussionService {
       const lesson = await LessonModel.findById(lessonId).select('courseId isFree').exec()
       if (!lesson) throw new DiscussionError('LESSON_NOT_FOUND', 'Lesson not found', 404)
       if (!lesson.isFree) {
-        const enrolled = await this.enrollRepo.findByUserCourse(userId, lesson.courseId.toString())
+        const enrolled = await this.enrollRepo.findAccessByUserCourse(userId, lesson.courseId.toString())
         if (!enrolled) {
           throw new DiscussionError('NOT_ENROLLED', 'You must be enrolled to view this Q&A', 403)
         }
@@ -135,7 +135,7 @@ export class DiscussionService {
 
     /* Students must be enrolled; instructors & admins bypass */
     if (userRole === 'student') {
-      const enrolled = await this.enrollRepo.findByUserCourse(userId, thread.courseId.toString())
+      const enrolled = await this.enrollRepo.findAccessByUserCourse(userId, thread.courseId.toString())
       if (!enrolled) {
         throw new DiscussionError('NOT_ENROLLED', 'You must be enrolled to reply', 403)
       }

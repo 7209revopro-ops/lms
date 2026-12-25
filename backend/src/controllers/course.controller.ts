@@ -81,7 +81,7 @@ export class CourseController {
       /* Check enrollment so we can expose contentUrl for enrolled users */
       let isEnrolled = false
       if (req.user) {
-        const enrollment = await this.enrollRepo.findByUserCourse(req.user.id, course.id)
+        const enrollment = await this.enrollRepo.findAccessByUserCourse(req.user.id, course.id)
         isEnrolled = !!enrollment
       }
 
@@ -106,7 +106,7 @@ export class CourseController {
       /* Check enrollment so we can expose contentUrl for enrolled users */
       let isEnrolled = false
       if (req.user) {
-        const enrollment = await this.enrollRepo.findByUserCourse(req.user.id, course.id)
+        const enrollment = await this.enrollRepo.findAccessByUserCourse(req.user.id, course.id)
         isEnrolled = !!enrollment
       }
 

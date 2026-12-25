@@ -57,7 +57,7 @@ export class AssignmentService {
     const assignment = await this.assignRepo.findByLesson(lessonId)
     if (!assignment) throw new AssignmentError('NOT_FOUND', 'Assignment not found', 404)
 
-    const enrolled = await this.enrollRepo.findByUserCourse(userId, assignment.courseId.toString())
+    const enrolled = await this.enrollRepo.findAccessByUserCourse(userId, assignment.courseId.toString())
     if (!enrolled) throw new AssignmentError('NOT_ENROLLED', 'You must be enrolled to submit', 403)
 
     return this.submissionRepo.upsertSubmission(userId, assignment.id, assignment.courseId.toString(), data)

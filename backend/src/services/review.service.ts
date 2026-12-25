@@ -29,7 +29,7 @@ export class ReviewService {
     }
 
     /* Must be enrolled (and not dropped) to review */
-    const enrollment = await this.enrollRepo.findByUserCourse(userId, courseId)
+    const enrollment = await this.enrollRepo.findAccessByUserCourse(userId, courseId)
     if (!enrollment || enrollment.status === 'dropped') {
       throw new ReviewError('NOT_ENROLLED', 'Only enrolled students can review this course', 403)
     }

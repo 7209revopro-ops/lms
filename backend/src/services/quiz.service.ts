@@ -48,7 +48,7 @@ export class QuizService {
 
   /* ── Access: caller must be enrolled in the owning course ── */
   private async assertEnrolled(userId: string, courseId: Types.ObjectId | string): Promise<void> {
-    const enrolled = await this.enrollRepo.findByUserCourse(userId, courseId)
+    const enrolled = await this.enrollRepo.findAccessByUserCourse(userId, courseId)
     if (!enrolled) throw new QuizError('NOT_ENROLLED', 'You must be enrolled in this course', 403)
   }
 
