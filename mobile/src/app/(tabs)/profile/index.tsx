@@ -14,6 +14,7 @@ import { useLevel } from '@/lib/level'
 import { registerForPush } from '@/lib/push'
 import { Avatar, Glyph, ScrollIn } from '@/components/ui'
 import { Chunky } from '@/components/game'
+import { Buddy } from '@/components/buddy'
 import { PageHeader, StatusStrip } from '@/components/pageHeader'
 import { Gradient } from '@/components/media'
 import { setSoundsOn, useSoundsOn } from '@/lib/sound'
@@ -137,6 +138,18 @@ export default function Profile() {
           <Stat icon="trophy" tint="#0057B8" value={level ? String(level.level) : '–'} label={t('profile.stats.level')} />
           <Stat icon="ribbon" tint="#7C3AED" value={achievements ? `${achievements.earned}/${achievements.total}` : '–'} label={t('profile.stats.badges')} />
         </View>
+      </ScrollIn>
+
+      <ScrollIn index={n++}>
+        <Chunky face="#0057B8" lip="#003D80" radius={22} onPress={() => router.push('/profile/studio')} accessibilityLabel={t('studio.open')}
+          style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingRight: 16, overflow: 'hidden' }}>
+          <View pointerEvents="none" style={{ marginTop: -6, marginBottom: -2 }}><Buddy size={86} greet={false} /></View>
+          <View style={{ flex: 1, gap: 2 }}>
+            <Text style={{ fontFamily: fonts.display, fontSize: 19, color: '#fff' }}>{t('studio.open')}</Text>
+            <Text style={{ fontFamily: fonts.body, fontSize: 13.5, color: 'rgba(255,255,255,0.85)' }}>{t('studio.openBody')}</Text>
+          </View>
+          <Glyph name="chevron-forward" size={22} color="#fff" />
+        </Chunky>
       </ScrollIn>
 
       <ScrollIn index={n++}><Heading text={t('profile.shortcuts')} /></ScrollIn>

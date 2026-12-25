@@ -75,7 +75,7 @@ export function Intro({ onDone }: { onDone: () => void }) {
     useNativeDriver: false,
     listener: (e: NativeSyntheticEvent<NativeScrollEvent>) => {
       const i = Math.round(e.nativeEvent.contentOffset.x / width)
-      if (i !== index) { setIndex(i); haptic.select(); buddyLook(i > index ? 4 : 0, 500) }
+      if (i !== index) { setIndex(i); haptic.select(); buddyLook(i > index ? 6 : 0, 500) }
     },
   })
   const next = () => {

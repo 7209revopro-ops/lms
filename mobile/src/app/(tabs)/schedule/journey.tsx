@@ -1,5 +1,6 @@
-import { useEffect, useState, type ComponentProps } from 'react'
-import { Alert, Animated, Easing, Pressable, RefreshControl, Text, View } from 'react-native'
+import { useState, type ComponentProps } from 'react'
+import { Alert, Pressable, RefreshControl, ScrollView, Text, View } from 'react-native'
+import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { router } from 'expo-router'
 import { useTranslation } from 'react-i18next'
 import { levelHeld, unlockRequest, type JourneyLevel, type LevelState } from '@shared'
@@ -8,13 +9,14 @@ import { useCreateTicket } from '@/lib/api/support'
 import { errorText } from '@/lib/errors'
 import { Badge, Button, Card, Glyph, ProgressBar } from '@/components/ui'
 import { Img } from '@/components/media'
+import { useDockSpace } from '@/lib/dock'
 import { Empty, Failed, Loading } from '@/components/states'
 import { useToast } from '@/components/toast'
-import { Hero } from '@/components/hero'
+import { StatusStrip } from '@/components/pageHeader'
+import { GLASS, Land, MapBar, THEMES, type MapStop } from '@/components/map'
+import { Pop } from '@/components/fx'
 import { courseHue, courseIcon } from '@/components/emblem'
-import { useReduceMotion } from '@/lib/motion'
 import { useTheme, type Accent } from '@/theme'
-import { RevealScrollView } from '@/components/reveal'
 
 type Icon = ComponentProps<typeof Glyph>['name']
 
@@ -24,148 +26,101 @@ type Icon = ComponentProps<typeof Glyph>['name']
    (a support request, as on the website). The app never sells — no Buy. */
 export default function JourneyScreen() {
   const { t } = useTranslation()
-  const { colors, fonts } = useTheme()
+  const { fonts } = useTheme()
+  const insets = useSafeAreaInsets()
   const j = useJourney()
-  const [open, setOpen] = useState<{ level: JourneyLevel; programme: string } | null>(null)
+  const dock = useDockSpace()
+  const [open, setOpen] = useState<{ level: JourneyLevel; programme: string; key: string } | null>(null)
 
-  if (j.isLoading) return <View style={{ padding: 16 }}><Loading cards={3} /></View>
-  if (j.error && !j.data) return <Failed error={j.error} onRetry={() => void j.refetch()} />
   const programmes = (j.data?.programmes ?? []).filter(p => p.levels.length)
   const all = programmes.flatMap(p => p.levels)
   const count = (s: LevelState) => all.filter(l => l.state === s).length
-
-  const stat = (icon: Icon, tint: string, value: number, label: string) => (
-    <View style={{ flex: 1, alignItems: 'center', gap: 2, paddingVertical: 10, borderRadius: 16, backgroundColor: 'rgba(255,255,255,0.12)' }}
-      accessible accessibilityLabel={`${label}: ${value}`}>
-      <Glyph name={icon} size={18} color={tint} />
-      <Text style={{ fontFamily: fonts.display, fontSize: 20, lineHeight: 24, color: '#fff', fontVariant: ['tabular-nums'] }}>{value}</Text>
-      <Text numberOfLines={1} style={{ fontFamily: fonts.semibold, fontSize: 11, color: '#CFEFF2' }}>{label}</Text>
+  /* Where Dee stands: the level under way, else the one that comes next. */
+  const here = (all.find(l => l.state === 'current') ?? all.find(l => l.state === 'next') ?? all.find(l => l.state !== 'completed'))?.courseId
+  const first = THEMES[0]!
+  const chip = (icon: Icon, tint: string, value: number, label: string) => (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3 }} accessible accessibilityLabel={`${label}: ${value}`}>
+      <Glyph name={icon} size={15} color={tint} />
+      <Text style={{ fontFamily: fonts.bold, fontSize: 13.5, color: '#fff', fontVariant: ['tabular-nums'] }}>{value}</Text>
     </View>
   )
 
   return (
-    <RevealScrollView style={{ backgroundColor: colors.bgPage }} contentContainerStyle={{ padding: 16, gap: 22, flexGrow: 1, paddingBottom: 40 }}
-      refreshControl={<RefreshControl refreshing={j.isRefetching} onRefresh={() => void j.refetch()} tintColor={colors.primary} />}>
-      <Hero icon="trail-sign" face="#0E7C8C" lip="#095863" title={t('journey.title')} body={t('journey.entryBody')}>
+    <View style={{ flex: 1, backgroundColor: first.sky[0] }}>
+      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ flexGrow: 1 }}
+        refreshControl={<RefreshControl refreshing={j.isRefetching} onRefresh={() => void j.refetch()} tintColor="#fff" progressViewOffset={insets.top + 60} />}>
+        {j.isLoading ? <View style={{ padding: 16, paddingTop: insets.top + 76 }}><Loading cards={3} /></View>
+          : j.error && !j.data ? <View style={{ flex: 1, paddingTop: insets.top + 60 }}><Failed error={j.error} onRetry={() => void j.refetch()} /></View>
+          : !programmes.length ? <View style={{ paddingTop: insets.top + 90, padding: 16 }}><Empty icon="trail-sign-outline" title={t('journey.none')} body={t('journey.noneBody')} /></View>
+          : programmes.map((p, pi) => (
+            <Land key={p.program} hue={courseHue(p.program)} label={p.label} count={`${p.levels.filter(l => l.state === 'completed').length}/${p.levels.length}`}
+              stops={p.levels.map((l): MapStop => ({
+                id: l.courseId, title: l.title, badge: String(l.level), tone: TONE[l.state], icon: STATE_ICON[l.state],
+                progress: levelHeld(l) && l.state !== 'completed' ? l.progressPercent : undefined,
+                flag: l.state === 'current' ? t('journey.continue') : l.courseId === here && l.state !== 'completed' ? t('journey.upNext') : undefined,
+                label: `${t('journey.level', { n: l.level })}: ${l.title}. ${t(`journey.state.${l.state}`)}`,
+              }))}
+              theme={THEMES[pi % THEMES.length]!} from={pi ? THEMES[(pi - 1) % THEMES.length]!.sky[1] : undefined}
+              lead={pi ? 0 : insets.top + 54} tail={pi === programmes.length - 1 ? dock + (open ? 330 : 30) : 0}
+              here={here} chosen={open?.level.courseId}
+              onPick={id => { const l = p.levels.find(v => v.courseId === id); if (l) setOpen(open?.level.courseId === id ? null : { level: l, programme: p.label, key: p.program }) }} />
+          ))}
+      </ScrollView>
+      <MapBar title={t('journey.title')} fallback="/schedule">
         {all.length > 0 && (
-          <View style={{ flexDirection: 'row', gap: 8 }}>
-            {stat('checkmark-circle', '#5EE0B0', count('completed'), t('journey.state.completed'))}
-            {stat('play-circle', '#FCD34D', count('current'), t('journey.state.current'))}
-            {stat('lock-closed', '#CFEFF2', count('locked'), t('journey.state.locked'))}
+          <View style={[GLASS, { height: 44, paddingHorizontal: 14, borderRadius: 22, flexDirection: 'row', alignItems: 'center', gap: 11 }]}>
+            {chip('checkmark-circle', '#5EE0B0', count('completed'), t('journey.state.completed'))}
+            {chip('play-circle', '#FCD34D', count('current'), t('journey.state.current'))}
+            {chip('lock-closed', '#D5DEEF', count('locked'), t('journey.state.locked'))}
           </View>
         )}
-      </Hero>
-      {!programmes.length && <Empty icon="trail-sign-outline" title={t('journey.none')} body={t('journey.noneBody')} />}
-      {programmes.map(p => {
-        const hue = courseHue(p.program)
-        const done = p.levels.filter(l => l.state === 'completed').length
-        return (
-          <View key={p.program} style={{ gap: 12 }}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-              <View style={{ width: 40, height: 40, borderRadius: 13, backgroundColor: hue.face, alignItems: 'center', justifyContent: 'center',
-                borderBottomWidth: 3, borderBottomColor: hue.lip }}>
-                <Glyph name={courseIcon(p.label)} size={20} color="#fff" />
-              </View>
-              <Text accessibilityRole="header" style={{ flex: 1, fontFamily: fonts.display, fontSize: 20, color: colors.heading }}>{p.label}</Text>
-              <View style={{ paddingHorizontal: 10, paddingVertical: 4, borderRadius: 12, backgroundColor: colors.bgMuted }}>
-                <Text style={{ fontFamily: fonts.bold, fontSize: 12, color: colors.textSecondary, fontVariant: ['tabular-nums'] }}>{`${done}/${p.levels.length}`}</Text>
-              </View>
-            </View>
-            {p.levels.map((l, i) => (
-              <LevelRow key={l.courseId} level={l} hue={hue} last={i === p.levels.length - 1}
-                onPress={() => (levelHeld(l)
-                  ? router.push({ pathname: '/schedule/[courseId]', params: { courseId: l.courseId } })
-                  : setOpen(open?.level.courseId === l.courseId ? null : { level: l, programme: p.label }))} />
-            ))}
-            {open && p.levels.some(l => l.courseId === open.level.courseId) && (
-              <UnlockCard level={open.level} programme={open.programme} advisor={j.data?.advisor?.name} onClose={() => setOpen(null)} />
-            )}
-          </View>
-        )
-      })}
-    </RevealScrollView>
-  )
-}
-
-const STATE_ICON = { completed: 'checkmark', current: 'play', next: 'arrow-forward', locked: 'lock-closed' } as const
-
-/** The node on the path: green once done, the programme's colour while under
-    way (with a soft ring that breathes), amber for what comes next. */
-function Node({ state, hue }: { state: LevelState; hue: Accent }) {
-  const { colors } = useTheme()
-  const reduce = useReduceMotion()
-  const [ring] = useState(() => new Animated.Value(0))
-  const live = state === 'current'
-  useEffect(() => {
-    if (!live || reduce) { ring.setValue(0); return }
-    const a = Animated.loop(Animated.timing(ring, { toValue: 1, duration: 1600, easing: Easing.out(Easing.cubic), useNativeDriver: true }))
-    a.start()
-    return () => a.stop()
-  }, [live, reduce, ring])
-  const face = state === 'completed' ? '#059669' : state === 'current' ? hue.face : state === 'next' ? '#D97706' : colors.bgMuted
-  const lip = state === 'completed' ? '#065F46' : state === 'current' ? hue.lip : state === 'next' ? '#92400E' : colors.border
-  return (
-    <View style={{ width: 40, height: 40, alignItems: 'center', justifyContent: 'center' }}>
-      {live && !reduce && (
-        <Animated.View pointerEvents="none" style={{ position: 'absolute', width: 40, height: 40, borderRadius: 20, backgroundColor: hue.face,
-          opacity: ring.interpolate({ inputRange: [0, 1], outputRange: [0.35, 0] }),
-          transform: [{ scale: ring.interpolate({ inputRange: [0, 1], outputRange: [1, 1.5] }) }] }} />
+      </MapBar>
+      {/* the stop you tapped, on a card that rises over the map */}
+      {open && (
+        <View style={{ position: 'absolute', left: 12, right: 12, bottom: dock + 10 }}>
+          <Pop key={open.level.courseId}>
+            {levelHeld(open.level)
+              ? <LevelCard level={open.level} hue={courseHue(open.key)} onClose={() => setOpen(null)} />
+              : <UnlockCard level={open.level} programme={open.programme} advisor={j.data?.advisor?.name} onClose={() => setOpen(null)} />}
+          </Pop>
+        </View>
       )}
-      <View style={{ width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: face,
-        borderBottomWidth: 4, borderBottomColor: lip }}>
-        <Glyph name={STATE_ICON[state]} size={18} color={state === 'locked' ? colors.textMuted : '#fff'} />
-      </View>
+      <StatusStrip color="transparent" />
     </View>
   )
 }
 
-function LevelRow({ level: l, hue, last, onPress }: { level: JourneyLevel; hue: Accent; last: boolean; onPress: () => void }) {
+const STATE_ICON = { completed: 'checkmark', current: 'play', next: 'star', locked: 'lock-closed' } as const
+const TONE = { completed: 'done', current: 'live', next: 'next', locked: 'locked' } as const
+
+/** What a stop you hold opens into: how far along you are, and the way in. */
+function LevelCard({ level: l, hue, onClose }: { level: JourneyLevel; hue: Accent; onClose: () => void }) {
   const { t } = useTranslation()
   const { colors, fonts } = useTheme()
-  const held = levelHeld(l)
-  const locked = l.state === 'locked'
-  const tile = courseHue(l.courseId, locked)
   return (
-    <View style={{ flexDirection: 'row', gap: 12 }}>
-      <View style={{ alignItems: 'center', width: 40 }}>
-        <Node state={l.state} hue={hue} />
-        {!last && <View style={{ flex: 1, width: 5, marginTop: 4, borderRadius: 3, backgroundColor: l.state === 'completed' ? '#059669' : colors.border }} />}
-      </View>
-      <Card onPress={onPress} accessibilityLabel={`${t('journey.level', { n: l.level })}: ${l.title}. ${t(`journey.state.${l.state}`)}`}
-        style={{ flex: 1, marginBottom: last ? 0 : 8, flexDirection: 'row', gap: 12, padding: 12, opacity: locked ? 0.85 : 1,
-          borderColor: l.state === 'current' ? hue.face : colors.border }}>
-        <View style={{ width: 62, height: 62, borderRadius: 16, overflow: 'hidden', backgroundColor: tile.face, alignItems: 'center', justifyContent: 'center',
-          borderBottomWidth: 4, borderBottomColor: tile.lip }}>
-          {l.thumbnailUrl
-            ? <Img uri={l.thumbnailUrl} style={{ width: 62, height: 58 }} />
-            : <Glyph name={courseIcon(l.title)} size={28} color="#fff" />}
-          <View style={{ position: 'absolute', left: 4, bottom: 4, minWidth: 22, height: 22, paddingHorizontal: 5, borderRadius: 11,
-            backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center' }}>
-            <Text style={{ fontFamily: fonts.bold, fontSize: 12, color: tile.lip }}>{l.level}</Text>
-          </View>
+    <Card style={{ gap: 12, borderColor: hue.face }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+        <View style={{ width: 52, height: 52, borderRadius: 15, overflow: 'hidden', backgroundColor: hue.face, alignItems: 'center', justifyContent: 'center', borderBottomWidth: 3, borderBottomColor: hue.lip }}>
+          {l.thumbnailUrl ? <Img uri={l.thumbnailUrl} style={{ width: 52, height: 49 }} /> : <Glyph name={courseIcon(l.title)} size={24} color="#fff" />}
         </View>
-        <View style={{ flex: 1, gap: 6 }}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+        <View style={{ flex: 1, gap: 3 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
             <Text style={{ fontFamily: fonts.bold, fontSize: 11, letterSpacing: 0.8, color: colors.textMuted }}>{t('journey.level', { n: l.level }).toUpperCase()}</Text>
-            <Badge label={t(`journey.state.${l.state}`)} tone={l.state === 'completed' ? 'success' : l.state === 'current' ? 'primary' : l.state === 'next' ? 'warning' : 'muted'} />
+            <Badge label={t(`journey.state.${l.state}`)} tone={l.state === 'completed' ? 'success' : 'primary'} />
           </View>
-          <Text numberOfLines={2} style={{ fontFamily: fonts.bold, fontSize: 16, lineHeight: 21, color: colors.textPrimary }}>{l.title}</Text>
-          {held ? (
-            <>
-              <ProgressBar percent={l.progressPercent} height={10} />
-              <Text style={{ fontFamily: fonts.medium, fontSize: 12, color: colors.textSecondary }}>
-                {t('journey.heldMeta', { pct: Math.round(l.progressPercent), open: l.modulesOpen, total: l.modulesTotal, count: l.classesAttended })}
-              </Text>
-            </>
-          ) : (
-            <Text style={{ fontFamily: fonts.medium, fontSize: 12, color: colors.textMuted }}>{t('journey.modules', { count: l.modulesTotal })}</Text>
-          )}
+          <Text accessibilityRole="header" numberOfLines={2} style={{ fontFamily: fonts.display, fontSize: 18, lineHeight: 23, color: colors.heading }}>{l.title}</Text>
         </View>
-        <View style={{ alignSelf: 'center', width: 30, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.bgMuted }}>
-          <Glyph name={held ? 'chevron-forward' : 'information'} size={17} color={held ? colors.primary : colors.textMuted} />
-        </View>
-      </Card>
-    </View>
+        <Pressable onPress={onClose} accessibilityRole="button" accessibilityLabel={t('home.dismiss')} hitSlop={10}
+          style={({ pressed }) => ({ width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center', backgroundColor: pressed ? colors.border : colors.bgMuted })}>
+          <Glyph name="close" size={18} color={colors.textMuted} />
+        </Pressable>
+      </View>
+      <ProgressBar percent={l.progressPercent} height={12} />
+      <Text style={{ fontFamily: fonts.medium, fontSize: 13, color: colors.textSecondary }}>
+        {t('journey.heldMeta', { pct: Math.round(l.progressPercent), open: l.modulesOpen, total: l.modulesTotal, count: l.classesAttended })}
+      </Text>
+      <Button title={t('journey.openClasses')} icon="calendar" onPress={() => router.push({ pathname: '/schedule/[courseId]', params: { courseId: l.courseId } })} />
+    </Card>
   )
 }
 
