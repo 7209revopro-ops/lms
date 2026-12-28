@@ -487,4 +487,11 @@ router.get('/course-progress', wrap(async (req, res) => {
   sendSuccess(res, await courseProgressForPortal(req.query), 'Course progress')
 }))
 
+/* A student's classes (2026-12-28, portalStudentClasses.service.ts): coming up and running now, by email, for the sales
+   CRM's enrolment page. Read only; either caller. */
+router.get('/student-classes', wrap(async (req, res) => {
+  const { studentClassesForPortal } = await import('@/services/portalStudentClasses.service.ts')
+  sendSuccess(res, await studentClassesForPortal(req.query as Record<string, unknown>), 'Student classes')
+}))
+
 export default router
