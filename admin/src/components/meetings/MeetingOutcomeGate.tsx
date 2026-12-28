@@ -29,13 +29,13 @@ const FOLLOW_UP_LABEL: Record<string, string> = { cse_follow_up: 'CSE follow-up'
 const EXPERIENCE_LABEL: Record<string, string> = { fresher: 'Fresher', beginner: 'Beginner', expert: 'Expert' }
 const LOSS_WAY_LABEL: Record<string, string> = { scammed: 'Scammed by someone', self_trading: 'Self trading', money_management: 'Given for money management' }
 
-const fieldCls = 'w-full rounded-xl px-3 py-2 text-sm text-white outline-none focus:ring-2 focus:ring-indigo-500/50'
-const fieldStyle = { background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(255,255,255,0.1)', colorScheme: 'dark' } as React.CSSProperties
+const fieldCls = 'w-full rounded-xl px-3 py-2 text-sm text-k-ink outline-none focus:ring-2 focus:ring-k-blue-line'
+const fieldStyle = { background: 'var(--k-card)', border: '1px solid var(--k-line)', colorScheme: 'inherit' } as React.CSSProperties
 
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <label className="block">
-      <span className="mb-1 block text-xs font-semibold" style={{ color: 'rgba(255,255,255,0.55)' }}>{label}</span>
+      <span className="mb-1 block text-xs font-semibold" style={{ color: 'var(--k-ink2)' }}>{label}</span>
       {children}
     </label>
   )
@@ -51,8 +51,8 @@ const empty: OutcomeInput = { stage: '' as OutcomeStage, remark: '', concern: ''
 const emptyProfile: ClientProfile = { experience: '', years: '', hadLosses: null, lossAmount: '', lossCurrency: 'AED', lossHow: [], country: '', familyInDubai: null, occupation: '' }
 
 const pill = (on: boolean): React.CSSProperties => on
-  ? { background: 'rgba(99,102,241,0.22)', border: '1px solid rgba(129,140,248,0.7)', color: '#fff' }
-  : { background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.1)', color: 'rgba(255,255,255,0.7)' }
+  ? { background: 'var(--k-tint)', border: '1px solid var(--k-blue-line)', color: 'var(--k-ink)' }
+  : { background: 'var(--k-raise)', border: '1px solid var(--k-line)', color: 'var(--k-ink2)' }
 
 /** One choice of a few, as buttons. */
 function Pills<T extends string | boolean>({ value, options, onPick }: { value: T | null | ''; options: [T, string][]; onPick: (v: T) => void }) {
@@ -153,26 +153,26 @@ export function MeetingOutcomeGate() {
   const stages = (options.data?.stages ?? Object.keys(STAGE_LABEL)) as OutcomeStage[]
 
   return (
-    <div className="fixed inset-0 z-[60] flex items-center justify-center p-4" style={{ background: 'rgba(0,0,0,0.75)', backdropFilter: 'blur(6px)' }}
+    <div className="k-sheet k-pop fixed inset-0 z-[60] flex items-center justify-center p-4" style={{ background: 'rgba(0,0,0,0.75)', backdropFilter: 'blur(6px)' }}
       role="dialog" aria-modal="true" aria-labelledby="meeting-outcome-title">
       <div className="relative max-h-[92dvh] w-full max-w-[520px] overflow-y-auto rounded-3xl p-6"
-        style={{ background: '#13162A', border: '1px solid rgba(255,255,255,0.08)', boxShadow: '0 32px 80px rgba(0,0,0,0.6)' }}>
+        style={{ background: 'var(--k-card)', border: '1px solid var(--k-line)', boxShadow: 'var(--k-shadow)' }}>
         <div className="mb-4 flex items-start gap-3">
-          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl" style={{ background: 'rgba(99,102,241,0.14)', border: '1px solid rgba(99,102,241,0.3)' }}>
-            <ClipboardCheck size={20} style={{ color: '#818CF8' }} />
+          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl" style={{ background: 'var(--k-tint)', border: '1px solid var(--k-blue-line)' }}>
+            <ClipboardCheck size={20} style={{ color: 'var(--k-link)' }} />
           </div>
           <div className="min-w-0 flex-1">
-            <p className="text-xs font-semibold uppercase tracking-wide" style={{ color: '#818CF8' }}>Step {step} of 2</p>
-            <h2 id="meeting-outcome-title" className="text-lg font-bold text-white" style={{ fontFamily: 'Bricolage Grotesque, sans-serif' }}>{step === 1 ? 'How did the meeting go?' : 'About the client'}</h2>
-            <p className="text-sm" style={{ color: 'rgba(255,255,255,0.5)' }}>
+            <p className="text-xs font-semibold uppercase tracking-wide" style={{ color: 'var(--k-link)' }}>Step {step} of 2</p>
+            <h2 id="meeting-outcome-title" className="text-lg font-bold text-k-ink" style={{ }}>{step === 1 ? 'How did the meeting go?' : 'About the client'}</h2>
+            <p className="text-sm" style={{ color: 'var(--k-mute)' }}>
               {meeting.title} · {when(meeting)}
             </p>
-            <p className="text-sm" style={{ color: 'rgba(255,255,255,0.5)' }}>
+            <p className="text-sm" style={{ color: 'var(--k-mute)' }}>
               With {meeting.attendees.map((a) => a.name).join(', ') || '—'}
             </p>
           </div>
           {meetings.length > 1 && (
-            <span className="shrink-0 rounded-full px-2.5 py-1 text-xs font-semibold" style={{ background: 'rgba(245,158,11,0.15)', color: '#FBBF24' }}>
+            <span className="shrink-0 rounded-full px-2.5 py-1 text-xs font-semibold" style={{ background: 'var(--k-amber-bg)', color: 'var(--k-amber)' }}>
               1 of {meetings.length}
             </span>
           )}
@@ -182,7 +182,7 @@ export function MeetingOutcomeGate() {
           <div className="flex justify-center py-10"><Spinner size={20} /></div>
         ) : step === 2 ? (
           <div className="space-y-3">
-            {meeting.lastProfile && <p className="text-xs" style={{ color: 'rgba(255,255,255,0.45)' }}>Filled from the last meeting with them — change what is new.</p>}
+            {meeting.lastProfile && <p className="text-xs" style={{ color: 'var(--k-mute)' }}>Filled from the last meeting with them — change what is new.</p>}
             <Field label="Trading experience">
               <Pills value={profile.experience} options={(options.data?.experience ?? ['fresher', 'beginner', 'expert']).map((e) => [e, EXPERIENCE_LABEL[e] ?? e] as [ClientProfile['experience'], string])}
                 onPick={(v) => setP({ experience: v })} />
@@ -232,16 +232,16 @@ export function MeetingOutcomeGate() {
               <input className={fieldCls} style={fieldStyle} maxLength={200} value={profile.occupation} onChange={(e) => setP({ occupation: e.target.value })} placeholder="e.g. Engineer, runs a restaurant" />
             </Field>
 
-            {problem && <p className="text-sm" style={{ color: '#F87171' }}>{problem}</p>}
+            {problem && <p className="text-sm" style={{ color: 'var(--k-red)' }}>{problem}</p>}
             <div className="flex gap-3">
               <button type="button" onClick={() => { setStep(1); setProblem('') }} disabled={save.isPending}
-                className="flex-1 rounded-xl py-2.5 text-sm font-semibold transition-colors hover:bg-white/[0.08]"
-                style={{ color: 'rgba(255,255,255,0.7)', border: '1px solid rgba(255,255,255,0.12)' }}>
+                className="flex-1 rounded-xl py-2.5 text-sm font-semibold transition-colors hover:bg-k-raise"
+                style={{ color: 'var(--k-ink2)', border: '1px solid var(--k-line)' }}>
                 Back
               </button>
               <button type="button" onClick={submit} disabled={save.isPending}
                 className="flex flex-[2] items-center justify-center gap-2 rounded-xl py-2.5 text-sm font-semibold text-white disabled:opacity-60"
-                style={{ background: '#6366F1' }}>
+                style={{ background: 'var(--k-blue)' }}>
                 {save.isPending ? <><Spinner size={14} />Saving…</> : 'Save'}
               </button>
             </div>
@@ -345,14 +345,14 @@ export function MeetingOutcomeGate() {
                 onChange={(e) => set({ remark: e.target.value })} placeholder="What the client said, what happens next" />
             </Field>
 
-            {problem && <p className="text-sm" style={{ color: '#F87171' }}>{problem}</p>}
+            {problem && <p className="text-sm" style={{ color: 'var(--k-red)' }}>{problem}</p>}
 
             <button type="button" onClick={submit} disabled={save.isPending}
               className="flex w-full items-center justify-center gap-2 rounded-xl py-2.5 text-sm font-semibold text-white disabled:opacity-60"
-              style={{ background: '#6366F1' }}>
+              style={{ background: 'var(--k-blue)' }}>
               Next — about the client
             </button>
-            <p className="text-center text-xs" style={{ color: 'rgba(255,255,255,0.35)' }}>
+            <p className="text-center text-xs" style={{ color: 'var(--k-mute)' }}>
               This stays open until it is filled. It goes to the student&apos;s CS in CS Portal.
             </p>
           </div>

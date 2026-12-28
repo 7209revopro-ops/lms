@@ -32,11 +32,11 @@ interface BlockState {
 }
 
 const CATS = [
-  { value: '4x-trading',        label: 'FOREX Trading',     color: '#fb923c', Icon: TrendingUp },
-  { value: 'jura',              label: 'JURA',              color: '#8B5CF6', Icon: TrendingUp },
-  { value: 'cma',               label: 'CMA',              color: '#14B8A6', Icon: TrendingUp },
-  { value: 'digital-marketing', label: 'Digital Marketing', color: '#60a5fa', Icon: BarChart2 },
-  { value: 'ai',                label: 'AI',                color: '#c084fc', Icon: Cpu },
+  { value: '4x-trading',        label: 'FOREX Trading',     color: 'var(--k-amber)', Icon: TrendingUp },
+  { value: 'jura',              label: 'JURA',              color: 'var(--k-violet)', Icon: TrendingUp },
+  { value: 'cma',               label: 'CMA',              color: 'var(--k-teal)', Icon: TrendingUp },
+  { value: 'digital-marketing', label: 'Digital Marketing', color: 'var(--k-link)', Icon: BarChart2 },
+  { value: 'ai',                label: 'AI',                color: 'var(--k-violet)', Icon: Cpu },
 ] as const
 
 /* ── Zod schema for step 1 ─────────────────────────── */
@@ -56,12 +56,12 @@ function Field({ label, error, children }: { label: string; error?: string; chil
   return (
     <div>
       <label className="mb-1.5 block text-xs font-semibold"
-        style={{ color: 'rgba(255,255,255,0.5)' }}>{label}</label>
+        style={{ color: 'var(--k-mute)' }}>{label}</label>
       {children}
       <AnimatePresence>
         {error && (
           <motion.p initial={{ opacity: 0, y: -4 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}
-            className="mt-1 flex items-center gap-1 text-xs" style={{ color: '#F87171' }}>
+            className="mt-1 flex items-center gap-1 text-xs" style={{ color: 'var(--k-red)' }}>
             <AlertCircle size={10} />{error}
           </motion.p>
         )}
@@ -70,12 +70,12 @@ function Field({ label, error, children }: { label: string; error?: string; chil
   )
 }
 
-const inputCls = 'w-full rounded-xl py-2.5 pl-9 pr-4 text-sm text-white outline-none transition-all placeholder:text-white/30'
+const inputCls = 'w-full rounded-xl py-2.5 pl-9 pr-4 text-sm text-k-ink outline-none transition-all placeholder:text-k-mute'
 
 const inputStyle = (hasError?: boolean): React.CSSProperties =>
   hasError
-    ? { background: 'rgba(239,68,68,0.08)', border: '1px solid rgba(239,68,68,0.35)' }
-    : { background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(255,255,255,0.09)' }
+    ? { background: 'var(--k-red-bg)', border: '1px solid var(--k-red-line)' }
+    : { background: 'var(--k-raise)', border: '1px solid var(--k-line)' }
 
 /* ── Course outline sub-component — section-level toggle ── */
 function CourseOutlinePanel({
@@ -95,7 +95,7 @@ function CourseOutlinePanel({
 
   if (isLoading) {
     return (
-      <div className="flex items-center gap-2 py-3 px-4 text-xs" style={{ color: 'rgba(255,255,255,0.35)' }}>
+      <div className="flex items-center gap-2 py-3 px-4 text-xs" style={{ color: 'var(--k-mute)' }}>
         <Spinner size={11} />Loading modules…
       </div>
     )
@@ -104,7 +104,7 @@ function CourseOutlinePanel({
   const sections = outline?.sections ?? []
 
   if (sections.length === 0) {
-    return <p className="py-3 px-4 text-xs" style={{ color: 'rgba(255,255,255,0.35)' }}>No modules added yet.</p>
+    return <p className="py-3 px-4 text-xs" style={{ color: 'var(--k-mute)' }}>No modules added yet.</p>
   }
 
   const allBlocked  = sections.every(s => blockedSections.has(s.id))
@@ -114,18 +114,18 @@ function CourseOutlinePanel({
     <div className="px-3 pb-3 pt-2 space-y-1.5">
       {/* Allow all / Block all */}
       <div className="flex items-center justify-between mb-1.5">
-        <span className="text-[10px] font-semibold uppercase tracking-widest" style={{ color: 'rgba(255,255,255,0.25)' }}>
+        <span className="text-xs font-semibold uppercase tracking-widest" style={{ color: 'var(--k-mute)' }}>
           Module access
         </span>
         <div className="flex items-center gap-1.5">
           <button type="button" onClick={onAllowAll} disabled={noneBlocked}
-            className="rounded-md px-2 py-0.5 text-[10px] font-semibold transition-all disabled:opacity-30 hover:brightness-110"
-            style={{ background: 'rgba(16,185,129,0.12)', color: '#10B981', border: '1px solid rgba(16,185,129,0.25)' }}>
+            className="rounded-md px-2 py-0.5 text-xs font-semibold transition-all disabled:opacity-30 hover:brightness-110"
+            style={{ background: 'var(--k-green-bg)', color: 'var(--k-green)', border: '1px solid var(--k-green-line)' }}>
             Allow all
           </button>
           <button type="button" onClick={() => onBlockAll(sections.map(s => s.id))} disabled={allBlocked}
-            className="rounded-md px-2 py-0.5 text-[10px] font-semibold transition-all disabled:opacity-30 hover:brightness-110"
-            style={{ background: 'rgba(239,68,68,0.10)', color: '#EF4444', border: '1px solid rgba(239,68,68,0.22)' }}>
+            className="rounded-md px-2 py-0.5 text-xs font-semibold transition-all disabled:opacity-30 hover:brightness-110"
+            style={{ background: 'var(--k-red-bg)', color: 'var(--k-red)', border: '1px solid var(--k-red-line)' }}>
             Block all
           </button>
         </div>
@@ -140,27 +140,27 @@ function CourseOutlinePanel({
             onClick={() => onToggle(section.id)}
             className="w-full flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-xs transition-all hover:brightness-110"
             style={{
-              background: isBlocked ? 'rgba(239,68,68,0.07)' : 'rgba(16,185,129,0.05)',
-              border:     isBlocked ? '1px solid rgba(239,68,68,0.20)' : '1px solid rgba(16,185,129,0.15)',
+              background: isBlocked ? 'var(--k-red-bg)' : 'var(--k-green-bg)',
+              border:     isBlocked ? '1px solid var(--k-red-line)' : '1px solid var(--k-green-line)',
             }}
           >
             <div className="flex h-5 w-5 flex-shrink-0 items-center justify-center rounded"
               style={{
-                background: isBlocked ? 'rgba(239,68,68,0.15)' : 'rgba(16,185,129,0.12)',
-                border:     isBlocked ? '1px solid rgba(239,68,68,0.35)' : '1px solid rgba(16,185,129,0.35)',
+                background: isBlocked ? 'var(--k-red-bg)' : 'var(--k-green-bg)',
+                border:     isBlocked ? '1px solid var(--k-red-line)' : '1px solid var(--k-green-line)',
               }}>
               {isBlocked
-                ? <Lock size={10} style={{ color: '#EF4444' }} />
-                : <Unlock size={10} style={{ color: '#10B981' }} />}
+                ? <Lock size={10} style={{ color: 'var(--k-red)' }} />
+                : <Unlock size={10} style={{ color: 'var(--k-green)' }} />}
             </div>
             <span className="flex-1 truncate font-medium"
-              style={{ color: isBlocked ? '#F87171' : 'rgba(255,255,255,0.8)' }}>
+              style={{ color: isBlocked ? 'var(--k-red)' : 'var(--k-ink)' }}>
               {section.title}
             </span>
-            <span className="flex-shrink-0 rounded-full px-2 py-0.5 text-[9px] font-bold"
+            <span className="flex-shrink-0 rounded-full px-2 py-0.5 text-xs font-bold"
               style={{
-                background: isBlocked ? 'rgba(239,68,68,0.10)' : 'rgba(16,185,129,0.10)',
-                color:      isBlocked ? '#EF4444' : '#10B981',
+                background: isBlocked ? 'var(--k-red-bg)' : 'var(--k-green-bg)',
+                color:      isBlocked ? 'var(--k-red)' : 'var(--k-green)',
               }}>
               {isBlocked ? 'Blocked' : 'Allowed'}
             </span>
@@ -341,7 +341,7 @@ export function AddStudentModal({ open, onClose }: Props) {
           <motion.div key="add-student-backdrop"
             initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
             transition={{ duration: 0.18 }}
-            className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm"
+            className="k-sheet fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm" role="dialog" aria-modal="true"
             {...backdrop}>
 
           <motion.div key="add-student-modal"
@@ -350,8 +350,8 @@ export function AddStudentModal({ open, onClose }: Props) {
             transition={{ type: 'spring', stiffness: 320, damping: 28 }}
             className="overflow-hidden rounded-2xl shadow-2xl"
             style={{
-              background: '#161829',
-              border: '1px solid rgba(255,255,255,0.10)',
+              background: 'var(--k-card)',
+              border: '1px solid var(--k-line)',
               width: '100%',
               maxWidth: step === 2 ? 580 : 448,
               maxHeight: '90vh',
@@ -361,27 +361,27 @@ export function AddStudentModal({ open, onClose }: Props) {
             onClick={e => e.stopPropagation()}>
 
             {/* ── Header ── */}
-            <div className="flex items-center gap-3 px-6 py-4 flex-shrink-0" style={{ borderBottom: '1px solid rgba(255,255,255,0.08)' }}>
+            <div className="flex items-center gap-3 px-6 py-4 flex-shrink-0" style={{ borderBottom: '1px solid var(--k-line)' }}>
               <div className="flex h-9 w-9 items-center justify-center rounded-xl"
-                style={{ background: 'rgba(47,107,255,0.15)', border: '1px solid rgba(47,107,255,0.25)' }}>
-                <Users size={18} style={{ color: '#5B8FFF' }} />
+                style={{ background: 'var(--k-tint)', border: '1px solid var(--k-blue-line)' }}>
+                <Users size={18} style={{ color: 'var(--k-link)' }} />
               </div>
               <div className="flex-1 min-w-0">
-                <p className="text-sm font-bold text-white">Add Student</p>
-                <p className="text-xs" style={{ color: 'rgba(255,255,255,0.4)' }}>
-                  {step === 1 ? 'Step 1 of 2 — Account info' : 'Step 2 of 2 — Course access'}
+                <p className="text-sm font-bold text-k-ink">Add student</p>
+                <p className="text-xs" style={{ color: 'var(--k-mute)' }}>
+                  {step === 1 ? 'Step 1 of 2: account' : 'Step 2 of 2: course access'}
                 </p>
               </div>
               {/* Step indicators */}
               <div className="flex items-center gap-1.5 mr-2">
                 {[1, 2].map(s => (
                   <div key={s} className="h-1.5 w-6 rounded-full transition-colors"
-                    style={{ background: s <= step ? '#2F6BFF' : 'rgba(255,255,255,0.15)' }} />
+                    style={{ background: s <= step ? 'var(--k-blue)' : 'var(--k-raise)' , color: s <= step ? '#fff' : undefined }} />
                 ))}
               </div>
               <button onClick={handleClose}
-                className="flex-shrink-0 flex h-8 w-8 items-center justify-center rounded-lg transition-colors hover:bg-white/10"
-                style={{ color: 'rgba(255,255,255,0.4)' }}>
+                className="flex-shrink-0 flex h-8 w-8 items-center justify-center rounded-lg transition-colors hover:bg-k-raise"
+                style={{ color: 'var(--k-mute)' }}>
                 <X size={15} />
               </button>
             </div>
@@ -392,11 +392,11 @@ export function AddStudentModal({ open, onClose }: Props) {
                 <motion.div initial={{ opacity: 0, scale: 0.9 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0 }}
                   className="flex flex-col items-center gap-3 px-6 py-10">
                   <div className="flex h-14 w-14 items-center justify-center rounded-full"
-                    style={{ background: 'rgba(14,204,142,0.12)', border: '1px solid rgba(14,204,142,0.25)' }}>
-                    <CheckCircle2 size={28} style={{ color: '#0ECC8E' }} />
+                    style={{ background: 'var(--k-green-bg)', border: '1px solid var(--k-green-line)' }}>
+                    <CheckCircle2 size={28} style={{ color: 'var(--k-green)' }} />
                   </div>
-                  <p className="text-sm font-semibold text-white">Student created!</p>
-                  <p className="text-xs text-center" style={{ color: 'rgba(255,255,255,0.4)' }}>
+                  <p className="text-sm font-semibold text-k-ink">Student created!</p>
+                  <p className="text-xs text-center" style={{ color: 'var(--k-mute)' }}>
                     {selectedCourseIds.length > 0
                       ? `Enrolled in ${selectedCourseIds.length} course${selectedCourseIds.length > 1 ? 's' : ''}.`
                       : 'They can now log in and browse courses.'}
@@ -419,7 +419,7 @@ export function AddStudentModal({ open, onClose }: Props) {
                     >
                       <Field label="Full name *" error={errors.name?.message}>
                         <div className="relative">
-                          <User size={13} className="absolute left-3 top-1/2 -translate-y-1/2" style={{ color: 'rgba(255,255,255,0.3)' }} />
+                          <User size={13} className="absolute left-3 top-1/2 -translate-y-1/2" style={{ color: 'var(--k-mute)' }} />
                           <input {...register('name')} placeholder="e.g. John Smith"
                             className={inputCls} style={inputStyle(!!errors.name)} />
                         </div>
@@ -430,8 +430,8 @@ export function AddStudentModal({ open, onClose }: Props) {
                       {isSuper && (
                         <div>
                           <label className="mb-1.5 block text-xs font-semibold"
-                            style={{ color: 'rgba(255,255,255,0.5)' }}>
-                            Academy * <span style={{ color: 'rgba(255,255,255,0.3)', fontWeight: 400 }}>(which one this student belongs to)</span>
+                            style={{ color: 'var(--k-mute)' }}>
+                            Academy * <span style={{ color: 'var(--k-mute)', fontWeight: 400 }}>(which one this student belongs to)</span>
                           </label>
                           <div className="flex flex-wrap gap-2">
                             {(orgs ?? []).map(o => {
@@ -441,17 +441,17 @@ export function AddStudentModal({ open, onClose }: Props) {
                                   onClick={() => { setOrgError(null); setOrgId(o.id) }}
                                   className="flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold transition-all"
                                   style={active
-                                    ? { background: 'rgba(47,107,255,0.14)', border: '1px solid rgba(47,107,255,0.45)', color: '#7FA8FF' }
+                                    ? { background: 'var(--k-tint)', border: '1px solid var(--k-blue-line)', color: 'var(--k-link)' }
                                     : orgError
-                                    ? { background: 'rgba(239,68,68,0.06)', border: '1px solid rgba(239,68,68,0.25)', color: 'rgba(255,255,255,0.32)' }
-                                    : { background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.08)', color: 'rgba(255,255,255,0.32)' }
+                                    ? { background: 'var(--k-red-bg)', border: '1px solid var(--k-red-line)', color: 'var(--k-mute)' }
+                                    : { background: 'var(--k-raise)', border: '1px solid var(--k-line)', color: 'var(--k-mute)' }
                                   }>
                                   <Building2 size={11} />{o.name}
                                 </button>
                               )
                             })}
                             {(orgs ?? []).length === 0 && (
-                              <span className="text-xs" style={{ color: 'rgba(255,255,255,0.35)' }}>
+                              <span className="text-xs" style={{ color: 'var(--k-mute)' }}>
                                 Loading academies…
                               </span>
                             )}
@@ -459,7 +459,7 @@ export function AddStudentModal({ open, onClose }: Props) {
                           <AnimatePresence>
                             {orgError && (
                               <motion.p initial={{ opacity: 0, y: -4 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}
-                                className="mt-1.5 flex items-center gap-1 text-xs" style={{ color: '#F87171' }}>
+                                className="mt-1.5 flex items-center gap-1 text-xs" style={{ color: 'var(--k-red)' }}>
                                 <AlertCircle size={10} />{orgError}
                               </motion.p>
                             )}
@@ -469,7 +469,7 @@ export function AddStudentModal({ open, onClose }: Props) {
 
                       <div>
                         <label className="mb-1.5 block text-xs font-semibold"
-                          style={{ color: 'rgba(255,255,255,0.5)' }}>Program Category * <span style={{ color: 'rgba(255,255,255,0.3)', fontWeight: 400 }}>(select all that apply)</span></label>
+                          style={{ color: 'var(--k-mute)' }}>Programmes * <span style={{ color: 'var(--k-mute)', fontWeight: 400 }}>(select all that apply)</span></label>
                         <div className="flex flex-wrap gap-2">
                           {CATS.map(({ value, label, color, Icon }) => {
                             const active = categories.has(value)
@@ -487,10 +487,10 @@ export function AddStudentModal({ open, onClose }: Props) {
                                 }}
                                 className="flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold transition-all"
                                 style={active
-                                  ? { background: `${color}18`, border: `1px solid ${color}45`, color }
+                                  ? { background: `color-mix(in srgb, ${color} 9%, transparent)`, border: `1px solid color-mix(in srgb, ${color} 27%, transparent)`, color }
                                   : categoryError
-                                  ? { background: 'rgba(239,68,68,0.06)', border: '1px solid rgba(239,68,68,0.25)', color: 'rgba(255,255,255,0.32)' }
-                                  : { background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.08)', color: 'rgba(255,255,255,0.32)' }
+                                  ? { background: 'var(--k-red-bg)', border: '1px solid var(--k-red-line)', color: 'var(--k-mute)' }
+                                  : { background: 'var(--k-raise)', border: '1px solid var(--k-line)', color: 'var(--k-mute)' }
                                 }>
                                 <Icon size={11} />{label}
                               </button>
@@ -500,7 +500,7 @@ export function AddStudentModal({ open, onClose }: Props) {
                         <AnimatePresence>
                           {categoryError && (
                             <motion.p initial={{ opacity: 0, y: -4 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}
-                              className="mt-1.5 flex items-center gap-1 text-xs" style={{ color: '#F87171' }}>
+                              className="mt-1.5 flex items-center gap-1 text-xs" style={{ color: 'var(--k-red)' }}>
                               <AlertCircle size={10} />{categoryError}
                             </motion.p>
                           )}
@@ -509,7 +509,7 @@ export function AddStudentModal({ open, onClose }: Props) {
 
                       <Field label="Email address *" error={errors.email?.message}>
                         <div className="relative">
-                          <Mail size={13} className="absolute left-3 top-1/2 -translate-y-1/2" style={{ color: 'rgba(255,255,255,0.3)' }} />
+                          <Mail size={13} className="absolute left-3 top-1/2 -translate-y-1/2" style={{ color: 'var(--k-mute)' }} />
                           <input {...register('email')} type="email" placeholder="john@example.com"
                             className={inputCls} style={inputStyle(!!errors.email)} />
                         </div>
@@ -517,7 +517,7 @@ export function AddStudentModal({ open, onClose }: Props) {
 
                       <Field label="Phone (WhatsApp)" error={errors.phone?.message}>
                         <div className="relative">
-                          <Phone size={13} className="absolute left-3 top-1/2 -translate-y-1/2" style={{ color: 'rgba(255,255,255,0.3)' }} />
+                          <Phone size={13} className="absolute left-3 top-1/2 -translate-y-1/2" style={{ color: 'var(--k-mute)' }} />
                           <input {...register('phone')} type="tel" inputMode="tel" placeholder="+971 50 123 4567"
                             className={inputCls} style={inputStyle(!!errors.phone)} />
                         </div>
@@ -525,13 +525,13 @@ export function AddStudentModal({ open, onClose }: Props) {
 
                       <Field label="Password *" error={errors.password?.message}>
                         <div className="relative">
-                          <Lock size={13} className="absolute left-3 top-1/2 -translate-y-1/2" style={{ color: 'rgba(255,255,255,0.3)' }} />
+                          <Lock size={13} className="absolute left-3 top-1/2 -translate-y-1/2" style={{ color: 'var(--k-mute)' }} />
                           <input {...register('password')} type={showPw ? 'text' : 'password'}
                             placeholder="Min. 8 characters"
                             className={`${inputCls} pr-9`} style={inputStyle(!!errors.password)} />
                           <button type="button" onClick={() => setShowPw(v => !v)}
                             className="absolute right-3 top-1/2 -translate-y-1/2 transition-opacity hover:opacity-70"
-                            style={{ color: 'rgba(255,255,255,0.4)' }}>
+                            style={{ color: 'var(--k-mute)' }}>
                             {showPw ? <EyeOff size={13} /> : <Eye size={13} />}
                           </button>
                         </div>
@@ -539,15 +539,15 @@ export function AddStudentModal({ open, onClose }: Props) {
 
                       <div className="flex items-center justify-end gap-3 pt-1">
                         <button type="button" onClick={handleClose}
-                          className="rounded-xl px-4 py-2.5 text-sm font-medium transition-colors hover:bg-white/10"
-                          style={{ color: 'rgba(255,255,255,0.5)' }}>
+                          className="rounded-xl px-4 py-2.5 text-sm font-medium transition-colors hover:bg-k-raise"
+                          style={{ color: 'var(--k-mute)' }}>
                           Cancel
                         </button>
                         <motion.button type="submit"
-                          whileHover={{ y: -1, boxShadow: '0 6px 20px rgba(47,107,255,0.28)' }}
+                          whileHover={{ y: -1, boxShadow: 'none' }}
                           whileTap={{ scale: 0.98 }}
                           className="flex items-center gap-2 rounded-xl px-5 py-2.5 text-sm font-semibold text-white"
-                          style={{ background: 'linear-gradient(135deg, #2F6BFF, #5B8FFF)' }}>
+                          style={{ background: 'var(--k-blue)' }}>
                           Next <ArrowRight size={14} />
                         </motion.button>
                       </div>
@@ -567,22 +567,22 @@ export function AddStudentModal({ open, onClose }: Props) {
                         {serverError && (
                           <motion.div initial={{ opacity: 0, y: -4 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}
                             className="mb-4 flex items-start gap-2.5 rounded-xl px-4 py-3 text-xs"
-                            style={{ background: 'rgba(239,68,68,0.08)', border: '1px solid rgba(239,68,68,0.2)', color: '#DC2626' }}>
+                            style={{ background: 'var(--k-red-bg)', border: '1px solid var(--k-red-line)', color: 'var(--k-red)' }}>
                             <AlertCircle size={13} className="mt-0.5 flex-shrink-0" />{serverError}
                           </motion.div>
                         )}
                       </AnimatePresence>
 
-                      <p className="mb-3 text-xs" style={{ color: 'rgba(255,255,255,0.4)' }}>
+                      <p className="mb-3 text-xs" style={{ color: 'var(--k-mute)' }}>
                         Select which courses to enroll this student in. Expand a course to block access to specific modules.
                       </p>
 
                       {coursesLoading ? (
-                        <div className="flex items-center gap-2 py-6 justify-center text-xs" style={{ color: 'rgba(255,255,255,0.35)' }}>
+                        <div className="flex items-center gap-2 py-6 justify-center text-xs" style={{ color: 'var(--k-mute)' }}>
                           <Spinner size={14} />Loading courses…
                         </div>
                       ) : (coursesData?.docs.length ?? 0) === 0 ? (
-                        <p className="py-6 text-center text-xs" style={{ color: 'rgba(255,255,255,0.35)' }}>
+                        <p className="py-6 text-center text-xs" style={{ color: 'var(--k-mute)' }}>
                           No published courses available.
                         </p>
                       ) : (
@@ -596,8 +596,8 @@ export function AddStudentModal({ open, onClose }: Props) {
                               <div key={course.id}
                                 className="rounded-xl overflow-hidden transition-all"
                                 style={{
-                                  border: isSelected ? '1.5px solid rgba(47,107,255,0.60)' : '1.5px solid rgba(255,255,255,0.08)',
-                                  background: isSelected ? 'rgba(47,107,255,0.08)' : 'rgba(255,255,255,0.03)',
+                                  border: isSelected ? '1.5px solid var(--k-blue-line)' : '1.5px solid var(--k-line)',
+                                  background: isSelected ? 'var(--k-tint)' : 'var(--k-card)',
                                 }}>
                                 {/* Course row */}
                                 <div className="flex items-center gap-3 px-3 py-2.5">
@@ -607,16 +607,16 @@ export function AddStudentModal({ open, onClose }: Props) {
                                     onClick={() => toggleCourse(course.id)}
                                     className="flex-shrink-0 flex h-5 w-5 items-center justify-center rounded transition-all"
                                     style={{
-                                      background: isSelected ? '#2F6BFF' : 'rgba(255,255,255,0.06)',
-                                      border: isSelected ? '1.5px solid #2F6BFF' : '1.5px solid rgba(255,255,255,0.18)',
-                                    }}
+                                      background: isSelected ? 'var(--k-blue)' : 'var(--k-raise)',
+                                      border: isSelected ? '1.5px solid var(--k-link)' : '1.5px solid var(--k-line)',
+                                     color: isSelected ? '#fff' : undefined }}
                                   >
-                                    {isSelected && <Check size={11} color="#fff" strokeWidth={3} />}
+                                    {isSelected && <Check size={11} color="var(--k-ink)" strokeWidth={3} />}
                                   </button>
 
                                   {/* Thumbnail */}
                                   <div className="h-8 w-12 flex-shrink-0 overflow-hidden rounded-lg"
-                                    style={{ background: 'rgba(255,255,255,0.08)' }}>
+                                    style={{ background: 'var(--k-raise)' }}>
                                     {course.thumbnailUrl && (
                                       <img src={course.thumbnailUrl} alt="" className="h-full w-full object-cover" />
                                     )}
@@ -624,21 +624,21 @@ export function AddStudentModal({ open, onClose }: Props) {
 
                                   {/* Info */}
                                   <div className="min-w-0 flex-1">
-                                    <p className="truncate text-xs font-semibold text-white">
+                                    <p className="truncate text-xs font-semibold text-k-ink">
                                       {course.title}
                                       {/* Same-name courses exist per academy — say whose, and flag
                                           one outside the academy this student is being created in. */}
                                       {isSuper && course.organizationId && (
-                                        <span className="ml-1.5 text-[10px] font-normal" style={{ color: 'rgba(255,255,255,0.45)' }}>
+                                        <span className="ml-1.5 text-xs font-normal" style={{ color: 'var(--k-mute)' }}>
                                           · {course.sharedAcademies ? 'Both academies' : orgs?.find(o => o.id === course.organizationId)?.name ?? ''}
                                         </span>
                                       )}
                                       {isSuper && orgId && !course.sharedAcademies && course.organizationId && course.organizationId !== orgId && (
-                                        <span className="ml-1.5 text-[10px] font-semibold" style={{ color: '#F59E0B' }}>other academy</span>
+                                        <span className="ml-1.5 text-xs font-semibold" style={{ color: 'var(--k-amber)' }}>other academy</span>
                                       )}
                                     </p>
                                     {hasRestrictions && (
-                                      <p className="text-[10px]" style={{ color: '#F87171' }}>
+                                      <p className="text-xs" style={{ color: 'var(--k-red)' }}>
                                         Some modules blocked
                                       </p>
                                     )}
@@ -649,8 +649,8 @@ export function AddStudentModal({ open, onClose }: Props) {
                                     <button
                                       type="button"
                                       onClick={() => toggleExpand(course.id)}
-                                      className="flex-shrink-0 flex h-6 w-6 items-center justify-center rounded-lg transition-colors hover:bg-white/10"
-                                      style={{ color: 'rgba(255,255,255,0.4)' }}
+                                      className="flex-shrink-0 flex h-6 w-6 items-center justify-center rounded-lg transition-colors hover:bg-k-raise"
+                                      style={{ color: 'var(--k-mute)' }}
                                       title="Toggle curriculum"
                                     >
                                       {state.expanded
@@ -668,7 +668,7 @@ export function AddStudentModal({ open, onClose }: Props) {
                                       animate={{ height: 'auto', opacity: 1 }}
                                       exit={{ height: 0, opacity: 0 }}
                                       transition={{ duration: 0.2 }}
-                                      style={{ overflow: 'hidden', borderTop: '1px solid rgba(255,255,255,0.08)' }}
+                                      style={{ overflow: 'hidden', borderTop: '1px solid var(--k-line)' }}
                                     >
                                       <CourseOutlinePanel
                                         courseId={course.id}
@@ -688,14 +688,14 @@ export function AddStudentModal({ open, onClose }: Props) {
 
                       {/* Footer */}
                       <div className="flex items-center justify-between gap-3 pt-2 sticky bottom-0 pb-1"
-                        style={{ background: '#161829' }}>
+                        style={{ background: 'var(--k-card)' }}>
                         <button type="button" onClick={() => setStep(1)}
-                          className="flex items-center gap-1.5 rounded-xl px-4 py-2.5 text-sm font-medium transition-colors hover:bg-white/10"
-                          style={{ color: 'rgba(255,255,255,0.5)' }}>
+                          className="flex items-center gap-1.5 rounded-xl px-4 py-2.5 text-sm font-medium transition-colors hover:bg-k-raise"
+                          style={{ color: 'var(--k-mute)' }}>
                           <ArrowLeft size={14} /> Back
                         </button>
                         <div className="flex items-center gap-3">
-                          <span className="text-xs" style={{ color: 'rgba(255,255,255,0.35)' }}>
+                          <span className="text-xs" style={{ color: 'var(--k-mute)' }}>
                             {selectedCourseIds.length === 0
                               ? 'No courses selected'
                               : `${selectedCourseIds.length} course${selectedCourseIds.length > 1 ? 's' : ''} selected`}
@@ -704,13 +704,13 @@ export function AddStudentModal({ open, onClose }: Props) {
                             type="button"
                             onClick={onFinalSubmit}
                             disabled={isPending}
-                            whileHover={{ y: -1, boxShadow: '0 6px 20px rgba(47,107,255,0.28)' }}
+                            whileHover={{ y: -1, boxShadow: 'none' }}
                             whileTap={{ scale: 0.98 }}
                             className="flex items-center gap-2 rounded-xl px-5 py-2.5 text-sm font-semibold text-white transition-all disabled:opacity-60"
-                            style={{ background: 'linear-gradient(135deg, #2F6BFF, #5B8FFF)' }}>
+                            style={{ background: 'var(--k-blue)' }}>
                             {isPending
                               ? <><Spinner size={14} />Creating…</>
-                              : <>Create Student</>}
+                              : <>Add the student</>}
                           </motion.button>
                         </div>
                       </div>

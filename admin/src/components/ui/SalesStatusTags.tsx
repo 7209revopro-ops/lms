@@ -11,12 +11,12 @@ import { AlertTriangle, BadgeCheck, Clock, FileX, Users } from 'lucide-react'
 import Spinner from '@/components/ui/Spinner'
 import type { SalesStatus } from '@/lib/api/salesStatus'
 
-const SKY = '#38BDF8'
-const muted = 'rgba(255,255,255,0.35)'
+const SKY = 'var(--k-link)'
+const muted = 'var(--k-mute)'
 
 function Line({ color, Icon, children, title }: { color: string; Icon: typeof Users; children: React.ReactNode; title?: string }) {
   return (
-    <p title={title} className="flex items-start gap-1 text-[11px] leading-snug" style={{ color }}>
+    <p title={title} className="flex items-start gap-1 text-xs leading-snug" style={{ color }}>
       <Icon size={11} strokeWidth={2.4} className="mt-[2px] flex-shrink-0" />
       <span className="min-w-0">{children}</span>
     </p>
@@ -26,14 +26,14 @@ function Line({ color, Icon, children, title }: { color: string; Icon: typeof Us
 export function SalesStatusTags({ status, loading }: { status?: SalesStatus; loading?: boolean }) {
   if (!status) {
     return loading
-      ? <span className="inline-flex items-center gap-1.5 text-[11px]" style={{ color: muted }}><Spinner size={10} />Checking sales…</span>
-      : <span className="text-xs" style={{ color: 'rgba(255,255,255,0.2)' }}>—</span>
+      ? <span className="inline-flex items-center gap-1.5 text-xs" style={{ color: muted }}><Spinner size={10} />Checking sales…</span>
+      : <span className="text-xs" style={{ color: 'var(--k-mute)' }}>—</span>
   }
   const { crm, finance } = status
   return (
     <div className="space-y-1">
       {crm.state !== 'ok' ? (
-        <Line color="#FBBF24" Icon={AlertTriangle} title={crm.message}>Couldn&apos;t check the sales CRMs</Line>
+        <Line color="var(--k-amber)" Icon={AlertTriangle} title={crm.message}>Couldn&apos;t check the sales CRMs</Line>
       ) : crm.matches.length === 0 ? (
         <Line color={muted} Icon={Users}>Not in any sales CRM</Line>
       ) : (
@@ -47,11 +47,11 @@ export function SalesStatusTags({ status, loading }: { status?: SalesStatus; loa
         ))
       )}
       {crm.state === 'ok' && crm.matches.length > 2 && (
-        <p className="text-[10px]" style={{ color: muted }}>+{crm.matches.length - 2} more lead{crm.matches.length - 2 === 1 ? '' : 's'}</p>
+        <p className="text-xs" style={{ color: muted }}>+{crm.matches.length - 2} more lead{crm.matches.length - 2 === 1 ? '' : 's'}</p>
       )}
 
       {finance.state !== 'ok' ? (
-        <Line color="#FBBF24" Icon={AlertTriangle} title={finance.message}>Couldn&apos;t check finance</Line>
+        <Line color="var(--k-amber)" Icon={AlertTriangle} title={finance.message}>Couldn&apos;t check finance</Line>
       ) : finance.requests.length === 0 ? (
         <Line color={muted} Icon={FileX}>Finance request not raised{finance.inFinance ? ' (a customer there)' : ''}</Line>
       ) : (() => {
@@ -59,12 +59,12 @@ export function SalesStatusTags({ status, loading }: { status?: SalesStatus; loa
         const crmName = r.crm ? `${r.crm[0]!.toUpperCase()}${r.crm.slice(1)} CRM` : 'a CRM'
         const by = r.closedBy ? ` by ${r.closedBy}` : ''
         if (r.approval === 'approved') {
-          return <Line color="#4ADE80" Icon={BadgeCheck} title={`${r.course} — closed in ${crmName}${by}`}>Finance approved · {r.invoiceNumber}</Line>
+          return <Line color="var(--k-green)" Icon={BadgeCheck} title={`${r.course} — closed in ${crmName}${by}`}>Finance approved · {r.invoiceNumber}</Line>
         }
         if (r.approval === 'returned') {
-          return <Line color="#F87171" Icon={FileX} title={`${r.course} — closed in ${crmName}${by}`}>Finance sent back{r.returnedReason ? ` — ${r.returnedReason}` : ''}</Line>
+          return <Line color="var(--k-red)" Icon={FileX} title={`${r.course} — closed in ${crmName}${by}`}>Finance sent back{r.returnedReason ? ` — ${r.returnedReason}` : ''}</Line>
         }
-        return <Line color="#FBBF24" Icon={Clock} title={`${r.course} — closed in ${crmName}${by}`}>Finance approval pending · {r.invoiceNumber}</Line>
+        return <Line color="var(--k-amber)" Icon={Clock} title={`${r.course} — closed in ${crmName}${by}`}>Finance approval pending · {r.invoiceNumber}</Line>
       })()}
     </div>
   )

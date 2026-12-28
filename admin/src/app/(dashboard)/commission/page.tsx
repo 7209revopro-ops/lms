@@ -1,8 +1,8 @@
 'use client'
-import { Coins, Loader2 } from 'lucide-react'
 import { useCurrentUser } from '@/lib/api/user'
 import { csError, useCsMentor } from '@/lib/api/csMeetings'
-import { muted } from '@/components/cs-meetings/MeetingRequestsUi'
+import { Loading } from '@/components/ui/pageParts'
+import { KButton, KNotice, KPageHeader } from '@/components/kit'
 import { CommissionReportView } from '@/components/cs-meetings/CommissionReportUi'
 
 /* Commission (the user, 2026-11-10: "the commission also they can see from the lms also same as the commission portal
@@ -18,22 +18,14 @@ export default function CommissionPage() {
   const allowed = !!(me.data?.mentor || me.data?.viewer)
 
   return (
-    <div className="space-y-5">
-      <div className="flex flex-wrap items-center gap-3">
-        <div className="flex h-10 w-10 items-center justify-center rounded-xl" style={{ background: 'rgba(16,185,129,0.16)', color: '#34D399' }}><Coins className="h-5 w-5" /></div>
-        <div>
-          <h1 className="text-2xl font-bold text-white" style={{ fontFamily: 'Bricolage Grotesque, sans-serif' }}>Commission</h1>
-          <p className="max-w-3xl text-sm" style={muted}>
-            The CS Portal’s commission report — every commission credit in the period, by the person it is paid to: their own level and their pool shares, from bonuses and deposits. Read only.
-          </p>
-        </div>
-      </div>
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-5">
+      <KPageHeader title="Commission" note="The CS Portal’s commission report: every credit in the period, by the person it is paid to. Read only." />
       {!user ? null
-        : !reads ? <p className="text-sm" style={muted}>Commission is for mentors and admins.</p>
-        : me.isLoading ? <p className="flex items-center gap-2 text-sm" style={muted}><Loader2 size={14} className="animate-spin" />Loading…</p>
-        : me.isError ? <p className="rounded-xl px-4 py-3 text-sm" style={{ color: '#FBBF24', background: 'rgba(245,158,11,0.08)', border: '1px solid rgba(245,158,11,0.3)' }}>{csError(me.error, 'The CS Portal could not be asked')}</p>
-        : !allowed ? <p className="text-sm" style={muted}>{me.data?.message || 'Your CS Portal account isn’t a mentor’s'} — the commission is for the CS Portal’s mentors and admins (by the same email).</p>
-        : !me.data?.commission_report ? <p className="rounded-xl px-4 py-3 text-sm" style={{ color: '#FBBF24', background: 'rgba(245,158,11,0.08)', border: '1px solid rgba(245,158,11,0.3)' }}>This needs the CS Portal update (its API deploy).</p>
+        : !reads ? <KNotice tone="grey">Commission is for mentors and admins.</KNotice>
+        : me.isLoading ? <Loading />
+        : me.isError ? <KNotice tone="amber" action={<KButton small onClick={() => void me.refetch()}>Try again</KButton>}>{csError(me.error, 'The CS Portal could not be asked')}</KNotice>
+        : !allowed ? <KNotice tone="grey">{(me.data?.message || 'Your CS Portal account isn’t a mentor’s').replace(/\.$/, '')}. The commission is for the CS Portal’s mentors and admins, by the same email.</KNotice>
+        : !me.data?.commission_report ? <KNotice tone="amber">This needs the CS Portal update (its API deploy).</KNotice>
         : <CommissionReportView />}
     </div>
   )

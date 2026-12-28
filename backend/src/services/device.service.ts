@@ -1,5 +1,6 @@
 import { Types } from 'mongoose'
 import { DeviceModel, UserModel, type IDevice, type DeviceStatus } from '@/models/schema.ts'
+import type { PageAsked } from '@/utils/response.ts'
 
 /* ─────────────────────────────────────────────────────
    Device whitelist logic (student two-device limit)
@@ -126,6 +127,8 @@ export async function isDeviceApproved(userId: string, deviceId: string): Promis
 
 /** One device row flattened for the admin UI, with the student it belongs to. */
 export interface DeviceAdminView {
+  /** How many approved devices this student has in all. */
+  ownerApproved: number
   id:         string
   userId:     string
   name:       string | null
@@ -156,7 +159,8 @@ export async function adminListDevices(opts: {
      joined — matching after the join read every device in the academy and
      was 5x slower at 5,000 devices. An empty list means none. */
   ownerIds?: Types.ObjectId[] | null
-}): Promise<DeviceAdminView[]> {
+  paged?: PageAsked
+}): Promise<{ devices: DeviceAdminView[]; total?: number }> {
   const orgMatch =
     opts.organizationId && Types.ObjectId.isValid(opts.organizationId)
       ? [{ $match: { 'user.organizationId': new Types.ObjectId(opts.organizationId) } }]
@@ -164,18 +168,28 @@ export async function adminListDevices(opts: {
   const statusMatch = opts.status ? [{ $match: { status: opts.status } }] : []
   const ownerFirst = opts.ownerIds ? [{ $match: { userId: { $in: opts.ownerIds } } }] : []
 
-  const rows = await DeviceModel.aggregate([
-    ...ownerFirst,
-    { $addFields: { _rank: { $indexOfArray: [['pending', 'approved', 'revoked'], '$status'] } } },
-    { $sort: { _rank: 1, createdAt: -1 } },
+  const join = [
     { $lookup: { from: 'users', localField: 'userId', foreignField: '_id', as: 'user' } },
     { $unwind: '$user' }, // inner join — drop rows whose user was deleted
     ...orgMatch,
+  ]
+  const [rows, counted] = await Promise.all([DeviceModel.aggregate([
+    ...ownerFirst,
     ...statusMatch,
-    { $limit: 1000 },
-  ])
+    { $addFields: { _rank: { $indexOfArray: [['pending', 'approved', 'revoked'], '$status'] } } },
+    { $sort: { _rank: 1, createdAt: -1, _id: -1 } },
+    ...join,
+    ...(opts.paged ? [{ $skip: opts.paged.offset }] : []),
+    { $limit: opts.paged?.per_page ?? 1000 },
+  ]), opts.paged ? DeviceModel.aggregate([...ownerFirst, ...statusMatch, ...join, { $count: 'n' }]) : undefined])
 
-  return rows.map((r) => ({
+  /* How many approved devices each owner has: with one page, the others may be on another. */
+  const approved = new Map((await DeviceModel.aggregate([
+    { $match: { userId: { $in: rows.map(r => r.userId) }, status: 'approved' } }, { $group: { _id: '$userId', n: { $sum: 1 } } },
+  ])).map(a => [String(a._id), a.n as number]))
+
+  const devices = rows.map((r) => ({
+    ownerApproved: approved.get(String(r.userId)) ?? 0,
     id:         String(r._id),
     userId:     String(r.userId),
     name:       r.user?.name ?? null,
@@ -191,6 +205,7 @@ export async function adminListDevices(opts: {
     approvedAt: iso(r.approvedAt),
     lastSeenAt: iso(r.lastSeenAt),
   }))
+  return { devices, total: counted && (counted[0]?.n ?? 0) }
 }
 
 export type AdminApproveResult = { ok: true } | { ok: false; reason: 'not_found' | 'limit' }

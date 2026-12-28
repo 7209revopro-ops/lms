@@ -9,6 +9,7 @@ import { useMyOrganization } from '@/lib/currency'
 import { useOrgStore } from '@/store/org.store'
 import { useImpersonationStore } from '@/store/impersonation.store'
 import { PUBLIC_PATHS } from '@/lib/publicPaths'
+import { AskHost, KitProvider, PagePopups } from '@/components/kit'
 import { DevtoolsGuard } from '@/components/security/DevtoolsGuard'
 import { ContextMenuGuard } from '@/components/security/ContextMenuGuard'
 
@@ -117,7 +118,11 @@ export function Providers({ children }: { children: React.ReactNode }) {
       <DevtoolsGuard />
       <ContextMenuGuard />
       <ScopedQueriesInvalidator />
-      <TimezoneScope>{children}</TimezoneScope>
+      <KitProvider>
+        <PagePopups />
+        <TimezoneScope>{children}</TimezoneScope>
+        <AskHost />
+      </KitProvider>
     </QueryClientProvider>
   )
 }

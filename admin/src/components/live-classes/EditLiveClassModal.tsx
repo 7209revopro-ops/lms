@@ -165,14 +165,14 @@ export function EditLiveClassModal({ live, onClose, onSuccess }: Props) {
 
   const timeChanged = start !== originalStart
 
-  const base     = 'w-full rounded-xl px-3 py-2 text-sm text-white outline-none placeholder:text-white/30'
+  const base     = 'w-full rounded-xl px-3 py-2 text-sm text-k-ink outline-none placeholder:text-k-mute'
   /* `colorScheme: 'dark'` is what tells the browser these are dark controls.
      Without it the native datetime-local draws its calendar-picker glyph as a
      near-black icon on this near-black field — effectively invisible, and it
      is the button you click to open the picker — and the dropdown calendar
      itself opens as a white sheet inside the modal. */
-  const iStyle   = { background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(255,255,255,0.09)', colorScheme: 'dark' } as const
-  const selStyle = { background: '#1e2035', border: '1px solid rgba(255,255,255,0.12)', color: 'white' } as const
+  const iStyle   = { background: 'var(--k-card)', border: '1px solid var(--k-line)', colorScheme: 'inherit' } as const
+  const selStyle = { background: 'var(--k-card)', border: '1px solid var(--k-line)', color: 'var(--k-ink)' } as const
 
   const handleCourseChange = (newCourseId: string) => {
     setActiveCourseId(newCourseId)
@@ -290,7 +290,7 @@ export function EditLiveClassModal({ live, onClose, onSuccess }: Props) {
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
-      className="fixed inset-0 z-50 flex items-center justify-center p-4"
+      className="k-sheet fixed inset-0 z-50 flex items-center justify-center p-4" role="dialog" aria-modal="true"
       style={{ background: 'rgba(0,0,0,0.65)' }}
       {...backdrop}
     >
@@ -300,15 +300,15 @@ export function EditLiveClassModal({ live, onClose, onSuccess }: Props) {
         exit={{ opacity: 0, scale: 0.96, y: 8 }}
         onClick={e => e.stopPropagation()}
         className="w-full max-w-md rounded-2xl p-6 shadow-2xl overflow-y-auto"
-        style={{ background: '#161829', border: '1px solid rgba(255,255,255,0.10)', maxHeight: '90vh' }}
+        style={{ background: 'var(--k-card)', border: '1px solid var(--k-line)', maxHeight: '90vh' }}
       >
         {/* Header */}
         <div className="mb-5 flex items-center justify-between gap-3">
           <div className="min-w-0">
-            <h2 className="text-lg font-bold text-white" style={{ fontFamily: 'Bricolage Grotesque, sans-serif' }}>
-              Edit Session
+            <h2 className="text-lg font-bold text-k-ink" style={{ }}>
+              Edit session
             </h2>
-            <p className="mt-0.5 truncate text-xs" style={{ color: 'rgba(255,255,255,0.4)' }}>
+            <p className="mt-0.5 truncate text-xs" style={{ color: 'var(--k-mute)' }}>
               {courses.find(c => c.id === activeCourseId)?.title
                 ?? (typeof live.course === 'object' ? live.course?.title : null)
                 ?? 'Unknown course'}
@@ -324,21 +324,21 @@ export function EditLiveClassModal({ live, onClose, onSuccess }: Props) {
                   <input
                     type="number" min={1} max={52} value={repeatWeeks}
                     onChange={e => setRepeatWeeks(Math.max(1, Math.min(52, Number(e.target.value) || 1)))}
-                    className="w-14 rounded-lg px-2 py-1.5 text-center text-xs text-white outline-none"
-                    style={{ background: 'rgba(255,255,255,0.06)', border: '1px solid rgba(255,255,255,0.12)' }} />
-                  <span className="text-[10px]" style={{ color: 'rgba(255,255,255,0.4)' }}>weeks</span>
+                    className="w-14 rounded-lg px-2 py-1.5 text-center text-xs text-k-ink outline-none"
+                    style={{ background: 'var(--k-card)', border: '1px solid var(--k-line)' }} />
+                  <span className="text-xs" style={{ color: 'var(--k-mute)' }}>weeks</span>
                   <button type="button"
                     onClick={handleRepeat}
                     disabled={repeatMutation.isPending}
                     className="flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-bold text-white disabled:opacity-60"
-                    style={{ background: '#0057b8' }}>
+                    style={{ background: 'var(--k-blue)' }}>
                     {repeatMutation.isPending ? <Spinner size={11} /> : <CheckCircle2 size={11} />}
                     Go
                   </button>
                   <button type="button"
                     onClick={() => setConfirmRepeat(false)}
-                    className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-xl transition-colors hover:bg-white/10"
-                    style={{ color: 'rgba(255,255,255,0.35)' }}>
+                    className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-xl transition-colors hover:bg-k-raise"
+                    style={{ color: 'var(--k-mute)' }}>
                     <X size={13} />
                   </button>
                 </motion.div>
@@ -346,8 +346,8 @@ export function EditLiveClassModal({ live, onClose, onSuccess }: Props) {
                 <motion.button key="repeat" type="button"
                   initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
                   onClick={() => setConfirmRepeat(true)}
-                  className="flex h-8 w-8 items-center justify-center rounded-xl transition-colors hover:bg-white/10"
-                  style={{ color: 'rgba(255,255,255,0.35)' }}
+                  className="flex h-8 w-8 max-md:h-11 max-md:w-11 items-center justify-center rounded-xl transition-colors hover:bg-k-raise"
+                  style={{ color: 'var(--k-mute)' }}
                   title="Repeat this class weekly">
                   <Repeat size={14} />
                 </motion.button>
@@ -361,7 +361,7 @@ export function EditLiveClassModal({ live, onClose, onSuccess }: Props) {
                   onClick={handleDelete}
                   disabled={deleteMutation.isPending}
                   className="flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-bold text-white disabled:opacity-60"
-                  style={{ background: '#EF4444' }}>
+                  style={{ background: 'var(--k-red-fill)' }}>
                   {deleteMutation.isPending
                     ? <Spinner size={11} />
                     : <CheckCircle2 size={11} />}
@@ -371,8 +371,8 @@ export function EditLiveClassModal({ live, onClose, onSuccess }: Props) {
                 <motion.button key="trash"
                   initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
                   onClick={() => setConfirmDelete(true)}
-                  className="flex h-8 w-8 items-center justify-center rounded-xl transition-colors hover:bg-red-500/15"
-                  style={{ color: 'rgba(255,255,255,0.35)' }}
+                  className="flex h-8 w-8 max-md:h-11 max-md:w-11 items-center justify-center rounded-xl transition-colors hover:bg-k-red-bg"
+                  style={{ color: 'var(--k-mute)' }}
                   title="Delete session">
                   <Trash2 size={14} />
                 </motion.button>
@@ -380,8 +380,8 @@ export function EditLiveClassModal({ live, onClose, onSuccess }: Props) {
             </AnimatePresence>
 
             <button onClick={onClose}
-              className="flex h-8 w-8 items-center justify-center rounded-xl transition-colors hover:bg-white/10"
-              style={{ color: 'rgba(255,255,255,0.4)' }}>
+              className="flex h-8 w-8 max-md:h-11 max-md:w-11 items-center justify-center rounded-xl transition-colors hover:bg-k-raise"
+              style={{ color: 'var(--k-mute)' }}>
               <X size={15} />
             </button>
           </div>
@@ -393,8 +393,8 @@ export function EditLiveClassModal({ live, onClose, onSuccess }: Props) {
           {/* Course switcher */}
           {courses.length > 0 && (
             <div>
-              <label className="mb-1 block text-[10px] font-semibold uppercase tracking-widest"
-                style={{ color: 'rgba(255,255,255,0.35)' }}>Course</label>
+              <label className="mb-1 block text-[13px] font-semibold"
+                style={{ color: 'var(--k-ink2)' }}>Course</label>
               <select value={activeCourseId} onChange={e => handleCourseChange(e.target.value)}
                 className={base} style={{ ...selStyle }}>
                 {courses.map(c => (
@@ -406,8 +406,8 @@ export function EditLiveClassModal({ live, onClose, onSuccess }: Props) {
 
           {/* Title */}
           <div>
-            <label className="mb-1 block text-[10px] font-semibold uppercase tracking-widest"
-              style={{ color: 'rgba(255,255,255,0.35)' }}>Session title</label>
+            <label className="mb-1 block text-[13px] font-semibold"
+              style={{ color: 'var(--k-ink2)' }}>Session title</label>
             <input value={title} onChange={e => setTitle(e.target.value)}
               required minLength={3} maxLength={255}
               className={base} style={iStyle} />
@@ -415,8 +415,8 @@ export function EditLiveClassModal({ live, onClose, onSuccess }: Props) {
 
           {/* Description */}
           <div>
-            <label className="mb-1 block text-[10px] font-semibold uppercase tracking-widest"
-              style={{ color: 'rgba(255,255,255,0.35)' }}>Description (optional)</label>
+            <label className="mb-1 block text-[13px] font-semibold"
+              style={{ color: 'var(--k-ink2)' }}>Description (optional)</label>
             <textarea value={description} onChange={e => setDescription(e.target.value)}
               rows={3} maxLength={2000} placeholder="Short description…"
               className={base} style={{ ...iStyle, resize: 'none' }} />
@@ -430,9 +430,9 @@ export function EditLiveClassModal({ live, onClose, onSuccess }: Props) {
               room to read either. */}
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
             <div className="col-span-2 sm:col-span-1">
-              <label className="mb-1 block text-[10px] font-semibold uppercase tracking-widest"
-                style={{ color: 'rgba(255,255,255,0.35)' }}>
-                Start time{zoneTag && <span style={{ color: '#FBBF24' }}> · {zoneTag}</span>}
+              <label className="mb-1 block text-[13px] font-semibold"
+                style={{ color: 'var(--k-ink2)' }}>
+                Start time{zoneTag && <span style={{ color: 'var(--k-amber)' }}> · {zoneTag}</span>}
               </label>
               <input type="datetime-local" value={start} onChange={e => setStart(e.target.value)}
                 required className={base} style={iStyle} />
@@ -440,21 +440,21 @@ export function EditLiveClassModal({ live, onClose, onSuccess }: Props) {
                   field is read and written in that clock, so saying so is the
                   difference between scheduling and mis-scheduling. */}
               {zoneTag && (
-                <p className="mt-1 text-[10px]" style={{ color: 'rgba(251,191,36,0.75)' }}>
+                <p className="mt-1 text-xs" style={{ color: 'var(--k-amber)' }}>
                   This class belongs to the other academy — times here are {zoneTag}.
                 </p>
               )}
             </div>
             <div>
-              <label className="mb-1 block text-[10px] font-semibold uppercase tracking-widest"
-                style={{ color: 'rgba(255,255,255,0.35)' }}>Duration (mins)</label>
+              <label className="mb-1 block text-[13px] font-semibold"
+                style={{ color: 'var(--k-ink2)' }}>Duration (mins)</label>
               <input type="number" min={5} max={600} step={5}
                 value={durationMins} onChange={e => setDurationMins(Number(e.target.value))}
                 className={base} style={iStyle} />
             </div>
             <div>
-              <label className="mb-1 block text-[10px] font-semibold uppercase tracking-widest"
-                style={{ color: 'rgba(255,255,255,0.35)' }}>Max seats</label>
+              <label className="mb-1 block text-[13px] font-semibold"
+                style={{ color: 'var(--k-ink2)' }}>Max seats</label>
               <input type="number" min={1} max={10000} step={1}
                 value={sessionCapacity}
                 onChange={e => setSessionCapacity(e.target.value === '' ? '' : Number(e.target.value))}
@@ -473,15 +473,15 @@ export function EditLiveClassModal({ live, onClose, onSuccess }: Props) {
                 style={{ overflow: 'hidden' }}
               >
                 <div style={{
-                  background: 'rgba(251,191,36,0.07)',
-                  border: '1px solid rgba(251,191,36,0.22)',
+                  background: 'var(--k-amber-bg)',
+                  border: '1px solid var(--k-amber-line)',
                   borderRadius: 12,
                   padding: '12px 14px',
                 }}>
                   <div className="mb-2 flex items-center gap-1.5">
-                    <Info size={12} style={{ color: '#FBB724' }} />
-                    <span className="text-[10px] font-bold uppercase tracking-widest" style={{ color: '#FBB724' }}>
-                      Reason for rescheduling <span style={{ color: '#EF4444' }}>*</span>
+                    <Info size={12} style={{ color: 'var(--k-amber)' }} />
+                    <span className="text-xs font-bold" style={{ color: 'var(--k-amber)' }}>
+                      Reason for rescheduling <span style={{ color: 'var(--k-red)' }}>*</span>
                     </span>
                   </div>
                   <textarea
@@ -499,7 +499,7 @@ export function EditLiveClassModal({ live, onClose, onSuccess }: Props) {
                        `base` (text-sm) like the description textarea above it. */
                     style={{ ...iStyle, resize: 'none' }}
                   />
-                  <p className="mt-1 text-[10px]" style={{ color: 'rgba(255,255,255,0.28)' }}>
+                  <p className="mt-1 text-xs" style={{ color: 'var(--k-mute)' }}>
                     This reason will be included in 3 emails sent to all booked students over 24 hours.
                   </p>
                 </div>
@@ -509,22 +509,22 @@ export function EditLiveClassModal({ live, onClose, onSuccess }: Props) {
 
           {/* Delivery mode: Online / Offline */}
           <div>
-            <label className="mb-1 block text-[10px] font-semibold uppercase tracking-widest"
-              style={{ color: 'rgba(255,255,255,0.35)' }}>Delivery mode</label>
+            <label className="mb-1 block text-[13px] font-semibold"
+              style={{ color: 'var(--k-ink2)' }}>Delivery mode</label>
             <div className="flex gap-2">
               <button type="button" onClick={() => setIsOnline(true)}
                 className="flex flex-1 items-center justify-center gap-1.5 rounded-xl py-2 text-xs font-semibold transition-all"
                 style={isOnline
-                  ? { background: 'rgba(99,102,241,0.20)', color: '#818CF8', border: '1px solid rgba(99,102,241,0.35)' }
-                  : { background: 'rgba(255,255,255,0.04)', color: 'rgba(255,255,255,0.45)', border: '1px solid rgba(255,255,255,0.08)' }}>
+                  ? { background: 'var(--k-tint)', color: 'var(--k-link)', border: '1px solid var(--k-blue-line)' }
+                  : { background: 'var(--k-raise)', color: 'var(--k-mute)', border: '1px solid var(--k-line)' }}>
                 <Wifi size={11} />
                 Online
               </button>
               <button type="button" onClick={() => setIsOnline(false)}
                 className="flex flex-1 items-center justify-center gap-1.5 rounded-xl py-2 text-xs font-semibold transition-all"
                 style={!isOnline
-                  ? { background: 'rgba(16,185,129,0.18)', color: '#34D399', border: '1px solid rgba(16,185,129,0.35)' }
-                  : { background: 'rgba(255,255,255,0.04)', color: 'rgba(255,255,255,0.45)', border: '1px solid rgba(255,255,255,0.08)' }}>
+                  ? { background: 'var(--k-green-bg)', color: 'var(--k-green)', border: '1px solid var(--k-green-line)' }
+                  : { background: 'var(--k-raise)', color: 'var(--k-mute)', border: '1px solid var(--k-line)' }}>
                 <Building2 size={11} />
                 Offline (In-person)
               </button>
@@ -535,8 +535,8 @@ export function EditLiveClassModal({ live, onClose, onSuccess }: Props) {
           {isOnline && (
             <>
               <div>
-                <label className="mb-1 block text-[10px] font-semibold uppercase tracking-widest"
-                  style={{ color: 'rgba(255,255,255,0.35)' }}>Session type</label>
+                <label className="mb-1 block text-[13px] font-semibold"
+                  style={{ color: 'var(--k-ink2)' }}>Session type</label>
                 {/* FIXED AT CREATION, and shown rather than offered.
 
                     These were two live buttons. `type` is not in
@@ -551,13 +551,13 @@ export function EditLiveClassModal({ live, onClose, onSuccess }: Props) {
                     A control that cannot do what it appears to do is worse
                     than no control, so this states the fact instead. */}
                 <div className="flex items-center gap-2 rounded-xl px-3 py-2"
-                  style={{ background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.08)',
-                           color: type === 'internal' ? '#0057b8' : '#818CF8' }}>
+                  style={{ background: 'var(--k-raise)', border: '1px solid var(--k-line)',
+                           color: type === 'internal' ? 'var(--k-link)' : 'var(--k-link)' }}>
                   {type === 'internal' ? <Tv2 size={11} /> : <ExternalLink size={11} />}
                   <span className="text-xs font-semibold">
                     {type === 'internal' ? 'In-App Stream' : 'External Link'}
                   </span>
-                  <span className="ml-auto text-[10px]" style={{ color: 'rgba(255,255,255,0.35)' }}>
+                  <span className="ml-auto text-xs" style={{ color: 'var(--k-mute)' }}>
                     set when the session was created
                   </span>
                 </div>
@@ -566,7 +566,7 @@ export function EditLiveClassModal({ live, onClose, onSuccess }: Props) {
               {type === 'external' && (
                 <div className="relative">
                   <LinkIcon size={13} className="absolute left-3 top-1/2 -translate-y-1/2"
-                    style={{ color: 'rgba(255,255,255,0.35)' }} />
+                    style={{ color: 'var(--k-mute)' }} />
                   <input value={meetingUrl} onChange={e => setMeetingUrl(e.target.value)}
                     type="url" placeholder="https://zoom.us/j/… or Google Meet link"
                     className={`${base} pl-9`} style={iStyle} />
@@ -579,14 +579,14 @@ export function EditLiveClassModal({ live, onClose, onSuccess }: Props) {
           {!isOnline && (
             <div className="space-y-2">
               <div>
-                <label className="mb-1 flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-widest"
-                  style={{ color: 'rgba(255,255,255,0.35)' }}>
+                <label className="mb-1 flex items-center gap-1.5 text-[13px] font-semibold"
+                  style={{ color: 'var(--k-ink2)' }}>
                   <MapPin size={10} />
                   Venue / Location
                 </label>
                 <div className="relative">
                   <MapPin size={13} className="absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
-                    style={{ color: 'rgba(255,255,255,0.30)' }} />
+                    style={{ color: 'var(--k-mute)' }} />
                   <input
                     value={location}
                     onChange={e => setLocation(e.target.value)}
@@ -598,8 +598,8 @@ export function EditLiveClassModal({ live, onClose, onSuccess }: Props) {
                 </div>
               </div>
               <div>
-                <label className="mb-1 flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-widest"
-                  style={{ color: 'rgba(255,255,255,0.35)' }}>
+                <label className="mb-1 flex items-center gap-1.5 text-[13px] font-semibold"
+                  style={{ color: 'var(--k-ink2)' }}>
                   <Building2 size={10} />
                   Classroom / Room
                 </label>
@@ -612,8 +612,8 @@ export function EditLiveClassModal({ live, onClose, onSuccess }: Props) {
 
           {/* Status */}
           <div>
-            <label className="mb-1 block text-[10px] font-semibold uppercase tracking-widest"
-              style={{ color: 'rgba(255,255,255,0.35)' }}>Status</label>
+            <label className="mb-1 block text-[13px] font-semibold"
+              style={{ color: 'var(--k-ink2)' }}>Status</label>
             <select value={status} onChange={e => setStatus(e.target.value as LiveClassStatus)}
               className={base} style={{ ...selStyle }}>
               <option value="scheduled">Scheduled</option>
@@ -622,37 +622,37 @@ export function EditLiveClassModal({ live, onClose, onSuccess }: Props) {
               <option value="cancelled">Cancelled</option>
             </select>
             {cancelling && (
-              <div className="mt-2" style={{ background: 'rgba(239,68,68,0.07)', border: '1px solid rgba(239,68,68,0.25)', borderRadius: 12, padding: '12px 14px' }}>
-                <span className="mb-2 block text-[10px] font-bold uppercase tracking-widest" style={{ color: '#F87171' }}>
-                  Why is this class cancelled? <span style={{ color: '#EF4444' }}>*</span>
+              <div className="mt-2" style={{ background: 'var(--k-red-bg)', border: '1px solid var(--k-red-line)', borderRadius: 12, padding: '12px 14px' }}>
+                <span className="mb-2 block text-xs font-bold" style={{ color: 'var(--k-red)' }}>
+                  Why is this class cancelled? <span style={{ color: 'var(--k-red)' }}>*</span>
                 </span>
                 <textarea value={cancelReason} onChange={e => setCancelReason(e.target.value)} rows={2} maxLength={500}
                   placeholder="e.g. Mentor is unwell — a replacement class will be scheduled"
                   className={base} style={{ ...iStyle, resize: 'none' }} />
-                <p className="mt-1 text-[10px]" style={{ color: 'rgba(255,255,255,0.28)' }}>
+                <p className="mt-1 text-xs" style={{ color: 'var(--k-mute)' }}>
                   Students who booked or are enrolled will see this reason in their notice and email.
                 </p>
-                <span className="mb-1 mt-3 block text-[10px] font-bold uppercase tracking-widest" style={{ color: '#F87171' }}>
-                  Who caused it? <span style={{ color: '#EF4444' }}>*</span>
+                <span className="mb-1 mt-3 block text-xs font-bold" style={{ color: 'var(--k-red)' }}>
+                  Who caused it? <span style={{ color: 'var(--k-red)' }}>*</span>
                 </span>
                 <select value={cancelCause} onChange={e => setCancelCause(e.target.value as CancelCause | '')} className={base} style={{ ...selStyle }} aria-label="Who caused the cancellation">
                   <option value="">Choose…</option>
                   {CANCEL_CAUSES.map(c => <option key={c.value} value={c.value}>{c.label}</option>)}
                 </select>
-                <p className="mt-1 text-[10px]" style={{ color: 'rgba(255,255,255,0.28)' }}>
+                <p className="mt-1 text-xs" style={{ color: 'var(--k-mute)' }}>
                   Staff only — only a cancellation the mentor caused counts against them.
                 </p>
                 {inPair && (
                   <>
-                    <span className="mb-1 mt-3 block text-[10px] font-bold uppercase tracking-widest" style={{ color: '#F87171' }}>
+                    <span className="mb-1 mt-3 block text-xs font-bold" style={{ color: 'var(--k-red)' }}>
                       This class has an {live.isOnline === false ? 'online' : 'in-person'} twin
                     </span>
                     <div className="flex flex-col gap-1.5 text-xs" role="radiogroup" aria-label="Which halves to cancel">
-                      <label className="flex cursor-pointer items-center gap-2" style={{ color: 'rgba(255,255,255,0.75)' }}>
+                      <label className="flex cursor-pointer items-center gap-2" style={{ color: 'var(--k-ink2)' }}>
                         <input type="radio" name="cancelPair" checked={cancelPair} onChange={() => setCancelPair(true)} />
                         Cancel both halves — online and in person
                       </label>
-                      <label className="flex cursor-pointer items-center gap-2" style={{ color: 'rgba(255,255,255,0.75)' }}>
+                      <label className="flex cursor-pointer items-center gap-2" style={{ color: 'var(--k-ink2)' }}>
                         <input type="radio" name="cancelPair" checked={!cancelPair} onChange={() => setCancelPair(false)} />
                         Only this half — the {live.isOnline === false ? 'online' : 'in-person'} class goes ahead
                       </label>
@@ -662,7 +662,7 @@ export function EditLiveClassModal({ live, onClose, onSuccess }: Props) {
               </div>
             )}
             {live.status === 'cancelled' && live.cancelReason && (
-              <p className="mt-2 text-[11px]" style={{ color: 'rgba(255,255,255,0.45)' }}>
+              <p className="mt-2 text-xs" style={{ color: 'var(--k-mute)' }}>
                 Cancelled{live.cancelledByName ? ` by ${live.cancelledByName}` : ''}: {live.cancelReason}
               </p>
             )}
@@ -671,8 +671,8 @@ export function EditLiveClassModal({ live, onClose, onSuccess }: Props) {
           {/* Module */}
           {sections.length > 0 && (
             <div>
-              <label className="mb-1 block text-[10px] font-semibold uppercase tracking-widest"
-                style={{ color: 'rgba(255,255,255,0.35)' }}>Module (optional)</label>
+              <label className="mb-1 block text-[13px] font-semibold"
+                style={{ color: 'var(--k-ink2)' }}>Module (optional)</label>
               <select value={sectionId} onChange={e => setSectionId(e.target.value)}
                 className={base} style={{ ...selStyle }}>
                 <option value="">No specific module</option>
@@ -685,8 +685,8 @@ export function EditLiveClassModal({ live, onClose, onSuccess }: Props) {
 
           {/* Instructor */}
           <div>
-            <label className="mb-1 block text-[10px] font-semibold uppercase tracking-widest"
-              style={{ color: 'rgba(255,255,255,0.35)' }}>Instructor</label>
+            <label className="mb-1 block text-[13px] font-semibold"
+              style={{ color: 'var(--k-ink2)' }}>Instructor</label>
             {/* THE CLASS'S OWN INSTRUCTOR IS ALWAYS AN OPTION, even when the
                 picker's list no longer contains them.
 
@@ -720,8 +720,8 @@ export function EditLiveClassModal({ live, onClose, onSuccess }: Props) {
 
           {/* Language */}
           <div>
-            <label className="mb-1 block text-[10px] font-semibold uppercase tracking-widest"
-              style={{ color: 'rgba(255,255,255,0.35)' }}>Language</label>
+            <label className="mb-1 block text-[13px] font-semibold"
+              style={{ color: 'var(--k-ink2)' }}>Language</label>
             <select value={language} onChange={e => setLanguage(e.target.value)}
               className={base} style={{ ...selStyle }}>
               {/* A class saved before this list grew keeps its own value
@@ -737,16 +737,16 @@ export function EditLiveClassModal({ live, onClose, onSuccess }: Props) {
 
           {/* Recording URL */}
           <div>
-            <label className="mb-1 flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-widest"
-              style={{ color: 'rgba(255,255,255,0.35)' }}>
+            <label className="mb-1 flex items-center gap-1.5 text-[13px] font-semibold"
+              style={{ color: 'var(--k-ink2)' }}>
               <Video size={10} />
               Recording URL
               <span className="normal-case tracking-normal font-normal"
-                style={{ color: 'rgba(255,255,255,0.20)' }}>(optional)</span>
+                style={{ color: 'var(--k-mute)' }}>(optional)</span>
             </label>
             <div className="relative">
               <Video size={13} className="absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
-                style={{ color: 'rgba(255,255,255,0.30)' }} />
+                style={{ color: 'var(--k-mute)' }} />
               <input
                 value={recordingUrl}
                 onChange={e => setRecordingUrl(e.target.value)}
@@ -757,7 +757,7 @@ export function EditLiveClassModal({ live, onClose, onSuccess }: Props) {
               />
             </div>
             {recordingUrl && (
-              <p className="mt-1 text-[10px]" style={{ color: 'rgba(255,255,255,0.30)' }}>
+              <p className="mt-1 text-xs" style={{ color: 'var(--k-mute)' }}>
                 Students will see a "Watch Recording" button after class ends.
               </p>
             )}
@@ -808,20 +808,20 @@ export function EditLiveClassModal({ live, onClose, onSuccess }: Props) {
           )}
 
           {error && (
-            <p className="flex items-center gap-1.5 text-xs" style={{ color: '#F87171' }}>
+            <p className="flex items-center gap-1.5 text-xs" style={{ color: 'var(--k-red)' }}>
               <AlertCircle size={11} />{error}
             </p>
           )}
 
           <div className="flex items-center justify-end gap-2 pt-1">
             <button type="button" onClick={onClose}
-              className="rounded-xl px-4 py-2 text-sm font-medium transition-colors hover:bg-white/10"
-              style={{ color: 'rgba(255,255,255,0.5)' }}>
+              className="rounded-xl px-4 py-2 text-sm font-medium transition-colors hover:bg-k-raise"
+              style={{ color: 'var(--k-mute)' }}>
               Cancel
             </button>
             <button type="submit" disabled={updateMutation.isPending}
               className="flex items-center gap-2 rounded-xl px-5 py-2 text-sm font-bold text-white disabled:opacity-60 transition-all hover:brightness-110"
-              style={{ background: 'linear-gradient(135deg,#0057b8,#003d80)' }}>
+              style={{ background: 'var(--k-blue)' }}>
               {updateMutation.isPending
                 ? <><Spinner size={14} />Saving…</>
                 : 'Save changes'}

@@ -1,20 +1,18 @@
 'use client'
 
-import { useState, useRef, useEffect } from 'react'
-import { motion, AnimatePresence } from 'framer-motion'
+import { useMemo, useState } from 'react'
+import { AnimatePresence, motion } from 'framer-motion'
+import { ChevronDown, ChevronUp, GraduationCap, Lock, Pencil, Plus, Trash2, X } from 'lucide-react'
 import {
-  GraduationCap, Plus, Pencil, Trash2,
-  ChevronLeft, ChevronRight, X, Check, BookOpen,
-  ChevronUp, ChevronDown, Search, Lock, AlertCircle,
-} from 'lucide-react'
-import {
-  useAdminLearningPaths, useCreateLearningPath, useUpdateLearningPath, useDeleteLearningPath,
+  readLearningPaths, useCreateLearningPath, useUpdateLearningPath, useDeleteLearningPath,
   type AdminLearningPath, type AdminLearningPathCourse,
 } from '@/lib/api/stats'
 import { useCourses } from '@/lib/api/courses'
-import Spinner from '@/components/ui/Spinner'
-import { useQueryState } from '@/lib/useQueryState'
 import { useOrgCurrency, formatCoursePrice } from '@/lib/currency'
+import { useSettled } from '@/hooks/useSettled'
+import { DataGrid, KButton, KDialog, KEmpty, KField, KIconButton, KInput, KNotice, KPageHeader, KSearch, KSelect, KStatus, ask, useServerRows, type GridColumn } from '@/components/kit'
+import { cn } from '@/lib/utils'
+import { useToast } from '@/store/ui.store'
 
 /* ─── Local types ────────────────────────────────────── */
 interface CourseItem {
@@ -44,187 +42,81 @@ function normaliseCourses(raw: AdminLearningPathCourse[]): CourseItem[] {
     })
 }
 
+const Thumb = ({ src, className }: { src?: string; className?: string }) => (
+  <span className={cn('grid h-8 w-12 flex-none place-items-center overflow-hidden rounded-[6px] bg-k-tint text-k-link', className)}>
+    {src ? <img src={src} alt="" className="h-full w-full object-cover" /> : <GraduationCap size={15} aria-hidden />}
+  </span>
+)
+
 /* ─── Course picker ───────────────────────────────────── */
-function CoursePicker({
-  selectedIds,
-  onAdd,
-}: {
-  selectedIds: string[]
-  onAdd:       (item: CourseItem) => void
-}) {
-  const cur                 = useOrgCurrency()
-  const [query,  setQuery]  = useState('')
-  const [open,   setOpen]   = useState(false)
-  const ref                 = useRef<HTMLDivElement>(null)
-
-  const { data, isFetching } = useCourses({
-    search:   query || undefined,
-    status:   'published',
-    per_page: 15,
-  })
-
-  /* Close on outside click */
-  useEffect(() => {
-    const handler = (e: MouseEvent) => {
-      if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false)
-    }
-    document.addEventListener('mousedown', handler)
-    return () => document.removeEventListener('mousedown', handler)
-  }, [])
-
+/* The found courses are part of the form, under the box, so that on a phone nothing covers what is being typed. */
+function CoursePicker({ selectedIds, onAdd }: { selectedIds: string[]; onAdd: (item: CourseItem) => void }) {
+  const cur = useOrgCurrency()
+  const [query, setQuery] = useState('')
+  const [open,  setOpen]  = useState(false)
+  const asked = useSettled(query.trim())
+  const { data, isFetching } = useCourses({ search: asked || undefined, status: 'published', per_page: 15 })
   const available = (data?.docs ?? []).filter(c => !selectedIds.includes(c.id))
 
   return (
-    <div ref={ref} className="relative">
-      <div className="flex items-center gap-2 rounded-xl px-3 py-2"
-        style={{ background: 'rgba(255,255,255,0.06)', border: '1px solid rgba(255,255,255,0.1)' }}>
-        <Search size={12} style={{ color: 'rgba(255,255,255,0.35)' }} />
-        <input
-          value={query}
-          onChange={e => { setQuery(e.target.value); setOpen(true) }}
-          onFocus={() => setOpen(true)}
-          placeholder="Search published courses to add…"
-          className="flex-1 bg-transparent text-sm text-white outline-none placeholder:text-white/30"
-        />
-        {isFetching && <Spinner size={11} variant="muted" />}
-      </div>
-
-      <AnimatePresence>
-        {open && (
-          <motion.div
-            initial={{ opacity: 0, y: -4 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}
-            className="absolute left-0 right-0 top-full z-50 mt-1 max-h-52 overflow-y-auto rounded-xl shadow-2xl"
-            style={{ background: '#1E2236', border: '1px solid rgba(255,255,255,0.12)' }}>
-            {available.length === 0 ? (
-              <p className="px-3 py-3 text-xs" style={{ color: 'rgba(255,255,255,0.3)' }}>
-                {isFetching ? 'Searching…' : 'No matching published courses'}
-              </p>
-            ) : available.map(c => (
-              <button
-                key={c.id}
-                onMouseDown={e => {
-                  e.preventDefault()
-                  onAdd({ courseId: c.id, title: c.title, thumbnailUrl: c.thumbnailUrl ?? undefined, isPrerequisite: false })
-                  setQuery('')
-                  setOpen(false)
-                }}
-                className="flex w-full items-center gap-3 px-3 py-2.5 text-left transition-colors hover:bg-white/[0.06]">
-                <div className="h-7 w-10 flex-shrink-0 overflow-hidden rounded-lg"
-                  style={{ background: 'rgba(255,255,255,0.06)' }}>
-                  {c.thumbnailUrl && <img src={c.thumbnailUrl} alt="" className="h-full w-full object-cover" />}
-                </div>
-                <div className="min-w-0 flex-1">
-                  <p className="truncate text-xs font-medium text-white">{c.title}</p>
-                  <p className="text-[10px]" style={{ color: 'rgba(255,255,255,0.35)' }}>
-                    {formatCoursePrice(c, cur)} · {c.level}
-                  </p>
-                </div>
-                <Plus size={12} style={{ color: '#0057b8' }} />
-              </button>
-            ))}
-          </motion.div>
-        )}
-      </AnimatePresence>
+    <div onFocus={() => setOpen(true)} onBlur={e => { if (!e.currentTarget.contains(e.relatedTarget)) setOpen(false) }}>
+      <KSearch label="Search published courses to add" value={query} onChange={v => { setQuery(v); setOpen(true) }} />
+      {open && (
+        <div tabIndex={-1} className="mt-1.5 max-h-56 overflow-y-auto rounded-[10px] border border-k-line bg-k-card p-1.5">
+          {available.length === 0 ? (
+            <p className="px-2 py-2.5 text-k-mute">{isFetching ? 'Searching' : 'No matching published courses'}</p>
+          ) : available.map(c => (
+            <button key={c.id} type="button"
+              onClick={() => { onAdd({ courseId: c.id, title: c.title, thumbnailUrl: c.thumbnailUrl ?? undefined, isPrerequisite: false }); setQuery(''); setOpen(false) }}
+              className="flex min-h-11 w-full items-center gap-3 rounded-[8px] px-2 py-1.5 text-left hover:bg-k-raise">
+              <Thumb src={c.thumbnailUrl ?? undefined} />
+              <span className="min-w-0 flex-1"><span className="block truncate font-medium">{c.title}</span><span className="block text-[13px] text-k-mute">{formatCoursePrice(c, cur)}, {c.level}</span></span>
+              <Plus size={16} aria-hidden className="flex-none text-k-link" />
+            </button>
+          ))}
+        </div>
+      )}
     </div>
   )
 }
 
 /* ─── Sortable course row ─────────────────────────────── */
-function CourseRow({
-  item,
-  index,
-  total,
-  onMoveUp,
-  onMoveDown,
-  onTogglePrereq,
-  onRemove,
-}: {
-  item:           CourseItem
-  index:          number
-  total:          number
-  onMoveUp:       () => void
-  onMoveDown:     () => void
-  onTogglePrereq: () => void
-  onRemove:       () => void
-}) {
+function CourseRow({ item, index, total, onMove, onTogglePrereq, onRemove }: { item: CourseItem; index: number; total: number; onMove: (dir: -1 | 1) => void; onTogglePrereq: () => void; onRemove: () => void }) {
   return (
-    <motion.div
-      layout
-      initial={{ opacity: 0, x: -8 }}
-      animate={{ opacity: 1, x: 0 }}
-      exit={{ opacity: 0, x: 8 }}
-      className="flex items-center gap-2 rounded-xl px-2 py-2"
-      style={{ background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.07)' }}>
-
-      {/* Step number */}
-      <span className="flex h-5 w-5 flex-shrink-0 items-center justify-center rounded-full text-[10px] font-bold text-white"
-        style={{ background: 'rgba(0,87,184,0.35)' }}>
-        {index + 1}
+    <motion.li layout initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="flex items-center gap-2.5 rounded-[10px] border border-k-line bg-k-card px-3 py-2 max-sm:flex-wrap">
+      <span className="w-5 flex-none text-center font-bold tabular-nums text-k-mute">{index + 1}</span>
+      <Thumb src={item.thumbnailUrl} className="max-sm:hidden" />
+      <span className="min-w-0 flex-1 truncate font-medium max-sm:whitespace-normal">{item.title}</span>
+      <span className="flex items-center gap-1 max-sm:w-full max-sm:justify-end">
+        <KButton small aria-pressed={item.isPrerequisite} icon={<Lock size={13} />} onClick={onTogglePrereq} title={item.isPrerequisite ? 'Mark as optional' : 'Mark as prerequisite'}
+          className={cn('max-md:min-h-11', item.isPrerequisite && 'border-k-link bg-k-tint text-k-link hover:bg-k-tint')}>Prerequisite</KButton>
+        <KIconButton label={`Move ${item.title} up`} disabled={index === 0} onClick={() => onMove(-1)} className={TOUCH}><ChevronUp size={16} /></KIconButton>
+        <KIconButton label={`Move ${item.title} down`} disabled={index === total - 1} onClick={() => onMove(1)} className={TOUCH}><ChevronDown size={16} /></KIconButton>
+        <KIconButton label={`Remove ${item.title}`} onClick={onRemove} className={TOUCH}><X size={16} /></KIconButton>
       </span>
-
-      {/* Thumbnail */}
-      <div className="h-7 w-10 flex-shrink-0 overflow-hidden rounded-lg"
-        style={{ background: 'rgba(255,255,255,0.06)' }}>
-        {item.thumbnailUrl && <img src={item.thumbnailUrl} alt="" className="h-full w-full object-cover" />}
-      </div>
-
-      {/* Title */}
-      <p className="flex-1 truncate text-xs font-medium text-white">{item.title}</p>
-
-      {/* Prerequisite toggle */}
-      <button
-        onClick={onTogglePrereq}
-        title={item.isPrerequisite ? 'Mark as optional' : 'Mark as prerequisite'}
-        className="flex items-center gap-1 rounded-lg px-2 py-1 text-[10px] font-semibold transition-colors"
-        style={{
-          background: item.isPrerequisite ? 'rgba(0,87,184,0.2)' : 'rgba(255,255,255,0.06)',
-          color:      item.isPrerequisite ? '#0057b8' : 'rgba(255,255,255,0.3)',
-          border:     item.isPrerequisite ? '1px solid rgba(0,87,184,0.3)' : '1px solid transparent',
-        }}>
-        <Lock size={9} />Prereq
-      </button>
-
-      {/* Up / down */}
-      <div className="flex flex-col gap-0.5">
-        <button disabled={index === 0} onClick={onMoveUp}
-          className="rounded p-0.5 disabled:opacity-20 hover:bg-white/10 transition-colors">
-          <ChevronUp size={12} style={{ color: 'rgba(255,255,255,0.5)' }} />
-        </button>
-        <button disabled={index === total - 1} onClick={onMoveDown}
-          className="rounded p-0.5 disabled:opacity-20 hover:bg-white/10 transition-colors">
-          <ChevronDown size={12} style={{ color: 'rgba(255,255,255,0.5)' }} />
-        </button>
-      </div>
-
-      {/* Remove */}
-      <button onClick={onRemove}
-        className="rounded-lg p-1 transition-colors hover:bg-white/[0.08]">
-        <X size={12} style={{ color: '#F87171' }} />
-      </button>
-    </motion.div>
+    </motion.li>
   )
 }
+const TOUCH = 'max-md:h-11 max-md:w-11'
 
-/* ─── Form modal ──────────────────────────────────────── */
+/* ─── Form ────────────────────────────────────────────── */
 const EMPTY: FormState = { title: '', description: '', thumbnailUrl: '', status: 'draft', courses: [] }
 
-function PathFormModal({ initial, onClose }: { initial?: AdminLearningPath; onClose: () => void }) {
+function PathForm({ open, initial, onClose }: { open: boolean; initial?: AdminLearningPath; onClose: () => void }) {
   const create = useCreateLearningPath()
   const update = useUpdateLearningPath()
 
-  const [form, setForm] = useState<FormState>(() => {
-    if (!initial) return EMPTY
-    return {
-      title:        initial.title,
-      description:  initial.description ?? '',
-      thumbnailUrl: initial.thumbnailUrl ?? '',
-      status:       initial.status,
-      courses:      normaliseCourses(initial.courses),
-    }
-  })
-
+  const [start] = useState<FormState>(() => initial ? {
+    title:        initial.title,
+    description:  initial.description ?? '',
+    thumbnailUrl: initial.thumbnailUrl ?? '',
+    status:       initial.status,
+    courses:      normaliseCourses(initial.courses),
+  } : EMPTY)
+  const [form,   setForm]   = useState(start)
   const [saving, setSaving] = useState(false)
   const [error,  setError]  = useState<string | null>(null)
+  const set = (part: Partial<FormState>) => setForm(f => ({ ...f, ...part }))
 
   /* ── Course list helpers ─────────────────────────── */
   const addCourse = (item: CourseItem) => {
@@ -267,11 +159,8 @@ function PathFormModal({ initial, onClose }: { initial?: AdminLearningPath; onCl
           isPrerequisite: c.isPrerequisite,
         })),
       }
-      if (initial) {
-        await update.mutateAsync({ id: initial.id, ...payload })
-      } else {
-        await create.mutateAsync(payload)
-      }
+      if (initial) await update.mutateAsync({ id: initial.id, ...payload })
+      else         await create.mutateAsync(payload)
       onClose()
     } catch (err: any) {
       setError(err?.response?.data?.error?.message ?? 'Failed to save')
@@ -280,332 +169,99 @@ function PathFormModal({ initial, onClose }: { initial?: AdminLearningPath; onCl
     }
   }
 
-  const inputCls   = 'w-full rounded-xl px-3 py-2.5 text-sm text-white outline-none'
-  const inputStyle = { background: 'rgba(255,255,255,0.06)', border: '1px solid rgba(255,255,255,0.1)' }
-
-  const field = (label: string, node: React.ReactNode) => (
-    <label className="space-y-1.5">
-      <span className="block text-[11px] font-semibold uppercase tracking-widest"
-        style={{ color: 'rgba(255,255,255,0.4)' }}>{label}</span>
-      {node}
-    </label>
-  )
+  /* A press outside the box must not lose a sequence somebody built. */
+  const leave = async () => { if (JSON.stringify(form) === JSON.stringify(start) || await ask('Leave without saving? Your changes to this path will be lost.', 'Leave', 'Keep editing')) onClose() }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4"
-      style={{ background: 'rgba(0,0,0,0.65)', backdropFilter: 'blur(4px)' }}>
-      <motion.div
-        initial={{ scale: 0.95, opacity: 0 }} animate={{ scale: 1, opacity: 1 }}
-        className="flex w-full max-w-2xl flex-col rounded-2xl"
-        style={{ background: '#1A1D2E', border: '1px solid rgba(255,255,255,0.1)', maxHeight: '90vh' }}>
-
-        {/* Header */}
-        <div className="flex items-center justify-between border-b px-6 py-4"
-          style={{ borderColor: 'rgba(255,255,255,0.08)' }}>
-          <h2 className="text-base font-bold text-white">
-            {initial ? 'Edit learning path' : 'New learning path'}
-          </h2>
-          <button onClick={onClose} className="rounded-lg p-1.5 hover:bg-white/10">
-            <X size={16} style={{ color: 'rgba(255,255,255,0.5)' }} />
-          </button>
+    <KDialog open={open} onClose={() => void leave()} title={initial ? 'Edit learning path' : 'New learning path'}
+      footer={<><KButton onClick={onClose}>Cancel</KButton><KButton tone="main" busy={saving} onClick={() => void handleSave()}>{saving ? 'Saving' : 'Save path'}</KButton></>}>
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-4">
+        <KField label="Title"><KInput value={form.title} onChange={e => set({ title: e.target.value })} placeholder="For example, Full-Stack Developer Path" /></KField>
+        <KField label="Description" hint="Optional">
+          <textarea value={form.description} onChange={e => set({ description: e.target.value })} rows={2} className="w-full rounded-[10px] border border-k-line bg-k-card px-3 py-2.5 text-sm text-k-ink" />
+        </KField>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <KField label="Thumbnail address"><KInput value={form.thumbnailUrl} onChange={e => set({ thumbnailUrl: e.target.value })} placeholder="https://" /></KField>
+          <KField label="Status">
+            <KSelect value={form.status} onChange={e => set({ status: e.target.value as FormState['status'] })}>
+              <option value="draft">Draft</option>
+              <option value="published">Published</option>
+            </KSelect>
+          </KField>
         </div>
 
-        {/* Scrollable body */}
-        <div className="flex-1 overflow-y-auto px-6 py-5 space-y-5">
-
-          {/* ── Metadata ─────────────────────────── */}
-          <div className="grid grid-cols-2 gap-4">
-            <div className="col-span-2">
-              {field('Title *', (
-                <input value={form.title} onChange={e => setForm(f => ({ ...f, title: e.target.value }))}
-                  placeholder="e.g. Full-Stack Developer Path" className={inputCls} style={inputStyle} />
-              ))}
-            </div>
-
-            {field('Description', (
-              <textarea value={form.description} onChange={e => setForm(f => ({ ...f, description: e.target.value }))}
-                rows={2} placeholder="Optional overview…"
-                className={`${inputCls} resize-none col-span-2`} style={inputStyle} />
-            ))}
-
-            {field('Thumbnail URL', (
-              <input value={form.thumbnailUrl} onChange={e => setForm(f => ({ ...f, thumbnailUrl: e.target.value }))}
-                placeholder="https://…" className={inputCls} style={inputStyle} />
-            ))}
-
-            {field('Status', (
-              <select value={form.status}
-                onChange={e => setForm(f => ({ ...f, status: e.target.value as 'draft' | 'published' }))}
-                className={inputCls} style={inputStyle}>
-                <option value="draft">Draft</option>
-                <option value="published">Published</option>
-              </select>
-            ))}
+        <section className="grid grid-cols-[minmax(0,1fr)] gap-2.5" aria-label="Courses in order">
+          <div className="flex items-baseline justify-between gap-3">
+            <h3 className="font-bold">Courses in order</h3>
+            <span className="text-[13px] text-k-mute">{form.courses.length} {form.courses.length === 1 ? 'course' : 'courses'}</span>
           </div>
-
-          {/* ── Course sequence ───────────────────── */}
-          <div className="space-y-3">
-            <div className="flex items-center justify-between">
-              <span className="text-[11px] font-semibold uppercase tracking-widest"
-                style={{ color: 'rgba(255,255,255,0.4)' }}>
-                Course Sequence
-              </span>
-              <span className="text-[11px]" style={{ color: 'rgba(255,255,255,0.25)' }}>
-                {form.courses.length} {form.courses.length === 1 ? 'course' : 'courses'}
-              </span>
-            </div>
-
-            {/* Picker */}
-            <CoursePicker
-              selectedIds={form.courses.map(c => c.courseId)}
-              onAdd={addCourse}
-            />
-
-            {/* Prereq hint */}
-            {form.courses.length > 0 && (
-              <p className="flex items-center gap-1.5 text-[10px]" style={{ color: 'rgba(255,255,255,0.25)' }}>
-                <Lock size={9} />
-                Mark a course as a Prerequisite to lock the next step until it's completed.
-                Use ↑ ↓ to reorder.
-              </p>
-            )}
-
-            {/* List */}
-            <AnimatePresence mode="popLayout">
-              {form.courses.length === 0 ? (
-                <motion.div
-                  key="empty"
-                  initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
-                  className="flex flex-col items-center gap-2 rounded-xl py-8"
-                  style={{ background: 'rgba(255,255,255,0.02)', border: '1px dashed rgba(255,255,255,0.08)' }}>
-                  <BookOpen size={20} style={{ color: 'rgba(255,255,255,0.15)' }} />
-                  <p className="text-xs" style={{ color: 'rgba(255,255,255,0.25)' }}>
-                    Search above to add courses to this path
-                  </p>
-                </motion.div>
-              ) : (
-                <div className="space-y-1.5">
-                  {form.courses.map((item, i) => (
-                    <CourseRow
-                      key={item.courseId}
-                      item={item}
-                      index={i}
-                      total={form.courses.length}
-                      onMoveUp={() => moveCourse(i, -1)}
-                      onMoveDown={() => moveCourse(i, 1)}
-                      onTogglePrereq={() => togglePrereq(i)}
-                      onRemove={() => removeCourse(i)}
-                    />
-                  ))}
-                </div>
-              )}
-            </AnimatePresence>
-          </div>
-
-          {error && (
-            <p className="flex items-center gap-1.5 text-xs" style={{ color: '#F87171' }}>
-              <AlertCircle size={12} />{error}
-            </p>
-          )}
-        </div>
-
-        {/* Footer */}
-        <div className="flex items-center justify-between border-t px-6 py-4"
-          style={{ borderColor: 'rgba(255,255,255,0.08)' }}>
-          <p className="text-[11px]" style={{ color: 'rgba(255,255,255,0.25)' }}>
-            {form.courses.length} course{form.courses.length !== 1 ? 's' : ''} in sequence
-          </p>
-          <div className="flex gap-2">
-            <button onClick={onClose}
-              className="rounded-xl px-4 py-2 text-sm font-semibold transition-colors hover:bg-white/[0.08]"
-              style={{ color: 'rgba(255,255,255,0.5)' }}>
-              Cancel
-            </button>
-            <button onClick={handleSave} disabled={saving}
-              className="flex items-center gap-1.5 rounded-xl px-5 py-2 text-sm font-bold text-white disabled:opacity-60 transition-all"
-              style={{ background: 'linear-gradient(135deg, #0057b8, #003d80)' }}>
-              {saving ? <Spinner size={13} /> : <Check size={13} />}
-              {saving ? 'Saving…' : 'Save path'}
-            </button>
-          </div>
-        </div>
-      </motion.div>
-    </div>
+          <CoursePicker selectedIds={form.courses.map(c => c.courseId)} onAdd={addCourse} />
+          {form.courses.length === 0
+            ? <p className="rounded-[10px] border border-dashed border-k-line px-4 py-6 text-center text-k-mute">Search above to add courses to this path.</p>
+            : <>
+              <p className="text-[13px] text-k-mute">A prerequisite keeps the next course locked until it is completed.</p>
+              <ul className="grid gap-1.5"><AnimatePresence mode="popLayout" initial={false}>
+                {form.courses.map((item, i) => <CourseRow key={item.courseId} item={item} index={i} total={form.courses.length} onMove={dir => moveCourse(i, dir)} onTogglePrereq={() => togglePrereq(i)} onRemove={() => removeCourse(i)} />)}
+              </AnimatePresence></ul>
+            </>}
+        </section>
+        {error && <KNotice tone="red">{error}</KNotice>}
+      </div>
+    </KDialog>
   )
 }
 
+const teacherOf = (p: AdminLearningPath) => (typeof p.instructorId === 'object' && p.instructorId ? p.instructorId.name : '')
+
 /* ─── Page ─────────────────────────────────────────────── */
 export default function AdminLearningPathsPage() {
-  const [page,     setPage]     = useQueryState('page', 1)   // in the address bar: a reload keeps the page
-  const [modal,    setModal]    = useState<'create' | AdminLearningPath | null>(null)
+  /* `n` makes each opening a fresh form; the old one keeps its words while it leaves the screen. */
+  const [form, setForm] = useState<{ n: number; open: boolean; path?: AdminLearningPath }>({ n: 0, open: false })
+  const openForm = (path?: AdminLearningPath) => setForm(f => ({ n: f.n + 1, open: true, path }))
   const [deleting, setDeleting] = useState<string | null>(null)
 
-  const { data, isLoading } = useAdminLearningPaths(page)
+  const server = useServerRows<AdminLearningPath>({ id: 'learning-paths', queryKey: ['admin', 'learning-paths'], read: readLearningPaths })
+  const toast = useToast()
   const del = useDeleteLearningPath()
 
   const handleDelete = async (path: AdminLearningPath) => {
-    if (!confirm(`Delete "${path.title}"? This cannot be undone.`)) return
+    if (!await ask(`Delete "${path.title}"? This cannot be undone.`, 'Delete')) return
     setDeleting(path.id)
     try {
       await del.mutateAsync(path.id)
     } catch (err: any) {
-      alert(err?.response?.data?.error?.message ?? 'Delete failed')
+      toast.error('Delete failed', err?.response?.data?.error?.message)
     } finally {
       setDeleting(null)
     }
   }
 
+  const columns = useMemo<GridColumn<AdminLearningPath>[]>(() => [
+    { id: 'title', header: 'Title', main: true, width: 245, value: p => p.title, cell: p => <span className="flex min-w-0 items-center gap-2.5"><Thumb src={p.thumbnailUrl} /><span className="truncate">{p.title}</span></span> },
+    { id: 'instructor', header: 'Instructor', width: 150, value: teacherOf },
+    { id: 'courses', header: 'Courses', type: 'number', width: 110, value: p => p.courses.length },
+    { id: 'prerequisites', header: 'Prerequisites', width: 140, value: p => (p.courses.some(c => c.isPrerequisite) ? 'Yes' : 'No') },
+    { id: 'learners', header: 'Learners', type: 'number', width: 115, value: p => p.enrolledCount, text: p => p.enrolledCount.toLocaleString('en-US') },
+    { id: 'status', header: 'Status', width: 125, value: p => (p.status === 'published' ? 'Published' : 'Draft'), cell: p => <KStatus tone={p.status === 'published' ? 'green' : 'grey'}>{p.status === 'published' ? 'Published' : 'Draft'}</KStatus> },
+    {
+      id: 'actions', header: 'Actions', noFilter: true, width: 110, value: () => '',
+      cell: p => (
+        <span className="flex items-center gap-1" onClick={e => e.stopPropagation()}>
+          <KIconButton label={`Edit ${p.title}`} onClick={() => openForm(p)} className={TOUCH}><Pencil size={15} /></KIconButton>
+          <KIconButton label={`Delete ${p.title}`} disabled={deleting === p.id} onClick={() => void handleDelete(p)} className={cn('text-k-red', TOUCH)}><Trash2 size={15} /></KIconButton>
+        </span>
+      ),
+    },
+  ], [deleting]) // eslint-disable-line react-hooks/exhaustive-deps
+
   return (
-    <div className="space-y-6">
-      {/* Header */}
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-2xl font-bold text-white" style={{ fontFamily: 'Bricolage Grotesque, sans-serif' }}>
-            Learning Paths
-          </h1>
-          <p className="mt-1 text-sm" style={{ color: 'rgba(255,255,255,0.4)' }}>
-            Curated course sequences with optional prerequisites.
-          </p>
-        </div>
-        <button onClick={() => setModal('create')}
-          className="flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-bold text-white transition-all hover:opacity-90"
-          style={{ background: 'linear-gradient(135deg, #0057b8, #003d80)' }}>
-          <Plus size={14} /> New path
-        </button>
-      </div>
-
-      {/* Table */}
-      <div className="overflow-hidden rounded-2xl"
-        style={{ background: 'rgba(255,255,255,0.025)', border: '1px solid rgba(255,255,255,0.07)' }}>
-        <table className="w-full text-xs">
-          <thead>
-            <tr style={{ borderBottom: '1px solid rgba(255,255,255,0.06)' }}>
-              {['Title', 'Courses', 'Learners', 'Status', ''].map(h => (
-                <th key={h} className="px-4 py-3 text-left font-semibold"
-                  style={{ color: 'rgba(255,255,255,0.4)' }}>{h}</th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {isLoading ? (
-              <tr><td colSpan={5} className="py-16 text-center">
-                <Spinner size={18} variant="muted" />
-              </td></tr>
-            ) : !data?.paths.length ? (
-              <tr><td colSpan={5} className="py-16 text-center text-sm" style={{ color: 'rgba(255,255,255,0.3)' }}>
-                No learning paths yet. Create one to get started.
-              </td></tr>
-            ) : data.paths.map((p, i) => {
-              const instructor = typeof p.instructorId === 'object' ? p.instructorId : null
-              return (
-                <motion.tr key={p.id}
-                  initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: i * 0.03 }}
-                  style={{ borderBottom: '1px solid rgba(255,255,255,0.04)' }}>
-
-                  {/* Title + instructor */}
-                  <td className="px-4 py-3">
-                    <div className="flex items-center gap-2.5">
-                      {p.thumbnailUrl
-                        ? <img src={p.thumbnailUrl} alt="" className="h-8 w-12 flex-shrink-0 rounded-lg object-cover" />
-                        : (
-                          <div className="flex h-8 w-12 flex-shrink-0 items-center justify-center rounded-lg"
-                            style={{ background: 'rgba(0,87,184,0.12)' }}>
-                            <GraduationCap size={14} style={{ color: '#0057b8' }} />
-                          </div>
-                        )}
-                      <div>
-                        <p className="font-semibold text-white line-clamp-1">{p.title}</p>
-                        {instructor && (
-                          <p className="text-[10px]" style={{ color: 'rgba(255,255,255,0.35)' }}>
-                            {instructor.name}
-                          </p>
-                        )}
-                      </div>
-                    </div>
-                  </td>
-
-                  {/* Course count + inline preview */}
-                  <td className="px-4 py-3">
-                    <div className="flex items-center gap-1.5">
-                      <span className="flex items-center gap-1" style={{ color: 'rgba(255,255,255,0.6)' }}>
-                        <BookOpen size={11} />{p.courses.length}
-                      </span>
-                      {p.courses.some(c => c.isPrerequisite) && (
-                        <span title="Has prerequisites"
-                          className="flex items-center rounded px-1 text-[9px] font-bold"
-                          style={{ background: 'rgba(0,87,184,0.15)', color: '#0057b8' }}>
-                          <Lock size={8} className="mr-0.5" />prereq
-                        </span>
-                      )}
-                    </div>
-                  </td>
-
-                  {/* Learners */}
-                  <td className="px-4 py-3 tabular-nums" style={{ color: 'rgba(255,255,255,0.6)' }}>
-                    {p.enrolledCount.toLocaleString()}
-                  </td>
-
-                  {/* Status */}
-                  <td className="px-4 py-3">
-                    <span className="rounded-lg px-2 py-0.5 text-[11px] font-semibold capitalize"
-                      style={{
-                        background: p.status === 'published' ? 'rgba(74,222,128,0.15)' : 'rgba(255,255,255,0.06)',
-                        color:      p.status === 'published' ? '#4ADE80' : 'rgba(255,255,255,0.4)',
-                      }}>
-                      {p.status}
-                    </span>
-                  </td>
-
-                  {/* Actions */}
-                  <td className="px-4 py-3">
-                    <div className="flex items-center gap-1">
-                      <button onClick={() => setModal(p)}
-                        className="rounded-lg p-1.5 transition-colors hover:bg-white/[0.08]">
-                        <Pencil size={12} style={{ color: 'rgba(255,255,255,0.5)' }} />
-                      </button>
-                      <button onClick={() => handleDelete(p)} disabled={deleting === p.id}
-                        className="rounded-lg p-1.5 transition-colors hover:bg-white/[0.08] disabled:opacity-40">
-                        {deleting === p.id
-                          ? <Spinner size={12} />
-                          : <Trash2 size={12} style={{ color: '#F87171' }} />}
-                      </button>
-                    </div>
-                  </td>
-                </motion.tr>
-              )
-            })}
-          </tbody>
-        </table>
-
-        {data?.meta && data.meta.total_pages > 1 && (
-          <div className="flex items-center justify-between px-4 py-3"
-            style={{ borderTop: '1px solid rgba(255,255,255,0.06)' }}>
-            <p className="text-[11px]" style={{ color: 'rgba(255,255,255,0.35)' }}>
-              Page {data.meta.page} of {data.meta.total_pages}
-            </p>
-            <div className="flex gap-1">
-              <button disabled={!data.meta.has_prev} onClick={() => setPage(p => p - 1)}
-                className="rounded-lg p-1.5 disabled:opacity-30 hover:bg-white/[0.05]">
-                <ChevronLeft size={14} style={{ color: 'white' }} />
-              </button>
-              <button disabled={!data.meta.has_next} onClick={() => setPage(p => p + 1)}
-                className="rounded-lg p-1.5 disabled:opacity-30 hover:bg-white/[0.05]">
-                <ChevronRight size={14} style={{ color: 'white' }} />
-              </button>
-            </div>
-          </div>
-        )}
-      </div>
-
-      {/* Modal */}
-      <AnimatePresence>
-        {modal !== null && (
-          <PathFormModal
-            initial={modal === 'create' ? undefined : modal}
-            onClose={() => setModal(null)}
-          />
-        )}
-      </AnimatePresence>
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-5">
+      <KPageHeader title="Learning paths" note="Courses in a set order, with optional prerequisites.">
+        <KButton tone="main" icon={<Plus size={16} />} onClick={() => openForm()}>New path</KButton>
+      </KPageHeader>
+      <DataGrid id="learning-paths" label="Learning paths" server={server} columns={columns} rowId={p => p.id} onOpen={openForm}
+        exportName="learning-paths" empty={<KEmpty title="No learning paths yet" body="Create one to get started." />} />
+      <PathForm key={form.n} open={form.open} initial={form.path} onClose={() => setForm(f => ({ ...f, open: false }))} />
     </div>
   )
 }

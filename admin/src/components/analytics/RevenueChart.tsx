@@ -52,28 +52,28 @@ export function RevenueChart() {
   return (
     <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }}
       className="rounded-2xl p-5"
-      style={{ background: 'rgba(255,255,255,0.025)', border: '1px solid rgba(255,255,255,0.07)' }}>
+      style={{ background: 'var(--k-card)', border: '1px solid var(--k-line)' }}>
       <div className="mb-3 flex items-center justify-between">
         <div>
           <div className="flex items-center gap-1.5">
-            <DollarSign size={13} style={{ color: '#4ADE80' }} />
-            <span className="text-[11px] font-semibold uppercase tracking-widest" style={{ color: '#4ADE80' }}>
+            <DollarSign size={13} style={{ color: 'var(--k-green)' }} />
+            <span className="text-xs font-semibold uppercase tracking-widest" style={{ color: 'var(--k-green)' }}>
               Revenue
             </span>
           </div>
-          <h3 className="mt-0.5 text-sm font-bold text-white">Stripe payments</h3>
+          <h3 className="mt-0.5 text-sm font-bold text-k-ink">Stripe payments</h3>
         </div>
 
         <div className="flex items-center gap-2">
           {/* Period selector */}
           <div className="flex items-center gap-1 rounded-lg p-0.5"
-            style={{ background: 'rgba(255,255,255,0.06)' }}>
+            style={{ background: 'var(--k-raise)' }}>
             {PERIOD_OPTIONS.map(o => (
               <button key={o.days} onClick={() => setDays(o.days)}
-                className="rounded px-2.5 py-1 text-[11px] font-semibold transition-colors"
+                className="rounded px-2.5 py-1 text-xs font-semibold transition-colors"
                 style={{
-                  background: days === o.days ? 'rgba(255,255,255,0.12)' : 'transparent',
-                  color:      days === o.days ? 'white' : 'rgba(255,255,255,0.4)',
+                  background: days === o.days ? 'var(--k-raise)' : 'transparent',
+                  color:      days === o.days ? 'var(--k-ink)' : 'var(--k-mute)',
                 }}>
                 {o.label}
               </button>
@@ -81,10 +81,10 @@ export function RevenueChart() {
           </div>
 
           <div className="text-right">
-            <p className="text-2xl font-bold text-white" style={{ fontFamily: 'Bricolage Grotesque, sans-serif' }}>
+            <p className="text-2xl font-bold text-k-ink" style={{ }}>
               {formatUSD(totalCents)}
             </p>
-            <p className="text-[10px]" style={{ color: 'rgba(255,255,255,0.4)' }}>
+            <p className="text-xs" style={{ color: 'var(--k-mute)' }}>
               peak {formatUSD(maxAmount)}/day
             </p>
           </div>
@@ -92,26 +92,26 @@ export function RevenueChart() {
       </div>
 
       {isLoading ? (
-        <div className="flex items-center gap-2 py-12 text-sm" style={{ color: 'rgba(255,255,255,0.4)' }}>
+        <div className="flex items-center gap-2 py-12 text-sm" style={{ color: 'var(--k-mute)' }}>
           <Spinner size={14} />Loading…
         </div>
       ) : totalCents === 0 ? (
-        <div className="py-10 text-center text-xs" style={{ color: 'rgba(255,255,255,0.3)' }}>
+        <div className="py-10 text-center text-xs" style={{ color: 'var(--k-mute)' }}>
           No revenue yet — paid enrollments will appear here.
         </div>
       ) : (
         <svg viewBox={`0 0 ${VIEW_W} ${VIEW_H}`} className="w-full h-auto" preserveAspectRatio="none">
           <defs>
             <linearGradient id="rev-grad" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%"   stopColor="#4ADE80" stopOpacity="0.45" />
-              <stop offset="100%" stopColor="#4ADE80" stopOpacity="0" />
+              <stop offset="0%"   stopColor="var(--k-green)" stopOpacity="0.45" />
+              <stop offset="100%" stopColor="var(--k-green)" stopOpacity="0" />
             </linearGradient>
           </defs>
           <path d={area} fill="url(#rev-grad)" />
-          <path d={path} fill="none" stroke="#4ADE80" strokeWidth={1.5} strokeLinecap="round" strokeLinejoin="round" />
+          <path d={path} fill="none" stroke="var(--k-green)" strokeWidth={1.5} strokeLinecap="round" strokeLinejoin="round" />
           {points.length > 0 && (() => {
             const p = points[points.length - 1]!
-            return <circle cx={p.x} cy={p.y} r={2.5} fill="#4ADE80" />
+            return <circle cx={p.x} cy={p.y} r={2.5} fill="var(--k-green)" />
           })()}
         </svg>
       )}

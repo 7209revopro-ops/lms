@@ -1,21 +1,20 @@
 'use client'
 
-import { useState, useMemo } from 'react'
-import { motion, AnimatePresence } from 'framer-motion'
+import { useMemo, useState } from 'react'
+import { ChevronDown, CheckCircle2, ClipboardList, FileText, Image as ImageIcon, X, XCircle } from 'lucide-react'
 import {
-  ClipboardList, CheckCircle2, XCircle, Clock, AlertTriangle, FileText,
-  Image as ImageIcon, Search, User, BookOpen, Layers, Calendar, RotateCcw,
-  Timer, Hourglass, Users, GraduationCap,
-} from 'lucide-react'
-import {
-  useReviewQueue, useReviewAssignment, useReviewStats,
+  classAssignmentKeys, reviewQueue, useReviewAssignment, useReviewStats,
   type ReviewAssignment, type ClassAssignmentStatus,
   type InstructorPerformance, type ReviewStats,
 } from '@/lib/api/classAssignments'
 import { useCurrentUser } from '@/lib/api/user'
 import { useQueryState } from '@/lib/useQueryState'
+import { useSettled } from '@/hooks/useSettled'
 import { useToast } from '@/store/ui.store'
 import { CsTag } from '@/components/ui/CsTag'
+import { AREA, Loading, StatTile } from '@/components/ui/pageParts'
+import { DataGrid, KButton, KEmpty, KNotice, KPager, KPageHeader, KSearch, KSegment, KSelect, KStatus, useServerRows, type GridColumn, type KTone } from '@/components/kit'
+import { cn } from '@/lib/utils'
 
 function fmtSize(b: number) {
   if (b < 1024) return `${b} B`
@@ -37,11 +36,11 @@ function fmtHours(h: number | null | undefined): string {
   return `${Math.round(h / 24)}d`
 }
 
-const STATUS: Record<ClassAssignmentStatus, { label: string; color: string; bg: string; Icon: React.ElementType }> = {
-  pending:  { label: 'Awaiting review', color: '#B45309', bg: 'rgba(245,158,11,0.10)', Icon: Clock },
-  approved: { label: 'Approved',        color: '#059669', bg: 'rgba(16,185,129,0.10)', Icon: CheckCircle2 },
-  rejected: { label: 'Sent back',       color: '#DC2626', bg: 'rgba(239,68,68,0.10)',  Icon: AlertTriangle },
+const STATUS: Record<ClassAssignmentStatus, { label: string; tone: KTone }> = {
+  pending: { label: 'Awaiting review', tone: 'amber' }, approved: { label: 'Approved', tone: 'green' }, rejected: { label: 'Sent back', tone: 'red' },
 }
+const TABS = [['pending', 'Awaiting review'], ['rejected', 'Sent back'], ['approved', 'Approved'], ['all', 'All']] as const
+/* The route's own limit (classAssignment.service listForReview). */
 
 /* ── The dashboard ───────────────────────────────────
    Four counts and two timings. The counts answer "how much is outstanding";
@@ -50,66 +49,35 @@ const STATUS: Record<ClassAssignmentStatus, { label: string; color: string; bg: 
    within the hour is a healthy screen, three left for a week is not, and the
    number 3 looks better than the number 10. */
 function StatCards({ stats, loading }: { stats?: ReviewStats; loading: boolean }) {
-  const t = stats?.totals
-  const r = stats?.responsiveness
-
-  const cards: {
-    label: string; value: string; hint?: string
-    Icon: React.ElementType; color: string; bg: string; alarm?: boolean
-  }[] = [
-    {
-      label: 'Total submissions', value: loading ? '—' : String(t?.total ?? 0),
-      Icon: ClipboardList, color: '#0057b8', bg: 'rgba(0,87,184,0.10)',
-    },
-    {
-      label: 'Awaiting review', value: loading ? '—' : String(t?.pending ?? 0),
-      hint: r?.oldestPendingHours ? `oldest waiting ${fmtHours(r.oldestPendingHours)}` : undefined,
-      Icon: Clock, color: '#B45309', bg: 'rgba(245,158,11,0.10)',
-      /* Two working days with no answer is the one thing worth colouring. */
-      alarm: (r?.pendingOver48h ?? 0) > 0,
-    },
-    {
-      label: 'Approved', value: loading ? '—' : String(t?.approved ?? 0),
-      Icon: CheckCircle2, color: '#059669', bg: 'rgba(16,185,129,0.10)',
-    },
-    {
-      label: 'Sent back', value: loading ? '—' : String(t?.rejected ?? 0),
-      Icon: AlertTriangle, color: '#DC2626', bg: 'rgba(239,68,68,0.10)',
-    },
-    {
-      label: 'Typical response', value: loading ? '—' : fmtHours(r?.medianResponseHours),
-      /* Said out loud, because a reader will otherwise assume an average and
-         wonder why one forgotten submission did not move it. */
-      hint: 'median, not average',
-      Icon: Timer, color: '#6D28D9', bg: 'rgba(109,40,217,0.10)',
-    },
-    {
-      label: 'Waiting over 48h', value: loading ? '—' : String(r?.pendingOver48h ?? 0),
-      Icon: Hourglass,
-      color: (r?.pendingOver48h ?? 0) > 0 ? '#DC2626' : '#6B7280',
-      bg:    (r?.pendingOver48h ?? 0) > 0 ? 'rgba(239,68,68,0.10)' : 'rgba(107,114,128,0.08)',
-      alarm: (r?.pendingOver48h ?? 0) > 0,
-    },
-  ]
-
+  const t = stats?.totals, r = stats?.responsiveness, n = (v?: number) => (loading ? '—' : stats ? v ?? 0 : '—')
+  /* Two working days with no answer is the one thing worth colouring. */
+  const late = (r?.pendingOver48h ?? 0) > 0
   return (
-    <div className="mb-4 grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-6">
-      {cards.map(c => (
-        <div key={c.label} className="rounded-2xl bg-white p-3"
-          style={{ border: `1px solid ${c.alarm ? 'rgba(239,68,68,0.28)' : '#E4E7ED'}` }}>
-          <div className="mb-1.5 flex h-7 w-7 items-center justify-center rounded-lg" style={{ background: c.bg }}>
-            <c.Icon size={13} style={{ color: c.color }} />
-          </div>
-          <p className="text-lg font-bold leading-tight" style={{ color: '#0D0F1A' }}>{c.value}</p>
-          <p className="text-[10px] font-semibold uppercase tracking-wide" style={{ color: '#6B7280' }}>{c.label}</p>
-          {c.hint && (
-            <p className="mt-0.5 text-[10px]" style={{ color: '#9CA3AF' }}>{c.hint}</p>
-          )}
-        </div>
-      ))}
+    <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-6">
+      <StatTile label="Total submissions" value={n(t?.total)} />
+      <StatTile label="Awaiting review" value={n(t?.pending)} note={r?.oldestPendingHours ? `Oldest waiting ${fmtHours(r.oldestPendingHours)}` : undefined} />
+      <StatTile label="Approved" value={n(t?.approved)} />
+      <StatTile label="Sent back" value={n(t?.rejected)} />
+      {/* Said out loud, because a reader will otherwise assume an average and
+          wonder why one forgotten submission did not move it. */}
+      <StatTile label="Typical response" value={loading ? '—' : fmtHours(r?.medianResponseHours)} note="The median, not the average" />
+      <StatTile label="Waiting over 48 hours" value={n(r?.pendingOver48h)} alarm={late} />
     </div>
   )
 }
+
+const PERFORMANCE: GridColumn<InstructorPerformance>[] = [
+  { id: 'name', header: 'Instructor', main: true, width: 200, value: r => r.name },
+  { id: 'email', header: 'Email', width: 230, value: r => r.email },
+  { id: 'total', header: 'Total', type: 'number', width: 90, value: r => r.total },
+  { id: 'pending', header: 'Awaiting', type: 'number', width: 115, value: r => r.pending, cell: r => <span className={r.pending ? 'font-bold text-k-amber' : 'text-k-mute'}>{r.pending}</span> },
+  { id: 'approved', header: 'Approved', type: 'number', width: 115, value: r => r.approved },
+  { id: 'rejected', header: 'Sent back', type: 'number', width: 115, value: r => r.rejected },
+  /* A dash, not 0% — this instructor has judged nothing yet, which is not the same as approving nothing. */
+  { id: 'rate', header: 'Approval', type: 'number', width: 115, value: r => r.approvalRate, text: r => (r.approvalRate === null ? '' : `${r.approvalRate}%`) },
+  { id: 'median', header: 'Typical response', type: 'number', width: 165, value: r => r.medianResponseHours, text: r => (r.medianResponseHours === null ? '' : fmtHours(r.medianResponseHours)) },
+  { id: 'oldest', header: 'Oldest waiting', type: 'number', width: 155, value: r => r.oldestPendingHours, text: r => (r.oldestPendingHours === null ? '' : fmtHours(r.oldestPendingHours)), cell: r => <span className={(r.oldestPendingHours ?? 0) > 48 ? 'font-bold text-k-red' : 'text-k-mute'}>{fmtHours(r.oldestPendingHours)}</span> },
+]
 
 /* ── Per instructor ──────────────────────────────────
    Clicking a row filters the whole screen to that instructor — the cards and
@@ -127,79 +95,14 @@ function InstructorPanel({ rows, selected, onSelect, loading }: {
   const chosen = rows.find(r => r.id === selected)
 
   return (
-    <div className="mb-4 rounded-2xl bg-white" style={{ border: '1px solid #E4E7ED' }}>
-      <button type="button" onClick={() => setOpen(o => !o)}
-        className="flex w-full items-center gap-2 px-4 py-3 text-left">
-        <Users size={14} style={{ color: '#0057b8' }} />
-        <span className="text-xs font-bold" style={{ color: '#0D0F1A' }}>
-          By instructor
-        </span>
-        <span className="text-[11px]" style={{ color: '#6B7280' }}>
-          {chosen ? `filtered to ${chosen.name}` : `${rows.length} with submissions`}
-        </span>
-        {chosen && (
-          <span
-            role="button"
-            tabIndex={0}
-            onClick={e => { e.stopPropagation(); onSelect('') }}
-            onKeyDown={e => { if (e.key === 'Enter') { e.stopPropagation(); onSelect('') } }}
-            className="ml-1 rounded-full px-2 py-0.5 text-[10px] font-semibold"
-            style={{ background: 'rgba(0,87,184,0.10)', color: '#0057b8', cursor: 'pointer' }}>
-            Clear
-          </span>
-        )}
-        <span className="ml-auto text-[11px]" style={{ color: '#9CA3AF' }}>{open ? 'Hide' : 'Show'}</span>
-      </button>
-
-      {open && (
-        <div className="overflow-x-auto border-t" style={{ borderColor: '#E4E7ED' }}>
-          <table className="w-full min-w-[640px] text-left">
-            <thead>
-              <tr>
-                {['Instructor', 'Total', 'Awaiting', 'Approved', 'Sent back', 'Approval', 'Typical response', 'Oldest waiting']
-                  .map(h => (
-                    <th key={h} className="px-3 py-2 text-[10px] font-bold uppercase tracking-wide"
-                      style={{ color: '#9CA3AF' }}>{h}</th>
-                  ))}
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map(r => {
-                const isOn = r.id === selected
-                return (
-                  <tr key={r.id}
-                    onClick={() => onSelect(isOn ? '' : r.id)}
-                    className="cursor-pointer transition-colors hover:bg-black/[0.02]"
-                    style={{ borderTop: '1px solid #F1F3F7', background: isOn ? 'rgba(0,87,184,0.05)' : undefined }}>
-                    <td className="px-3 py-2.5">
-                      <p className="text-xs font-semibold" style={{ color: '#0D0F1A' }}>{r.name}</p>
-                      <p className="text-[10px]" style={{ color: '#9CA3AF' }}>{r.email}</p>
-                    </td>
-                    <td className="px-3 py-2.5 text-xs" style={{ color: '#0D0F1A' }}>{r.total}</td>
-                    <td className="px-3 py-2.5 text-xs font-semibold"
-                      style={{ color: r.pending > 0 ? '#B45309' : '#9CA3AF' }}>{r.pending}</td>
-                    <td className="px-3 py-2.5 text-xs" style={{ color: '#059669' }}>{r.approved}</td>
-                    <td className="px-3 py-2.5 text-xs" style={{ color: '#DC2626' }}>{r.rejected}</td>
-                    {/* An em dash, not 0% — this instructor has judged nothing
-                        yet, which is not the same as approving nothing. */}
-                    <td className="px-3 py-2.5 text-xs" style={{ color: '#0D0F1A' }}>
-                      {r.approvalRate === null ? '—' : `${r.approvalRate}%`}
-                    </td>
-                    <td className="px-3 py-2.5 text-xs" style={{ color: '#0D0F1A' }}>
-                      {fmtHours(r.medianResponseHours)}
-                    </td>
-                    <td className="px-3 py-2.5 text-xs font-semibold"
-                      style={{ color: (r.oldestPendingHours ?? 0) > 48 ? '#DC2626' : '#6B7280' }}>
-                      {fmtHours(r.oldestPendingHours)}
-                    </td>
-                  </tr>
-                )
-              })}
-            </tbody>
-          </table>
-        </div>
-      )}
-    </div>
+    <section className="min-w-0">
+      <div className="flex flex-wrap items-center gap-2">
+        <KButton aria-expanded={open} onClick={() => setOpen(o => !o)}>By instructor<ChevronDown size={16} aria-hidden className={cn('transition-transform', open && 'rotate-180')} /></KButton>
+        <span className="text-k-mute">{chosen ? `Only ${chosen.name}` : `${rows.length} with submissions`}</span>
+        {chosen && <KButton small tone="quiet" icon={<X size={14} />} onClick={() => onSelect('')} className="max-md:min-h-11">Clear</KButton>}
+      </div>
+      {open && <DataGrid id="assignment-instructors" label="By instructor" rows={rows} columns={PERFORMANCE} rowId={r => r.id} onOpen={r => onSelect(r.id === selected ? '' : r.id)} height="360px" exportName="assignments-by-instructor" />}
+    </section>
   )
 }
 
@@ -210,7 +113,7 @@ function ReviewCard({ a }: { a: ReviewAssignment }) {
   const [rejecting, setRejecting] = useState(false)
   const [reason,    setReason]    = useState('')
 
-  const { label, color, bg, Icon } = STATUS[a.status]
+  const { label, tone } = STATUS[a.status]
   const open = a.status === 'pending'
 
   const decide = async (decision: 'approved' | 'rejected') => {
@@ -226,63 +129,35 @@ function ReviewCard({ a }: { a: ReviewAssignment }) {
       setRejecting(false); setReason('')
     } catch (e: any) {
       const c = e?.response?.data?.error?.code
-      if (c === 'ALREADY_REVIEWED') toast.error('Already reviewed', 'Someone else got here first — refresh.')
+      if (c === 'ALREADY_REVIEWED') toast.error('Already reviewed', 'Someone else got here first. Refresh the page.')
       else toast.error('Could not save', e?.response?.data?.error?.message ?? 'Please try again.')
     }
   }
 
+  const facts = ([
+    ['Class', a.liveClassId?.title ?? 'Class'], ['Mentor', a.instructorId?.name], ['Course', a.courseId?.title], ['Section', a.sectionId?.title], ['Sent', fmtDateTime(a.submittedAt)],
+  ] as const).filter(([, v]) => v)
   return (
-    <motion.div layout initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, scale: 0.98 }}
-      className="rounded-2xl bg-white p-4" style={{ border: '1px solid #E4E7ED' }}>
-
-      <div className="flex items-start gap-3">
-        <div className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-xl" style={{ background: bg }}>
-          <Icon size={15} style={{ color }} />
+    <li className="grid grid-cols-[minmax(0,1fr)] gap-3 rounded-[14px] border border-k-line bg-k-card p-4 sm:p-5">
+      <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-1.5">
+        <div className="min-w-0">
+          <h3 className="break-words text-base font-bold">{a.title}</h3>
+          <p className="flex flex-wrap items-center gap-x-2.5"><span className="font-semibold text-k-ink2">{a.studentId?.name ?? 'Student'}</span><CsTag cs={a.studentId?.tetraCs} /></p>
         </div>
-
-        <div className="min-w-0 flex-1">
-          <div className="mb-0.5 flex flex-wrap items-center gap-1.5">
-            <span className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold"
-              style={{ background: bg, color }}>{label}</span>
-            {a.attempt > 1 && (
-              <span className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold"
-                style={{ background: 'rgba(99,102,241,0.10)', color: '#4F46E5' }}>
-                <RotateCcw size={9} />Revision · attempt {a.attempt}
-              </span>
-            )}
-          </div>
-          <p className="truncate text-sm font-bold" style={{ color: '#0D0F1A' }}>{a.title}</p>
-          <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px]" style={{ color: '#6B7280' }}>
-            <span className="flex items-center gap-1"><User size={10} />{a.studentId?.name ?? 'Student'}</span>
-            <CsTag cs={a.studentId?.tetraCs} />
-            <span className="flex items-center gap-1"><Calendar size={10} />{a.liveClassId?.title ?? 'Class'}</span>
-            {a.instructorId?.name && (
-              <span className="flex items-center gap-1 font-semibold" style={{ color: '#0057b8' }} title="Mentor who teaches this class">
-                <GraduationCap size={11} />Mentor: {a.instructorId.name}
-              </span>
-            )}
-            {a.courseId?.title && <span className="flex items-center gap-1"><BookOpen size={10} />{a.courseId.title}</span>}
-            {a.sectionId?.title && <span className="flex items-center gap-1"><Layers size={10} />{a.sectionId.title}</span>}
-            <span>Sent {fmtDateTime(a.submittedAt)}</span>
-          </div>
-        </div>
+        <span className="flex flex-wrap items-center gap-1.5">{a.attempt > 1 && <KStatus tone="blue">Attempt {a.attempt}</KStatus>}<KStatus tone={tone}>{label}</KStatus></span>
       </div>
 
-      {a.note && (
-        <p className="mt-3 rounded-xl px-3 py-2 text-xs" style={{ background: '#F4F5F8', color: '#4B5563' }}>{a.note}</p>
-      )}
+      <dl className="flex flex-wrap gap-x-6 gap-y-1 text-[13px]">{facts.map(([k, v]) => <div key={k} className="min-w-0"><dt className="mr-1.5 inline text-k-mute">{k}</dt><dd className="inline break-words">{v}</dd></div>)}</dl>
+
+      {a.note && <p className="whitespace-pre-wrap break-words rounded-[10px] bg-k-raise px-3 py-2">{a.note}</p>}
 
       {a.files.length > 0 && (
-        <div className="mt-3 flex flex-wrap gap-1.5">
+        <div className="flex flex-wrap gap-2">
           {a.files.map((f, i) => (
-            <a key={i} href={f.url} target="_blank" rel="noreferrer"
-              className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-[11px] font-medium transition-colors hover:bg-blue-50"
-              style={{ background: '#F4F5F8', border: '1px solid #E4E7ED', color: '#374151' }}>
-              {f.mimeType === 'application/pdf'
-                ? <FileText size={11} style={{ color: '#DC2626' }} />
-                : <ImageIcon size={11} style={{ color: '#0057b8' }} />}
-              <span className="max-w-[180px] truncate">{f.name}</span>
-              <span style={{ color: '#9CA3AF' }}>{fmtSize(f.sizeBytes)}</span>
+            <a key={i} href={f.url} target="_blank" rel="noreferrer" className="inline-flex min-h-9 max-w-full items-center gap-2 rounded-[10px] border border-k-line px-3 font-medium hover:bg-k-raise max-md:min-h-11">
+              {f.mimeType === 'application/pdf' ? <FileText size={15} aria-hidden className="flex-none text-k-mute" /> : <ImageIcon size={15} aria-hidden className="flex-none text-k-mute" />}
+              <span className="min-w-0 max-w-[220px] truncate">{f.name}</span>
+              <span className="flex-none text-[13px] text-k-mute">{fmtSize(f.sizeBytes)}</span>
             </a>
           ))}
         </div>
@@ -290,74 +165,36 @@ function ReviewCard({ a }: { a: ReviewAssignment }) {
 
       {/* What was said last time, while judging a revision. */}
       {a.reviews.length > 0 && (
-        <details className="mt-3">
-          <summary className="cursor-pointer text-[11px] font-semibold" style={{ color: '#6B7280' }}>
-            Earlier decisions ({a.reviews.length})
-          </summary>
-          <ul className="mt-2 flex flex-col gap-1.5">
-            {a.reviews.map((r, i) => (
-              <li key={i} className="rounded-lg px-2.5 py-1.5 text-[11px]" style={{ background: '#F4F5F8', color: '#4B5563' }}>
-                <span className="font-semibold">Attempt {r.attempt}: {r.status}</span>
-                {r.reason && <> — {r.reason}</>}
-              </li>
-            ))}
-          </ul>
+        <details>
+          <summary className="flex min-h-8 w-fit cursor-pointer items-center font-semibold text-k-link max-md:min-h-11">Earlier decisions ({a.reviews.length})</summary>
+          <ul className="mt-1 grid gap-1.5 border-l-2 border-k-line pl-3">{a.reviews.map((r, i) => <li key={i} className="break-words"><b>Attempt {r.attempt}: {STATUS[r.status]?.label ?? r.status}</b>{r.reason && <span className="block text-k-ink2">{r.reason}</span>}</li>)}</ul>
         </details>
       )}
 
       {open ? (
-        <div className="mt-4">
-          <AnimatePresence initial={false}>
-            {rejecting && (
-              <motion.div initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }} exit={{ opacity: 0, height: 0 }}
-                className="overflow-hidden">
-                <textarea value={reason} onChange={e => setReason(e.target.value)} rows={3} maxLength={2000} autoFocus
-                  placeholder="What should the student change? They receive this word for word."
-                  className="mb-2 w-full resize-none rounded-xl px-3 py-2.5 text-xs outline-none"
-                  style={{ border: '1px solid rgba(239,68,68,0.25)', background: 'rgba(239,68,68,0.04)', color: '#0D0F1A' }} />
-              </motion.div>
-            )}
-          </AnimatePresence>
-
-          <div className="flex flex-wrap gap-2">
-            <button type="button" onClick={() => void decide('approved')} disabled={review.isPending}
-              className="flex flex-1 items-center justify-center gap-1.5 rounded-xl px-4 py-2 text-xs font-bold text-white disabled:opacity-50"
-              style={{ background: '#059669' }}>
-              <CheckCircle2 size={13} />Approve
-            </button>
-
+        <>
+          {rejecting && (
+            <textarea aria-label="What the student should change" value={reason} onChange={e => setReason(e.target.value)} rows={3} maxLength={2000} autoFocus
+              placeholder="What should the student change? They receive this word for word." className={AREA} />
+          )}
+          <div className="flex flex-wrap gap-2.5 max-md:[&>button]:min-h-11">
             {!rejecting ? (
-              <button type="button" onClick={() => setRejecting(true)} disabled={review.isPending}
-                className="flex flex-1 items-center justify-center gap-1.5 rounded-xl px-4 py-2 text-xs font-bold disabled:opacity-50"
-                style={{ border: '1px solid rgba(239,68,68,0.30)', color: '#DC2626' }}>
-                <XCircle size={13} />Send back
-              </button>
+              <>
+                <KButton icon={<CheckCircle2 size={16} className="text-k-green" />} busy={review.isPending} onClick={() => void decide('approved')}>Approve</KButton>
+                <KButton tone="danger" icon={<XCircle size={16} />} disabled={review.isPending} onClick={() => setRejecting(true)}>Send back</KButton>
+              </>
             ) : (
               <>
-                <button type="button" onClick={() => void decide('rejected')} disabled={review.isPending}
-                  className="flex flex-1 items-center justify-center gap-1.5 rounded-xl px-4 py-2 text-xs font-bold text-white disabled:opacity-50"
-                  style={{ background: '#DC2626' }}>
-                  <XCircle size={13} />Send back with this reason
-                </button>
-                <button type="button" onClick={() => { setRejecting(false); setReason('') }}
-                  className="rounded-xl px-4 py-2 text-xs font-semibold"
-                  style={{ border: '1px solid #E4E7ED', color: '#6B7280' }}>Cancel</button>
+                <KButton tone="danger" icon={<XCircle size={16} />} busy={review.isPending} onClick={() => void decide('rejected')}>Send back with this reason</KButton>
+                <KButton tone="quiet" onClick={() => { setRejecting(false); setReason('') }}>Cancel</KButton>
               </>
             )}
           </div>
-        </div>
+        </>
       ) : a.status === 'rejected' && a.lastReason ? (
-        <div className="mt-3 rounded-xl px-3 py-2.5"
-          style={{ background: 'rgba(239,68,68,0.06)', border: '1px solid rgba(239,68,68,0.18)' }}>
-          <p className="mb-0.5 text-[10px] font-bold uppercase tracking-wide" style={{ color: '#DC2626' }}>
-            Sent back — waiting on the student
-          </p>
-          <p className="text-xs" style={{ color: '#7F1D1D' }}>{a.lastReason}</p>
-        </div>
-      ) : (
-        <p className="mt-3 text-[11px]" style={{ color: '#9CA3AF' }}>Reviewed {fmtDateTime(a.reviewedAt)}</p>
-      )}
-    </motion.div>
+        <KNotice tone="red"><b>Sent back, waiting for the student</b><p className="whitespace-pre-wrap break-words">{a.lastReason}</p></KNotice>
+      ) : <p className="text-[13px] text-k-mute">Reviewed {fmtDateTime(a.reviewedAt)}</p>}
+    </li>
   )
 }
 
@@ -369,12 +206,15 @@ export default function AdminAssignmentsPage() {
   const [instructorId, setInstructorId] = useQueryState<string>('mentor', '')
 
   /* The dashboard is its own request, not a count of `data`. The queue is
-     capped at 200 and filtered by the tab above, so counting it would report
+     one page, filtered by the tab above, so counting it would report
      "3 awaiting review" while meaning "3 on this page of this tab" — a figure
      that changes when you click a tab and is wrong the moment the backlog is
      real. The API counts every row in this caller's reach. */
   const stats = useReviewStats(instructorId || undefined)
-  const { data, isLoading, isError, error } = useReviewQueue(tab, instructorId || undefined)
+  const asked = useSettled(search.trim())
+  const server = useServerRows<ReviewAssignment>({
+    id: 'assignments', queryKey: classAssignmentKeys.queues, params: { ...(tab === 'all' ? {} : { status: tab }), ...(instructorId ? { instructorId } : {}), ...(asked ? { search: asked } : {}) }, read: (page, perPage) => reviewQueue(page, perPage, { ...(tab === 'all' ? {} : { status: tab }), ...(instructorId ? { instructorId } : {}), ...(asked ? { search: asked } : {}) }),
+  }), list = server.rows
 
   /* The mentor dropdown lists EVERY mentor, so it reads the unfiltered figures:
      the filtered stats above shrink to the one mentor picked, which would leave
@@ -389,117 +229,33 @@ export default function AdminAssignmentsPage() {
   const { data: me } = useCurrentUser()
   const showMentorFilter = me?.role !== 'instructor' && mentors.length > 0
 
-  const list = useMemo(() => {
-    const rows = data ?? []
-    const q = search.trim().toLowerCase()
-    if (!q) return rows
-    return rows.filter(a =>
-      a.title.toLowerCase().includes(q) ||
-      (a.studentId?.name ?? '').toLowerCase().includes(q) ||
-      (a.studentId?.email ?? '').toLowerCase().includes(q) ||
-      (a.instructorId?.name ?? '').toLowerCase().includes(q) ||
-      (a.liveClassId?.title ?? '').toLowerCase().includes(q) ||
-      (a.courseId?.title ?? '').toLowerCase().includes(q),
-    )
-  }, [data, search])
-
   return (
-    <div className="mx-auto w-full max-w-4xl">
-      <div className="mb-5">
-        <h1 className="flex items-center gap-2 text-xl font-bold" style={{ color: '#0D0F1A' }}>
-          <ClipboardList size={20} style={{ color: '#0057b8' }} />Assignments
-        </h1>
-        <p className="mt-0.5 text-sm" style={{ color: '#6B7280' }}>
-          Work students sent after a live class. Approve it, or send it back with a reason.
-        </p>
-      </div>
-
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-5">
+      <KPageHeader title="Assignments" note="Work students sent after a live class. Approve it, or send it back with a reason." />
       <StatCards stats={stats.data} loading={stats.isLoading} />
+      <InstructorPanel rows={stats.data?.instructors ?? []} selected={instructorId} onSelect={setInstructorId} loading={stats.isLoading} />
 
-      <InstructorPanel
-        rows={stats.data?.instructors ?? []}
-        selected={instructorId}
-        onSelect={setInstructorId}
-        loading={stats.isLoading}
-      />
-
-      <div className="mb-4 flex flex-wrap items-center gap-2">
-        {([
-          ['pending',  'Awaiting review'],
-          ['rejected', 'Sent back'],
-          ['approved', 'Approved'],
-          ['all',      'All'],
-        ] as const).map(([key, label]) => (
-          <button key={key} type="button" onClick={() => setTab(key as typeof tab)}
-            className="rounded-full px-3 py-1.5 text-[11px] font-semibold transition-colors"
-            style={tab === key
-              ? { background: '#0057b8', color: '#fff' }
-              : { background: '#fff', color: '#6B7280', border: '1px solid #E4E7ED' }}>
-            {label}
-          </button>
-        ))}
-
+      <div className="flex flex-wrap items-center gap-2.5">
+        <KSearch label="Student, mentor, class or title" value={search} onChange={setSearch} className="w-full sm:w-72" />
+        <div className="scrollbar-none max-w-full overflow-x-auto"><KSegment label="Status" value={tab} onChange={setTab} options={TABS} /></div>
         {/* Mentor filter — the same filter as the "By instructor" panel above,
             so picking here or clicking a row there keeps both in step. */}
         {showMentorFilter && (
-          <div className="relative ml-auto">
-            <GraduationCap size={13} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2"
-              style={{ color: instructorId ? '#0057b8' : '#9CA3AF' }} />
-            <select value={instructorId} onChange={e => setInstructorId(e.target.value)}
-              aria-label="Filter by mentor"
-              className="max-w-[220px] cursor-pointer appearance-none rounded-xl py-2 pl-8 pr-7 text-xs font-semibold outline-none"
-              style={instructorId
-                ? { border: '1px solid #0057b8', background: 'rgba(0,87,184,0.06)', color: '#0057b8' }
-                : { border: '1px solid #E4E7ED', background: '#fff', color: '#4B5563' }}>
-              <option value="">All mentors</option>
-              {mentors.map(m => (
-                <option key={m.id} value={m.id}>
-                  {m.name}{m.pending > 0 ? ` · ${m.pending} waiting` : ''}
-                </option>
-              ))}
-            </select>
-            <span className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-[9px]" style={{ color: '#9CA3AF' }}>▼</span>
-          </div>
+          <KSelect aria-label="Mentor" value={instructorId} onChange={e => setInstructorId(e.target.value)} className="w-auto max-w-full">
+            <option value="">All mentors</option>
+            {mentors.map(m => <option key={m.id} value={m.id}>{m.name}{m.pending > 0 ? ` (${m.pending} waiting)` : ''}</option>)}
+          </KSelect>
         )}
-
-        <div className={`relative ${showMentorFilter ? '' : 'ml-auto '}min-w-[200px] flex-1 sm:max-w-xs`}>
-          <Search size={13} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2" style={{ color: '#9CA3AF' }} />
-          <input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search student, mentor, class or title…"
-            className="w-full rounded-xl py-2 pl-8 pr-3 text-xs outline-none"
-            style={{ border: '1px solid #E4E7ED', background: '#fff', color: '#0D0F1A' }} />
-        </div>
       </div>
 
-      {isLoading ? (
-        <div className="rounded-2xl bg-white p-10 text-center text-sm" style={{ border: '1px solid #E4E7ED', color: '#6B7280' }}>
-          Loading…
-        </div>
-      ) : isError ? (
-        <div className="rounded-2xl p-6 text-center"
-          style={{ background: 'rgba(239,68,68,0.05)', border: '1px solid rgba(239,68,68,0.20)' }}>
-          <AlertTriangle size={20} style={{ color: '#DC2626' }} className="mx-auto mb-2" />
-          <p className="text-sm font-semibold" style={{ color: '#DC2626' }}>Could not load the queue</p>
-          <p className="mt-1 text-xs" style={{ color: '#7F1D1D' }}>
-            {(error as any)?.response?.data?.error?.message ?? 'Please try again.'}
-          </p>
-        </div>
+      {server.loading ? <Loading /> : server.error ? (
+        <KNotice tone="red" action={<KButton small onClick={() => server.refetch()}>Try again</KButton>}>The queue could not be loaded. {(server.error as any)?.response?.data?.error?.message ?? 'Please try again.'}</KNotice>
       ) : list.length === 0 ? (
-        <div className="rounded-2xl bg-white p-10 text-center" style={{ border: '1px solid #E4E7ED' }}>
-          <ClipboardList size={22} style={{ color: '#9CA3AF' }} className="mx-auto mb-2" />
-          <p className="text-sm font-semibold" style={{ color: '#0D0F1A' }}>
-            {search ? 'Nothing matches that search' : tab === 'pending' ? 'Nothing waiting on you' : 'Nothing here'}
-          </p>
-          <p className="mt-1 text-xs" style={{ color: '#6B7280' }}>
-            {search ? 'Try a different term.' : 'Submissions appear here as students send them.'}
-          </p>
+        <div className="rounded-[14px] border border-k-line bg-k-card">
+          <KEmpty icon={<ClipboardList size={26} />} title={search ? 'Nothing matches that search' : tab === 'pending' ? 'Nothing waiting for you' : 'Nothing here'} body={search ? 'Try other words.' : 'Submissions appear here as students send them.'} />
         </div>
-      ) : (
-        <div className="flex flex-col gap-3">
-          <AnimatePresence mode="popLayout">
-            {list.map(a => <ReviewCard key={a.id} a={a} />)}
-          </AnimatePresence>
-        </div>
-      )}
+      ) : <ul className="grid max-w-4xl grid-cols-[minmax(0,1fr)] gap-3">{list.map(a => <ReviewCard key={a.id} a={a} />)}</ul>}
+      <KPager id="assignments" label="assignments" server={server} />
     </div>
   )
 }

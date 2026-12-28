@@ -1,18 +1,11 @@
 'use client'
 
-import React, { useState, useMemo, useRef, useEffect } from 'react'
+import React, { useState, useMemo, useEffect } from 'react'
 import { PodBadge } from '@/components/live-classes/PodBadge'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { motion, AnimatePresence } from 'framer-motion'
-import {
-  Video, Radio, Calendar, Clock, Users,
-  AlertCircle, Tv2, ExternalLink, BookOpen, Star,
-  ChevronRight, PlayCircle, CalendarDays, Pencil, Search, X, Plus,
-  LayoutList, CalendarRange, ChevronLeft, GraduationCap,
-  UserCheck, LayoutGrid, Building2, MapPin, UserPlus,
-  ChevronDown, User, Globe, Share2, Check, FileSpreadsheet, LifeBuoy, Link2, Send,
-} from 'lucide-react'
+import { Video, Radio, Calendar, Clock, AlertCircle, ExternalLink, BookOpen, ChevronRight, PlayCircle, Pencil, X, Plus, ChevronLeft, UserCheck, Building2, MapPin, UserPlus, Share2, FileSpreadsheet, LifeBuoy, Link2, Send } from 'lucide-react'
 import { useAllLiveClasses, defaultClassWindow, gridClassWindow, dayFromToday, useCreateLiveClass, useMyMeetings, markInstructorJoined, type LiveClass, type LiveClassType, type MentorMeeting } from '@/lib/api/liveClasses'
 import { CLASS_LANGUAGES, withFlagAndNative } from '@/lib/languages'
 import { datetimeLocalToISO, isoToDatetimeLocal, getActiveTimeZone, zoneOf, foreignZoneTag } from '@/lib/timezone'
@@ -33,14 +26,17 @@ import {
 } from '@/components/live-classes/CrossAcademy'
 import { CreateOfflineClassModal } from '@/components/live-classes/CreateOfflineClassModal'
 import { BookForStudentModal } from '@/components/live-classes/BookForStudentModal'
-import { BackupLinkModal, BACKUP_RED } from '@/components/live-classes/BackupLinkModal'
+import { BackupLinkModal } from '@/components/live-classes/BackupLinkModal'
 import { DarkSelect, DarkDateTimePicker, PillToggle } from '@/components/live-classes/FormWidgets'
-import { Button, MotionButton } from '@/components/ui/button'
+import { Button } from '@/components/ui/button'
 import Spinner from '@/components/ui/Spinner'
 import { useToast } from '@/store/ui.store'
 import { shareOrCopyLink } from '@/lib/shareLink'
 import { categoryScopeOf } from '@/lib/programScope'
-import { AvatarImg } from '@/components/ui/AvatarImg'
+import { StatTiles } from '@/components/courses/StatTiles'
+import { LinkButton } from '@/components/courses/LinkButton'
+import { DataGrid, KButton, KEmpty, KFilters, KIconButton, KInput, KMenu, KPageHeader, KSearch, KSegment, KSelect, KStatus, KTabs, type GridColumn, type KTone } from '@/components/kit'
+import { useIsMobile } from '@/hooks/useIsMobile'
 
 /* Hover text on a cancelled class: why, who and when (2026-10-27). */
 function cancelledTitle(live: LiveClass): string {
@@ -53,297 +49,11 @@ function cancelledTitle(live: LiveClass): string {
 }
 import { useBackdropClose } from '@/hooks/useBackdropClose'
 import {
-  IN_APP_RGB, MEET_RGB, ROOM_RGB, BROADCAST_RGB,
+  IN_APP_COLOR, MEET_COLOR, ROOM_COLOR, BROADCAST_COLOR,
   LIVEKIT_MAX_SEATS, OPEN_SEATS_DEFAULT,
 } from '@/lib/liveClassTheme'
 
 
-
-/* ── Instructor dropdown (dark theme) ───────────────────── */
-function InstructorDropdown({ value, onChange, instructors }: {
-  value: string
-  onChange: (v: string) => void
-  instructors: { id: string; name: string; avatarUrl?: string }[]
-}) {
-  const [open, setOpen] = useState(false)
-  const ref = useRef<HTMLDivElement>(null)
-  const active = !!value
-  const selected = instructors.find(i => i.id === value)
-
-  useEffect(() => {
-    const handler = (e: MouseEvent) => {
-      if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false)
-    }
-    document.addEventListener('mousedown', handler)
-    return () => document.removeEventListener('mousedown', handler)
-  }, [])
-
-  return (
-    <div ref={ref} className="relative">
-      <button
-        type="button"
-        onClick={() => setOpen(v => !v)}
-        className="flex items-center gap-2 rounded-xl py-1.5 pl-2.5 pr-7 text-xs font-semibold outline-none cursor-pointer transition-all whitespace-nowrap"
-        style={{
-          background: active ? 'rgba(0,87,184,0.15)' : '#1e2035',
-          border:     active ? '1px solid rgba(0,87,184,0.35)' : '1px solid rgba(255,255,255,0.10)',
-          color:      active ? '#60a5fa' : 'rgba(255,255,255,0.65)',
-        }}
-      >
-        {selected ? (
-          <>
-            <AvatarImg src={selected.avatarUrl}
-              className="h-5 w-5 rounded-full object-cover flex-shrink-0 ring-1 ring-white/20"
-              fallback={<div className="h-5 w-5 rounded-full flex-shrink-0 flex items-center justify-center text-[9px] font-bold text-white" style={{ background: '#0057b8' }}>
-                  {selected.name[0]?.toUpperCase()}
-                </div>} />
-            <span className="max-w-[110px] truncate">{selected.name}</span>
-          </>
-        ) : (
-          <span>All Instructors</span>
-        )}
-        <ChevronDown size={11} className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 opacity-50" />
-      </button>
-
-      <AnimatePresence>
-        {open && (
-          <motion.div
-            initial={{ opacity: 0, y: -6, scale: 0.97 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: -6, scale: 0.97 }}
-            transition={{ duration: 0.12 }}
-            className="absolute left-0 top-full z-50 mt-1.5 min-w-[180px] overflow-hidden rounded-xl py-1"
-            style={{ background: '#1a1d2e', border: '1px solid rgba(255,255,255,0.12)', boxShadow: '0 16px 40px rgba(0,0,0,0.5)' }}
-          >
-            <button
-              type="button"
-              onClick={() => { onChange(''); setOpen(false) }}
-              className="flex w-full items-center gap-2.5 px-3 py-2 text-xs font-semibold transition-colors hover:bg-white/[0.08]"
-              style={{ color: !value ? '#60a5fa' : 'rgba(255,255,255,0.7)' }}
-            >
-              <div className="h-6 w-6 rounded-full flex-shrink-0 flex items-center justify-center" style={{ background: 'rgba(255,255,255,0.08)' }}>
-                <User size={11} style={{ color: 'rgba(255,255,255,0.4)' }} />
-              </div>
-              All Instructors
-            </button>
-            {instructors.map(i => (
-              <button
-                key={i.id}
-                type="button"
-                onClick={() => { onChange(i.id); setOpen(false) }}
-                className="flex w-full items-center gap-2.5 px-3 py-2 text-xs font-semibold transition-colors hover:bg-white/[0.08]"
-                style={{ color: value === i.id ? '#60a5fa' : 'rgba(255,255,255,0.7)' }}
-              >
-                <AvatarImg src={i.avatarUrl}
-                  className="h-6 w-6 rounded-full object-cover flex-shrink-0 ring-1 ring-white/15"
-                  fallback={<div className="h-6 w-6 rounded-full flex-shrink-0 flex items-center justify-center text-[10px] font-bold text-white" style={{ background: '#0057b8' }}>
-                      {i.name[0]?.toUpperCase()}
-                    </div>} />
-                <span className="truncate">{i.name}</span>
-              </button>
-            ))}
-          </motion.div>
-        )}
-      </AnimatePresence>
-    </div>
-  )
-}
-
-/* ── Course dropdown (dark theme) ───────────────────── */
-function CourseDropdown({ value, onChange, courses }: {
-  value: string
-  onChange: (v: string) => void
-  courses: { id: string; title: string }[]
-}) {
-  const [open, setOpen] = useState(false)
-  const [query, setQuery] = useState('')
-  const ref = useRef<HTMLDivElement>(null)
-  const active = !!value
-  const selected = courses.find(c => c.id === value)
-  const filtered = query.trim()
-    ? courses.filter(c => c.title.toLowerCase().includes(query.trim().toLowerCase()))
-    : courses
-
-  useEffect(() => {
-    const handler = (e: MouseEvent) => {
-      if (ref.current && !ref.current.contains(e.target as Node)) { setOpen(false); setQuery('') }
-    }
-    document.addEventListener('mousedown', handler)
-    return () => document.removeEventListener('mousedown', handler)
-  }, [])
-
-  return (
-    <div ref={ref} className="relative">
-      <button
-        type="button"
-        onClick={() => setOpen(v => !v)}
-        className="flex items-center gap-2 rounded-xl py-1.5 pl-2.5 pr-7 text-xs font-semibold outline-none cursor-pointer transition-all whitespace-nowrap"
-        style={{
-          background: active ? 'rgba(0,87,184,0.15)' : '#1e2035',
-          border:     active ? '1px solid rgba(0,87,184,0.35)' : '1px solid rgba(255,255,255,0.10)',
-          color:      active ? '#60a5fa' : 'rgba(255,255,255,0.65)',
-        }}
-      >
-        <BookOpen size={11} className="flex-shrink-0" style={{ opacity: 0.6 }} />
-        <span className="max-w-[130px] truncate">
-          {selected ? selected.title : 'All courses'}
-        </span>
-        <ChevronDown size={11} className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 opacity-50" />
-      </button>
-
-      <AnimatePresence>
-        {open && (
-          <motion.div
-            initial={{ opacity: 0, y: -6, scale: 0.97 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: -6, scale: 0.97 }}
-            transition={{ duration: 0.12 }}
-            className="absolute left-0 top-full z-50 mt-1.5 w-64 overflow-hidden rounded-xl"
-            style={{ background: '#1a1d2e', border: '1px solid rgba(255,255,255,0.12)', boxShadow: '0 20px 48px rgba(0,0,0,0.6)' }}
-          >
-            {/* Search — shown when there are more than 5 courses */}
-            {courses.length > 5 && (
-              <div className="p-2" style={{ borderBottom: '1px solid rgba(255,255,255,0.07)' }}>
-                <div className="relative">
-                  <Search size={11} className="absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" style={{ color: 'rgba(255,255,255,0.3)' }} />
-                  <input
-                    value={query}
-                    onChange={e => setQuery(e.target.value)}
-                    placeholder="Search courses…"
-                    className="w-full rounded-lg py-1.5 pl-7 pr-3 text-xs text-white outline-none placeholder:text-white/25"
-                    style={{ background: 'rgba(255,255,255,0.06)', border: '1px solid rgba(255,255,255,0.08)' }}
-                    onClick={e => e.stopPropagation()}
-                  />
-                </div>
-              </div>
-            )}
-            <div className="max-h-52 overflow-y-auto py-1" style={{ scrollbarWidth: 'thin', scrollbarColor: 'rgba(255,255,255,0.1) transparent' }}>
-              {/* All courses option */}
-              <button
-                type="button"
-                onClick={() => { onChange(''); setOpen(false); setQuery('') }}
-                className="flex w-full items-center gap-2.5 px-3 py-2 text-xs font-semibold transition-colors hover:bg-white/[0.06]"
-                style={{ color: !value ? '#60a5fa' : 'rgba(255,255,255,0.7)' }}
-              >
-                <div className="flex h-6 w-6 flex-shrink-0 items-center justify-center rounded-md" style={{ background: 'rgba(255,255,255,0.06)' }}>
-                  <BookOpen size={10} style={{ color: 'rgba(255,255,255,0.4)' }} />
-                </div>
-                All courses
-                {!value && <span className="ml-auto text-[10px]" style={{ color: '#60a5fa' }}>✓</span>}
-              </button>
-              {filtered.map(c => (
-                <button
-                  key={c.id}
-                  type="button"
-                  onClick={() => { onChange(c.id); setOpen(false); setQuery('') }}
-                  className="flex w-full items-center gap-2.5 px-3 py-2 text-xs font-semibold transition-colors hover:bg-white/[0.06]"
-                  style={{ color: value === c.id ? '#60a5fa' : 'rgba(255,255,255,0.65)' }}
-                >
-                  <div
-                    className="flex h-6 w-6 flex-shrink-0 items-center justify-center rounded-md text-[10px] font-bold text-white"
-                    style={{ background: value === c.id ? '#0057b8' : 'rgba(255,255,255,0.07)' }}
-                  >
-                    {c.title.charAt(0).toUpperCase()}
-                  </div>
-                  <span className="flex-1 truncate text-left">{c.title}</span>
-                  {value === c.id && <span className="ml-auto flex-shrink-0 text-[10px]" style={{ color: '#60a5fa' }}>✓</span>}
-                </button>
-              ))}
-              {filtered.length === 0 && (
-                <p className="px-3 py-4 text-center text-xs" style={{ color: 'rgba(255,255,255,0.25)' }}>No courses found</p>
-              )}
-            </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
-    </div>
-  )
-}
-
-/* ── Language dropdown (dark theme) ───────────────────
-   Shared with course creation via lib/languages so the two can never drift. */
-const LANG_OPTIONS = CLASS_LANGUAGES
-
-function LanguageDropdown({ value, onChange }: {
-  value: string
-  onChange: (v: string) => void
-}) {
-  const [open, setOpen] = useState(false)
-  const ref = useRef<HTMLDivElement>(null)
-  const active = !!value
-  const selected = LANG_OPTIONS.find(l => l.value === value)
-
-  useEffect(() => {
-    const handler = (e: MouseEvent) => {
-      if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false)
-    }
-    document.addEventListener('mousedown', handler)
-    return () => document.removeEventListener('mousedown', handler)
-  }, [])
-
-  return (
-    <div ref={ref} className="relative">
-      <button
-        type="button"
-        onClick={() => setOpen(v => !v)}
-        className="flex items-center gap-2 rounded-xl py-1.5 pl-2.5 pr-7 text-xs font-semibold outline-none cursor-pointer transition-all whitespace-nowrap"
-        style={{
-          background: active ? 'rgba(0,87,184,0.15)' : '#1e2035',
-          border:     active ? '1px solid rgba(0,87,184,0.35)' : '1px solid rgba(255,255,255,0.10)',
-          color:      active ? '#60a5fa' : 'rgba(255,255,255,0.65)',
-        }}
-      >
-        {selected
-          ? <span className="text-sm leading-none">{selected.flag}</span>
-          : <Globe size={11} className="flex-shrink-0 opacity-60" />
-        }
-        <span>{selected ? selected.label : 'All Languages'}</span>
-        <ChevronDown size={11} className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 opacity-50" />
-      </button>
-
-      <AnimatePresence>
-        {open && (
-          <motion.div
-            initial={{ opacity: 0, y: -6, scale: 0.97 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: -6, scale: 0.97 }}
-            transition={{ duration: 0.12 }}
-            className="absolute right-0 top-full z-50 mt-1.5 w-44 overflow-hidden rounded-xl py-1"
-            style={{ background: '#1a1d2e', border: '1px solid rgba(255,255,255,0.12)', boxShadow: '0 20px 48px rgba(0,0,0,0.6)' }}
-          >
-            <button
-              type="button"
-              onClick={() => { onChange(''); setOpen(false) }}
-              className="flex w-full items-center gap-2.5 px-3 py-2 text-xs font-semibold transition-colors hover:bg-white/[0.06]"
-              style={{ color: !value ? '#60a5fa' : 'rgba(255,255,255,0.7)' }}
-            >
-              <div className="flex h-6 w-6 flex-shrink-0 items-center justify-center rounded-md" style={{ background: 'rgba(255,255,255,0.06)' }}>
-                <Globe size={10} style={{ color: 'rgba(255,255,255,0.4)' }} />
-              </div>
-              All Languages
-              {!value && <span className="ml-auto text-[10px]" style={{ color: '#60a5fa' }}>✓</span>}
-            </button>
-            {LANG_OPTIONS.map(lang => (
-              <button
-                key={lang.value}
-                type="button"
-                onClick={() => { onChange(lang.value); setOpen(false) }}
-                className="flex w-full items-center gap-2.5 px-3 py-2 text-xs font-semibold transition-colors hover:bg-white/[0.06]"
-                style={{ color: value === lang.value ? '#60a5fa' : 'rgba(255,255,255,0.65)' }}
-              >
-                <div className="flex h-6 w-6 flex-shrink-0 items-center justify-center rounded-md text-sm" style={{ background: 'rgba(255,255,255,0.06)' }}>
-                  {lang.flag}
-                </div>
-                <span>{lang.label}</span>
-                {value === lang.value && <span className="ml-auto text-[10px]" style={{ color: '#60a5fa' }}>✓</span>}
-              </button>
-            ))}
-          </motion.div>
-        )}
-      </AnimatePresence>
-    </div>
-  )
-}
 
 /* ── Helpers ─────────────────────────────────────────── */
 /* ─────────────────────────────────────────────────────────
@@ -397,7 +107,7 @@ function fmtCountdown(iso: string): string {
 
 const FILTERS = [
   { key: 'all',       label: 'All' },
-  { key: 'live',      label: 'Live Now' },
+  { key: 'live',      label: 'Live now' },
   { key: 'scheduled', label: 'Upcoming' },
   { key: 'ended',     label: 'Ended' },
   { key: 'cancelled', label: 'Cancelled' },
@@ -405,603 +115,173 @@ const FILTERS = [
 
 type FilterKey = typeof FILTERS[number]['key']
 
-/* ── Stats bar ───────────────────────────────────────── */
-function StatsBar({ items }: { items: LiveClass[] }) {
-  const liveNow   = items.filter(l => l.status === 'live').length
-  const today     = items.filter(l => {
-    const d = new Date(l.scheduledStart)
-    return d.toDateString() === new Date().toDateString() && l.status === 'scheduled'
-  }).length
-  const totalViewers = items
-    .filter(l => l.status === 'live')
-    .reduce((s, l) => s + (l.viewerCount ?? 0), 0)
+/* ── The table ───────────────────────────────────────── */
+const STATUS_TONE: Record<LiveClass['status'], KTone> = { live: 'red', scheduled: 'blue', ended: 'grey', cancelled: 'grey' }
+const statusText = (l: LiveClass) => ({ live: 'Live', scheduled: 'Upcoming', ended: 'Ended', cancelled: 'Cancelled' })[l.status] ?? l.status
+const typeText = (l: LiveClass) => (l.isOnline === false ? 'In person' : l.type === 'internal' ? 'In-app' : 'External')
+/** Its start as "YYYY-MM-DDTHH:mm" on its own academy's clock: the clock the row prints. */
+const wallStart = (l: LiveClass) => isoToDatetimeLocal(l.scheduledStart, zoneOf(l.organizationSlug))
+/* The API sends the module as `section` (sectionId is its id); the object
+   form of sectionId is kept for older payloads. */
+const moduleOf = (l: LiveClass) => l.section?.title ?? (typeof l.sectionId === 'object' ? l.sectionId?.title : undefined)
+/** What a row opens on the page. It lives on the PAGE, not the row: the list refetches every 15 s, and a class just
+ *  switched to a link can leave a filtered list (In-app), which would unmount a row-owned dialog and
+ *  take the new link and its Copy button with it. */
+type RowOpens = { edit: (l: LiveClass) => void; book: (l: LiveClass) => void; backup: (l: LiveClass) => void }
 
-  const stats = [
-    {
-      label: 'Live now',
-      value: liveNow,
-      color: '#EF4444',
-      bg:    'rgba(239,68,68,0.08)',
-      border:'rgba(239,68,68,0.18)',
-      pulse: liveNow > 0,
-    },
-    {
-      label: 'Scheduled today',
-      value: today,
-      color: '#0057b8',
-      bg:    'rgba(0,87,184,0.08)',
-      border:'rgba(0,87,184,0.18)',
-      pulse: false,
-    },
-    {
-      label: 'Watching now',
-      value: totalViewers,
-      color: '#818CF8',
-      bg:    'rgba(99,102,241,0.08)',
-      border:'rgba(99,102,241,0.18)',
-      pulse: false,
-    },
-    {
-      label: 'Total sessions',
-      value: items.length,
-      color: 'rgba(255,255,255,0.6)',
-      bg:    'rgba(255,255,255,0.04)',
-      border:'rgba(255,255,255,0.08)',
-      pulse: false,
-    },
+function classColumns(showInstructor: boolean, opens: RowOpens): GridColumn<LiveClass>[] {
+  const none = <span className="text-k-mute">—</span>
+  return [
+    { id: 'title', header: 'Session', main: true, width: 260, value: l => l.title, cell: l => <span className={`truncate ${l.status === 'cancelled' ? 'text-k-mute line-through' : ''}`} title={l.title}>{l.title}</span> },
+    { id: 'status', header: 'Status', width: 150, value: statusText, cell: l => <span title={l.status === 'cancelled' ? cancelledTitle(l) : undefined}><KStatus tone={STATUS_TONE[l.status]}>{l.status === 'scheduled' ? `Upcoming, ${fmtCountdown(l.scheduledStart)}` : statusText(l)}</KStatus></span> },
+    { id: 'date', header: 'Date', type: 'date', width: 135, value: wallStart, text: l => fmtDate(l.scheduledStart, zoneOf(l.organizationSlug)) },
+    { id: 'time', header: 'Time', width: 160, value: l => wallStart(l).slice(11), text: l => `${fmtTime(l.scheduledStart, zoneOf(l.organizationSlug))}, ${fmtDuration(l.durationMins)}`,
+      cell: l => <span>{fmtTime(l.scheduledStart, zoneOf(l.organizationSlug))}{foreignZoneTag(l.organizationSlug) && <b className="text-k-amber"> {foreignZoneTag(l.organizationSlug)}</b>}<span className="text-k-mute">, {fmtDuration(l.durationMins)}</span></span> },
+    { id: 'actions', header: 'Actions', noFilter: true, width: 235, value: () => '', cell: l => <RowActions live={l} opens={opens} /> },
+    /* On a shared class the room total answers a question nobody is
+       asking. What the admin needs first is how many seats THEIR OWN
+       students can still take; the room stays, demoted. */
+    { id: 'seats', header: 'Booked', type: 'number', width: 190, value: l => l.bookedCount, text: l => `${l.bookedCount} of ${l.sessionCapacity}`, cell: l => <Seats live={l} /> },
+    ...(showInstructor ? [{ id: 'instructor', header: 'Instructor', width: 165, value: l => l.instructor?.name } satisfies GridColumn<LiveClass>] : []),
+    { id: 'course', header: 'Course', width: 210, value: l => l.course?.title },
+    { id: 'module', header: 'Module', width: 170, value: moduleOf },
+    { id: 'type', header: 'Type', width: 190, value: typeText, cell: l => (
+      <span className="flex items-center gap-1.5">
+        <KStatus tone={l.isOnline === false ? 'green' : 'blue'}>{typeText(l)}</KStatus>
+        {l.backupLink && <span title={`On a backup link (${l.backupLink.mode === 'generated' ? 'new Google Meet' : 'pasted link'})${l.backupLink.previousType === 'internal' ? ', was the in-app room' : ''}`}><KStatus tone="red">Backup</KStatus></span>}
+      </span>
+    ) },
+    { id: 'both', header: 'Online and offline', width: 200, value: l => (l.hybridPairId || hasPlace(l) ? 'Online and offline' : ''), cell: l => (l.hybridPairId || hasPlace(l) ? <HybridChip live={l} /> : none) },
+    { id: 'pod', header: 'Pod', width: 140, value: l => (l.pod ? l.pod.roomName ?? (l.pod.state === 'no_room' ? 'No pod free' : 'Pod pending') : ''), cell: l => (l.pod ? <PodBadge pod={l.pod} /> : none) },
+    { id: 'academies', header: 'Academies', width: 290, value: l => ((l.servesAcademies?.length ?? 0) > 1 ? 'Shared' : ''), cell: l => ((l.servesAcademies?.length ?? 0) > 1 ? <Academies live={l} /> : none) },
+    { id: 'reason', header: 'Cancel reason', width: 220, value: l => (l.status === 'cancelled' ? l.cancelReason : ''), cell: l => (l.status === 'cancelled' && l.cancelReason ? <span className="truncate" title={cancelledTitle(l)}>{l.cancelReason}</span> : none) },
   ]
-
-  return (
-    <div className="mb-6 grid grid-cols-2 gap-3 sm:grid-cols-4">
-      {stats.map(s => (
-        <motion.div
-          key={s.label}
-          initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }}
-          className="rounded-2xl p-4"
-          style={{ background: s.bg, border: `1px solid ${s.border}` }}>
-          <div className="flex items-center gap-2">
-            {s.pulse && (
-              <motion.span
-                animate={{ opacity: [1, 0.3, 1] }}
-                transition={{ duration: 1.4, repeat: Infinity }}
-                className="h-2 w-2 flex-shrink-0 rounded-full"
-                style={{ background: s.color }}
-              />
-            )}
-            <p className="text-2xl font-bold" style={{ color: s.color }}>{s.value}</p>
-          </div>
-          <p className="mt-0.5 text-xs" style={{ color: 'rgba(255,255,255,0.35)' }}>{s.label}</p>
-        </motion.div>
-      ))}
-    </div>
-  )
 }
 
-/* ── Copy / share class link ────────────────────────────
-   One button for both: a phone gets the native share sheet (WhatsApp, mail,
-   SMS…), everything else falls back to the clipboard. The link itself is the
-   server's shareUrl — the class's own gated landing page, or its meetingUrl
-   when it has one — never anything minted here, so there is nothing to
-   expire or leak by copying it twice.
-
-   `admissionUrl`, when the server sends one, opens a second choice instead of
-   copying immediately: CLT's own no-login join-by-code link, for people who
-   were never going to have an LMS account (an admissions prospect, a guest
-   sitting in before they enrol). It skips every LMS entitlement check — a
-   host's own lobby admission is the only gate left — so it is never the
-   single-click default, and is labelled as exactly what it is right in the
-   menu rather than left for someone to discover the hard way. */
-function ShareLinkButton({ url, admissionUrl, title }: { url?: string; admissionUrl?: string; title: string }) {
-  const toast = useToast()
-  const [justCopied, setJustCopied] = useState(false)
-  const [open, setOpen] = useState(false)
-  const ref = useRef<HTMLDivElement>(null)
-
-  useEffect(() => {
-    if (!open) return
-    const handler = (e: MouseEvent) => {
-      if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false)
-    }
-    document.addEventListener('mousedown', handler)
-    return () => document.removeEventListener('mousedown', handler)
-  }, [open])
-
-  if (!url) return null
-
-  const copy = async (target: string, successMessage: string) => {
-    setOpen(false)
-    try {
-      const result = await shareOrCopyLink(target, title)
-      if (result === 'copied') {
-        setJustCopied(true)
-        toast.success(successMessage)
-        setTimeout(() => setJustCopied(false), 1500)
-      }
-      /* 'shared' and 'cancelled' need no toast of their own — the share sheet
-         (or backing out of it) already told the admin what happened. */
-    } catch {
-      toast.error('Could not copy the link')
-    }
-  }
-
-  if (!admissionUrl) {
-    return (
-      <Button
-        variant="ghost"
-        size="icon-sm"
-        onClick={() => copy(url, 'Class link copied')}
-        className="h-7 w-7 rounded-lg"
-        style={{ color: justCopied ? '#34D399' : 'rgba(255,255,255,0.4)' }}
-        title="Copy class link to share">
-        {justCopied ? <Check size={13} /> : <Share2 size={13} />}
-      </Button>
-    )
-  }
-
+/** A class on a phone: when, what, who, and what can be done, in the height of three lines. */
+function ClassCard({ live, opens, showInstructor, onOpen }: { live: LiveClass; opens: RowOpens; showInstructor: boolean; onOpen: (l: LiveClass) => void }) {
+  const zone = zoneOf(live.organizationSlug), off = live.status === 'cancelled', who = [showInstructor && live.instructor?.name, live.course?.title].filter(Boolean).join(', ')
   return (
-    <div ref={ref} className="relative">
-      <Button
-        variant="ghost"
-        size="icon-sm"
-        onClick={() => setOpen(v => !v)}
-        className="h-7 w-7 rounded-lg"
-        style={{ color: justCopied ? '#34D399' : 'rgba(255,255,255,0.4)' }}
-        title="Copy or share this class's link">
-        {justCopied ? <Check size={13} /> : <Share2 size={13} />}
-      </Button>
-
-      <AnimatePresence>
-        {open && (
-          <motion.div
-            initial={{ opacity: 0, y: -6, scale: 0.97 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: -6, scale: 0.97 }}
-            transition={{ duration: 0.12 }}
-            className="absolute right-0 top-full z-50 mt-1.5 min-w-[240px] overflow-hidden rounded-xl py-1"
-            style={{ background: '#1a1d2e', border: '1px solid rgba(255,255,255,0.12)', boxShadow: '0 16px 40px rgba(0,0,0,0.5)' }}>
-            <button
-              type="button"
-              onClick={() => copy(url, 'Class link copied')}
-              className="flex w-full flex-col items-start gap-0.5 px-3 py-2 text-left transition-colors hover:bg-white/[0.08]">
-              <span className="text-xs font-semibold" style={{ color: 'rgba(255,255,255,0.85)' }}>Copy class link</span>
-              <span className="text-[10px]" style={{ color: 'rgba(255,255,255,0.4)' }}>For enrolled students — checks their booking</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => copy(admissionUrl, 'Admission link copied')}
-              className="flex w-full flex-col items-start gap-0.5 px-3 py-2 text-left transition-colors hover:bg-white/[0.08]">
-              <span className="text-xs font-semibold" style={{ color: '#FBBF24' }}>Copy admission link</span>
-              <span className="text-[10px]" style={{ color: 'rgba(255,255,255,0.4)' }}>No LMS login — for prospects not yet enrolled</span>
-            </button>
-          </motion.div>
-        )}
-      </AnimatePresence>
-    </div>
-  )
-}
-
-/* ── Table row ───────────────────────────────────────── */
-/* onBackup opens the page's one Backup dialog. It lives on the PAGE, not the
-   row: the list refetches every 15 s, and a class just switched to a link can
-   leave a filtered list (In-App), which would unmount a row-owned dialog and
-   take the new link and its Copy button with it. */
-/* ── Table pager ─────────────────────────────────────── */
-const TABLE_PAGE_SIZE = 50
-
-/* Prev / numbered pages (at most 7, with gaps) / Next — the Courses table's
-   pager, plus "Today" whenever another page is open. */
-function TablePager({ page, totalPages, total, onPage, onToday }: {
-  page: number; totalPages: number; total: number
-  onPage: (p: number) => void; onToday?: () => void
-}) {
-  const start = total === 0 ? 0 : (page - 1) * TABLE_PAGE_SIZE + 1
-  const end   = Math.min(page * TABLE_PAGE_SIZE, total)
-  const pages: (number | '…')[] = []
-  if (totalPages <= 7) {
-    for (let i = 1; i <= totalPages; i++) pages.push(i)
-  } else {
-    pages.push(1)
-    if (page > 3) pages.push('…')
-    for (let i = Math.max(2, page - 1); i <= Math.min(totalPages - 1, page + 1); i++) pages.push(i)
-    if (page < totalPages - 2) pages.push('…')
-    pages.push(totalPages)
-  }
-  return (
-    <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3"
-      style={{ borderTop: '1px solid rgba(255,255,255,0.06)', background: 'rgba(255,255,255,0.015)' }}>
-      <p className="text-xs" style={{ color: 'rgba(255,255,255,0.28)' }}>
-        Showing {start.toLocaleString()}–{end.toLocaleString()} of {total.toLocaleString()}
-      </p>
-      {totalPages > 1 && (
-        <div className="flex items-center gap-1">
-          {onToday && (
-            <button onClick={onToday}
-              className="mr-1 rounded-lg px-2.5 py-1 text-xs font-semibold transition-colors"
-              style={{ color: '#4d9fff', background: 'rgba(0,87,184,0.12)', border: '1px solid rgba(0,87,184,0.25)' }}>
-              Today
-            </button>
-          )}
-          <button onClick={() => onPage(page - 1)} disabled={page <= 1} aria-label="Previous page"
-            className="flex h-7 w-7 items-center justify-center rounded-lg transition-colors disabled:opacity-30"
-            style={{ color: 'rgba(255,255,255,0.55)' }}>
-            <ChevronLeft size={13} />
-          </button>
-          {pages.map((p, i) =>
-            p === '…'
-              ? <span key={`e${i}`} className="px-1 text-xs" style={{ color: 'rgba(255,255,255,0.25)' }}>…</span>
-              : <button key={p} onClick={() => onPage(p)} aria-current={p === page ? 'page' : undefined}
-                  className="flex h-7 min-w-7 items-center justify-center rounded-lg px-1 text-xs font-semibold transition-all"
-                  style={p === page
-                    ? { background: 'rgba(0,87,184,0.2)', color: '#0057b8', boxShadow: '0 0 0 1px rgba(0,87,184,0.3)' }
-                    : { color: 'rgba(255,255,255,0.38)' }}>
-                  {p}
-                </button>
-          )}
-          <button onClick={() => onPage(page + 1)} disabled={page >= totalPages} aria-label="Next page"
-            className="flex h-7 w-7 items-center justify-center rounded-lg transition-colors disabled:opacity-30"
-            style={{ color: 'rgba(255,255,255,0.55)' }}>
-            <ChevronRight size={13} />
-          </button>
+    <div className="flex gap-3 px-4 py-3">
+      <div className="w-[70px] flex-none pt-0.5">
+        <p className={`font-bold tabular-nums leading-tight ${off ? 'text-k-mute line-through' : ''}`}>{fmtTime(live.scheduledStart, zone)}</p>
+        <p className="text-xs text-k-mute">{fmtDuration(live.durationMins)}{foreignZoneTag(live.organizationSlug) && <b className="text-k-amber"> {foreignZoneTag(live.organizationSlug)}</b>}</p>
+      </div>
+      <div className="min-w-0 flex-1">
+        <button type="button" onClick={() => onOpen(live)} className={`block w-full break-words text-left text-[15px] font-bold leading-snug ${off ? 'text-k-mute line-through' : 'text-k-link'}`}>{live.title}</button>
+        {who && <p className="truncate text-[13px] text-k-ink2">{who}</p>}
+        <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+          <KStatus tone={STATUS_TONE[live.status]}>{live.status === 'scheduled' ? `Upcoming, ${fmtCountdown(live.scheduledStart)}` : statusText(live)}</KStatus>
+          <KStatus tone={live.isOnline === false ? 'green' : 'blue'}>{typeText(live)}</KStatus>
+          {live.backupLink && <KStatus tone="red">Backup</KStatus>}
+          {(live.hybridPairId || hasPlace(live)) && <HybridChip live={live} />}
+          {live.pod && <PodBadge pod={live.pod} />}
         </div>
-      )}
+        {off && live.cancelReason && <p className="mt-1 break-words text-[13px] text-k-mute">{live.cancelReason}</p>}
+        <div className="mt-0.5 flex items-center justify-between gap-2">
+          <span className="min-w-0 flex-1 text-[13px] [&>span]:justify-start"><Seats live={live} /></span>
+          <RowActions live={live} opens={opens} />
+        </div>
+      </div>
     </div>
   )
 }
+/** The day a class is on, as the heading over that day's classes. */
+function dayHeading(l: LiveClass): string {
+  const day = wallStart(l).slice(0, 10), text = new Date(l.scheduledStart).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: zoneOf(l.organizationSlug) })
+  return day === dayKeyFromToday(0) ? `Today, ${text}` : day === dayKeyFromToday(1) ? `Tomorrow, ${text}` : text
+}
 
-function TableRow({ live, index, showInstructor, onBackup }: { live: LiveClass; index: number; showInstructor: boolean; onBackup: (l: LiveClass) => void }) {
-  const router      = useRouter()
-  const isLiveNow   = live.status === 'live'
-  const isScheduled = live.status === 'scheduled'
-  const isEnded     = live.status === 'ended'
-  const isCancelled = live.status === 'cancelled'
-  const isInternal   = live.type === 'internal'
-  const isOffline    = (live as any).isOnline === false
-  const canAdminBook = live.status === 'scheduled' && new Date(live.scheduledStart) > new Date()
+function Academies({ live }: { live: LiveClass }) {
+  const { isHost, hostLabel } = useAcademyView(live)
+  return <span className="flex items-center gap-1.5"><SharedAcademiesChip live={live} />{!isHost && <GuestReadOnlyNote hostLabel={hostLabel} />}</span>
+}
+
+function Seats({ live }: { live: LiveClass }) {
+  const { mine } = useAcademyView(live)
+  const fill = live.sessionCapacity > 0 ? Math.min(100, (live.bookedCount / live.sessionCapacity) * 100) : 0
+  return (
+    <span className="flex w-full items-center justify-end gap-2" title={seatBreakdown(live)}>
+      {mine !== null && <b className={mine <= 0 ? 'text-k-red' : undefined}>{mine} left for you</b>}
+      <span className={mine !== null ? 'text-k-mute' : undefined}>{live.bookedCount} of {live.sessionCapacity}</span>
+      <span aria-hidden className="h-1.5 w-8 flex-none overflow-hidden rounded-full bg-k-raise"><span className="block h-full rounded-full" style={{ width: `${fill}%`, background: seatBarColor(fill, mine) }} /></span>
+    </span>
+  )
+}
+
+function RowActions({ live, opens }: { live: LiveClass; opens: RowOpens }) {
+  const router = useRouter(), toast = useToast()
+  const { data: me } = useCurrentUser()
+  const isLiveNow = live.status === 'live', isScheduled = live.status === 'scheduled'
+  const isInternal = live.type === 'internal', isOffline = live.isOnline === false
 
   /* Join button: external online class, 15 min before start → end */
-  const now = Date.now()
-  const startMs = new Date(live.scheduledStart).getTime()
-  const endMs   = startMs + live.durationMins * 60 * 1000
-  const meetUrl = (live as any).meetingUrl as string | undefined
-  const canJoin = !isInternal && !isOffline && !!meetUrl &&
-    (isLiveNow || isScheduled) &&
-    (startMs - now) <= 15 * 60 * 1000 &&   // within 15 min window or already started
-    now < endMs                              // not past end time
-  const [editOpen, setEditOpen] = useState(false)
-  const [bookOpen, setBookOpen] = useState(false)
+  const now = Date.now(), startMs = new Date(live.scheduledStart).getTime(), endMs = startMs + live.durationMins * 60_000
+  const canJoin = !isInternal && !isOffline && !!live.meetingUrl && (isLiveNow || isScheduled) && startMs - now <= 15 * 60_000 && now < endMs
 
+  /* OWNER ONLY: monitor, backup, edit and book for student. Managing a class stays with the academy that
+     owns it — only seats are shared — so they all funnel through callerMayManageSession and
+     answer 404 across the wall. Offering them to a guest academy's
+     admin promised something the server will always refuse. */
+  const { isHost } = useAcademyView(live)
+  /* Backup link (BackupLinkModal) — the instructor can't get into the room.
+     Any online class the owning academy runs, until it is over (end + the
+     students' 20-minute join grace). A button from 15 min before the start, when
+     it is an emergency; in the menu before that, for switching early. */
+  const canBackup = isHost && !isOffline && (isLiveNow || isScheduled) && now < endMs + 20 * 60_000
+  const urgent    = canBackup && startMs - now <= 15 * 60_000
+  const canBook   = isHost && isScheduled && startMs > now
   /* Sharing the link is a staff privilege, not a host one — a sub_admin
      helping a co-admin's class still needs to paste the link into a WhatsApp
      group. Scoped to the three roles asked for; support/instructor don't get
-     this button even though they can see the row. */
-  const { data: me } = useCurrentUser()
-  const canShareLink = me?.role === 'super_admin' || me?.role === 'admin' || me?.role === 'sub_admin'
+     this even though they can see the row. */
+  const canShare   = me?.role === 'super_admin' || me?.role === 'admin' || me?.role === 'sub_admin'
+  const canMessage = me?.role === 'super_admin' || me?.role === 'admin'
 
-  /* Whose room is this, and how much of it is actually THIS viewer's? A host
-     with an exhausted floor and a guest academy reading the host's counter
-     were both shown the same half-full green bar. */
-  const { isHost, mine, hostLabel } = useAcademyView(live)
-
-  /* Backup link (BackupLinkModal) — the instructor can't get into the room.
-     Any online class the owning academy runs, until it is over (end + the
-     students' 20-minute join grace). Loud from 15 min before the start, when
-     it is an emergency; a quiet icon before that, for switching early. */
-  const canBackup    = isHost && !isOffline && !isCancelled && !isEnded && now < endMs + 20 * 60 * 1000
-  const backupUrgent = canBackup && startMs - now <= 15 * 60 * 1000
-
-  const fillPct = live.sessionCapacity > 0 ? Math.min(100, (live.bookedCount / live.sessionCapacity) * 100) : 0
-  const barColor = seatBarColor(fillPct, mine)
-
-  /* The API sends the module as `section` (sectionId is its id); the object
-     form of sectionId is kept for older payloads. */
-  const sectionTitle = live.section?.title ?? (typeof live.sectionId === 'object' ? live.sectionId?.title : undefined)
-
+  /* A phone gets the native share sheet (WhatsApp, mail,
+     SMS…), everything else falls back to the clipboard. The link itself is the
+     server's shareUrl — the class's own gated landing page, or its meetingUrl
+     when it has one — never anything minted here, so there is nothing to
+     expire or leak by copying it twice. */
+  const copy = async (url: string, done: string) => {
+    try { if (await shareOrCopyLink(url, live.title) === 'copied') toast.success(done) }
+    /* 'shared' and 'cancelled' need no toast of their own — the share sheet
+       (or backing out of it) already told the admin what happened. */
+    catch { toast.error('Could not copy the link') }
+  }
+  const { shareUrl, admissionJoinUrl } = live as LiveClass & { shareUrl?: string; admissionJoinUrl?: string }
+  const go = (href: string) => () => router.push(href)
+  /* Join and an urgent Backup come first; two controls at most stand beside the menu, and the rest are in it. */
+  const loud = Number(canJoin) + Number(urgent), attendanceOut = loud < 2, editOut = isHost && loud < 1
   return (
-    <>
-      <tr
-        className="transition-colors hover:bg-white/[0.03]"
-        style={{ borderBottom: '1px solid rgba(255,255,255,0.04)' }}>
-
-        {/* Session */}
-        <td className="px-4 py-3">
-          <div className="flex flex-col gap-1">
-            <div className="flex flex-wrap items-center gap-1.5">
-              {/* Status badge */}
-              {isLiveNow && (
-                <motion.span
-                  animate={{ opacity: [1, 0.5, 1] }}
-                  transition={{ duration: 1.4, repeat: Infinity }}
-                  className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-widest text-white"
-                  style={{ background: '#EF4444' }}>
-                  <span className="h-1 w-1 rounded-full bg-white" />LIVE
-                </motion.span>
-              )}
-              {isEnded && (
-                <span className="rounded-md px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-widest"
-                  style={{ background: 'rgba(255,255,255,0.06)', color: 'rgba(255,255,255,0.35)' }}>
-                  Ended
-                </span>
-              )}
-              {isCancelled && (
-                <span className="rounded-md px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-widest"
-                  title={cancelledTitle(live)}
-                  style={{ background: 'rgba(255,255,255,0.06)', color: 'rgba(255,255,255,0.3)' }}>
-                  Cancelled
-                </span>
-              )}
-              {isCancelled && live.cancelReason && (
-                <span className="max-w-[260px] truncate text-[10px]" title={cancelledTitle(live)} style={{ color: 'rgba(255,255,255,0.4)' }}>
-                  {live.cancelReason}
-                </span>
-              )}
-              {isScheduled && (
-                <span className="rounded-md px-1.5 py-0.5 text-[9px] font-semibold"
-                  style={{ background: 'rgba(0,87,184,0.12)', color: '#0057b8' }}>
-                  {fmtCountdown(live.scheduledStart)}
-                </span>
-              )}
-              {/* Type / delivery badge */}
-              {(live as any).isOnline === false ? (
-                <span className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[9px] font-semibold"
-                  style={{ background: 'rgba(52,211,153,0.12)', color: '#34D399' }}>
-                  <Building2 size={8} />Offline
-                </span>
-              ) : (
-                <span className="rounded-md px-1.5 py-0.5 text-[9px] font-semibold"
-                  style={{
-                    background: isInternal ? 'rgba(0,87,184,0.10)' : 'rgba(99,102,241,0.10)',
-                    color:      isInternal ? '#0057b8' : '#818CF8',
-                  }}>
-                  {isInternal ? 'In-App' : 'External'}
-                </span>
-              )}
-              {live.backupLink && (
-                <span className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-widest"
-                  style={{ background: 'rgba(244,63,94,0.14)', color: '#FDA4AF' }}
-                  title={`On a backup link (${live.backupLink.mode === 'generated' ? 'new Google Meet' : 'pasted link'})${live.backupLink.previousType === 'internal' ? ' — was the in-app room' : ''}`}>
-                  <LifeBuoy size={8} />Backup
-                </span>
-              )}
-              <HybridChip live={live} />
-              <SharedAcademiesChip live={live} />
-              <PodBadge pod={live.pod} />
-            </div>
-            <span className={`text-sm font-semibold text-white leading-tight max-w-[220px] truncate ${isCancelled ? 'line-through opacity-40' : ''}`}>
-              {live.title}
-            </span>
-          </div>
-        </td>
-
-        {/* Course */}
-        <td className="px-4 py-3 text-sm">
-          {live.course
-            ? <span className="flex items-center gap-1.5" style={{ color: 'rgba(255,255,255,0.55)' }}>
-                <BookOpen size={12} className="flex-shrink-0" style={{ color: 'rgba(255,255,255,0.3)' }} />
-                <span className="max-w-[160px] truncate">{live.course.title}</span>
-              </span>
-            : <span style={{ color: 'rgba(255,255,255,0.2)' }}>—</span>
-          }
-        </td>
-
-        {/* Module */}
-        <td className="px-4 py-3 text-sm">
-          {sectionTitle
-            ? <span className="text-[11px] font-semibold" style={{ color: '#0057b8' }}>{sectionTitle}</span>
-            : <span style={{ color: 'rgba(255,255,255,0.2)' }}>—</span>
-          }
-        </td>
-
-        {/* Instructor — conditional */}
-        {showInstructor && (
-          <td className="px-4 py-3 text-sm">
-            <span className="flex items-center gap-1.5" style={{ color: 'rgba(255,255,255,0.55)' }}>
-              <GraduationCap size={12} className="flex-shrink-0" style={{ color: 'rgba(255,255,255,0.3)' }} />
-              <span className="max-w-[120px] truncate">{live.instructor?.name ?? '—'}</span>
-            </span>
-          </td>
-        )}
-
-        {/* Date & Time */}
-        <td className="px-4 py-3 text-sm whitespace-nowrap" style={{ color: 'rgba(255,255,255,0.55)' }}>
-          <div className="flex flex-col gap-0.5">
-            <span className="flex items-center gap-1">
-              <Calendar size={11} style={{ color: 'rgba(255,255,255,0.3)' }} />
-              {fmtDate(live.scheduledStart, zoneOf(live.organizationSlug))}
-            </span>
-            <span className="flex items-center gap-1 text-xs" style={{ color: 'rgba(255,255,255,0.35)' }}>
-              <Clock size={10} />
-              {fmtTime(live.scheduledStart, zoneOf(live.organizationSlug))}{foreignZoneTag(live.organizationSlug) && <span style={{ color: '#FBBF24' }}> {foreignZoneTag(live.organizationSlug)}</span>} · {fmtDuration(live.durationMins)}
-            </span>
-          </div>
-        </td>
-
-        {/* Seats */}
-        <td className="px-4 py-3 text-sm">
-          {/* On a shared class the room total answers a question nobody is
-              asking. What the admin needs first is how many seats THEIR OWN
-              students can still take; the room stays, demoted. */}
-          <div className="flex flex-col gap-1 min-w-[80px]" title={seatBreakdown(live)}>
-            {mine !== null ? (
-              <>
-                <span className="text-xs font-semibold" style={{ color: mine <= 0 ? '#F87171' : 'rgba(255,255,255,0.75)' }}>
-                  {mine} left for you
-                </span>
-                <span className="text-[10px]" style={{ color: 'rgba(255,255,255,0.3)' }}>
-                  {live.bookedCount} / {live.sessionCapacity} in the room
-                </span>
-              </>
-            ) : (
-              <span className="text-xs" style={{ color: 'rgba(255,255,255,0.55)' }}>
-                {live.bookedCount} / {live.sessionCapacity}
-              </span>
-            )}
-            <div className="h-1 w-full rounded-full overflow-hidden" style={{ background: 'rgba(255,255,255,0.08)' }}>
-              <div
-                className="h-full rounded-full transition-all"
-                style={{ width: `${fillPct}%`, background: barColor }}
-              />
-            </div>
-          </div>
-        </td>
-
-        {/* Actions */}
-        <td className="px-4 py-3">
-          <div className="flex items-center gap-1">
-            {/* Attendance */}
-            <Link
-              href={`/live-classes/${live.id}/attendance`}
-              className="flex h-7 w-7 items-center justify-center rounded-lg transition-colors hover:bg-white/10"
-              style={{ color: 'rgba(255,255,255,0.4)' }}
-              title="Attendance">
-              <UserCheck size={13} />
-            </Link>
-
-            {/* Message this session's booked students — admin / super admin */}
-            {(me?.role === 'super_admin' || me?.role === 'admin') && (
-              <Link
-                href={`/send-message?liveClassId=${live.id}`}
-                className="flex h-7 w-7 items-center justify-center rounded-lg transition-colors hover:bg-white/10"
-                style={{ color: 'rgba(255,255,255,0.4)' }}
-                title="Message booked students">
-                <Send size={12} />
-              </Link>
-            )}
-
-            {/* Copy / share link — super_admin, admin, sub_admin */}
-            {canShareLink && (
-              <ShareLinkButton
-                url={(live as any).shareUrl}
-                admissionUrl={(live as any).admissionJoinUrl}
-                title={live.title}
-              />
-            )}
-
-            {/* Join Google Meet — external online, 15 min before → end */}
-            {canJoin && (
-              <a
-                href={meetUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                onClick={() => markInstructorJoined(live.id)}
-                className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-bold transition-all hover:opacity-90"
-                style={{ background: 'linear-gradient(135deg,#22C55E,#16A34A)', color: '#fff', textDecoration: 'none' }}
-                title="Join Google Meet">
-                <ExternalLink size={10} />
-                Join
-              </a>
-            )}
-
-            {/* Recording — a Google Meet recording in Drive, or the in-app stream's (2026-11-16) */}
-            {isEnded && live.recordingUrl && (
-              <a
-                href={live.recordingUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="flex h-7 w-7 items-center justify-center rounded-lg transition-colors hover:bg-white/10"
-                style={{ color: '#22C55E' }}
-                title="Open the recording">
-                <BookOpen size={13} />
-              </a>
-            )}
-
-            {/* OWNER ONLY, below. Managing a class stays with the academy that
-                owns it — only seats are shared — so monitor, edit and
-                book-for-student all funnel through callerMayManageSession and
-                answer 404 across the wall. Offering them to a guest academy's
-                admin promised something the server will always refuse. */}
-
-            {/* Monitor / Go Live — internal + live or scheduled only */}
-            {isHost && isInternal && (isLiveNow || isScheduled) && (
-              <Button
-                variant="ghost"
-                size="icon-sm"
-                onClick={() => router.push(`/live-classes/${live.id}/monitor`)}
-                className="h-7 w-7 rounded-lg"
-                style={{ color: isLiveNow ? '#EF4444' : '#0057b8' }}
-                title={isLiveNow ? 'Monitor' : 'Go Live'}>
-                {isLiveNow ? <Radio size={13} /> : <PlayCircle size={13} />}
-              </Button>
-            )}
-
-            {/* Backup link — instructor can't get into the room */}
-            {canBackup && (backupUrgent ? (
-              <button type="button" onClick={() => onBackup(live)}
-                className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-bold text-white transition-all hover:opacity-90"
-                style={{ background: BACKUP_RED }}
-                title="Instructor can't join? Switch this class to a backup link">
-                <LifeBuoy size={11} />Backup
-              </button>
-            ) : (
-              <Button
-                variant="ghost"
-                size="icon-sm"
-                onClick={() => onBackup(live)}
-                className="h-7 w-7 rounded-lg"
-                style={{ color: 'rgba(244,63,94,0.75)' }}
-                title="Backup link — switch this class to another room">
-                <LifeBuoy size={13} />
-              </Button>
-            ))}
-
-            {/* Edit */}
-            {isHost && (
-              <Button
-                variant="ghost"
-                size="icon-sm"
-                onClick={() => setEditOpen(true)}
-                className="h-7 w-7 rounded-lg"
-                style={{ color: 'rgba(255,255,255,0.4)' }}
-                title="Edit session">
-                <Pencil size={12} />
-              </Button>
-            )}
-
-            {!isHost && <GuestReadOnlyNote hostLabel={hostLabel} />}
-
-            {/* Book for Student — any scheduled class, online or offline */}
-            {isHost && canAdminBook && (
-              <Button
-                variant="ghost"
-                size="icon-sm"
-                onClick={() => setBookOpen(true)}
-                className="h-7 w-7 rounded-lg"
-                style={{ color: '#34D399' }}
-                title="Book seat for student">
-                <UserPlus size={13} />
-              </Button>
-            )}
-
-            {/* Course link */}
-            {live.course && (
-              <Link
-                href={`/courses/${typeof live.course === 'object' ? live.course.id : live.courseId}/edit`}
-                className="flex h-7 w-7 items-center justify-center rounded-lg transition-colors hover:bg-white/10"
-                style={{ color: 'rgba(255,255,255,0.25)' }}
-                title="Open course">
-                <ChevronRight size={13} />
-              </Link>
-            )}
-          </div>
-
-          <AnimatePresence>
-            {editOpen && (
-              <EditLiveClassModal
-                live={live}
-                onClose={() => setEditOpen(false)}
-                onSuccess={() => setEditOpen(false)}
-              />
-            )}
-            {bookOpen && (
-              <BookForStudentModal
-                live={live}
-                onClose={() => setBookOpen(false)}
-                onSuccess={() => setBookOpen(false)}
-              />
-            )}
-          </AnimatePresence>
-        </td>
-      </tr>
-    </>
+    <span className="flex items-center gap-1" onClick={e => e.stopPropagation()}>
+      {canJoin && <a href={live.meetingUrl!} target="_blank" rel="noopener noreferrer" onClick={() => markInstructorJoined(live.id)} title="Join Google Meet"
+        className="inline-flex min-h-8 items-center gap-1 rounded-[10px] bg-k-green-fill px-2.5 text-[13px] font-semibold text-white max-md:min-h-11"><ExternalLink size={13} aria-hidden />Join</a>}
+      {urgent && <button type="button" onClick={() => opens.backup(live)} title="Instructor can't join? Switch this class to a backup link"
+        className="inline-flex min-h-8 items-center gap-1 rounded-[10px] bg-k-red-fill px-2.5 text-[13px] font-semibold text-white max-md:min-h-11"><LifeBuoy size={13} aria-hidden />Backup</button>}
+      {attendanceOut && <KIconButton label={`Attendance of ${live.title}`} onClick={go(`/live-classes/${live.id}/attendance`)}><UserCheck size={16} /></KIconButton>}
+      {editOut && <KIconButton label={`Edit ${live.title}`} onClick={() => opens.edit(live)}><Pencil size={15} /></KIconButton>}
+      <KMenu label={`More actions for ${live.title}`} items={[
+        !attendanceOut && { label: 'Attendance', icon: <UserCheck size={16} />, onSelect: go(`/live-classes/${live.id}/attendance`) },
+        /* Monitor / Go live — internal + live or scheduled only */
+        isHost && isInternal && (isLiveNow || isScheduled) && { label: isLiveNow ? 'Monitor' : 'Go live', icon: <Radio size={16} />, onSelect: go(`/live-classes/${live.id}/monitor`) },
+        isHost && !editOut && { label: 'Edit session', icon: <Pencil size={16} />, onSelect: () => opens.edit(live) },
+        /* Any scheduled class, online or offline */
+        canBook && { label: 'Book a seat for a student', icon: <UserPlus size={16} />, onSelect: () => opens.book(live) },
+        canMessage && { label: 'Message booked students', icon: <Send size={16} />, onSelect: go(`/send-message?liveClassId=${live.id}`) },
+        canShare && !!shareUrl && { label: admissionJoinUrl ? 'Copy class link (checks the booking)' : 'Copy class link', icon: <Share2 size={16} />, onSelect: () => void copy(shareUrl, 'Class link copied') },
+        /* CLT's own no-login join-by-code link, for people who
+           were never going to have an LMS account (an admissions prospect, a guest
+           sitting in before they enrol). It skips every LMS entitlement check — a
+           host's own lobby admission is the only gate left — so it is labelled as
+           exactly what it is rather than left for someone to discover the hard way. */
+        canShare && !!shareUrl && !!admissionJoinUrl && { label: 'Copy admission link (no login, for prospects)', icon: <Link2 size={16} />, onSelect: () => void copy(admissionJoinUrl, 'Admission link copied') },
+        /* A Google Meet recording in Drive, or the in-app stream's (2026-11-16) */
+        live.status === 'ended' && !!live.recordingUrl && { label: 'Open the recording', icon: <PlayCircle size={16} />, onSelect: () => void window.open(live.recordingUrl!, '_blank', 'noopener') },
+        canBackup && !urgent && { label: 'Switch to a backup link', icon: <LifeBuoy size={16} />, onSelect: () => opens.backup(live) },
+        !!live.course && { label: 'Open course', icon: <BookOpen size={16} />, onSelect: go(`/courses/${live.course.id ?? live.courseId}/edit`) },
+      ]} />
+    </span>
   )
 }
 
@@ -1040,6 +320,7 @@ function CalendarView({ items, meetings = [], onSlotClick }: {
      here rather than being unreachable — which is what "+N more" used to be:
      plain text, no handler, no way in. */
   const [dayPanel, setDayPanel] = useState<Date | null>(null)
+  const phone = useIsMobile(640)
 
   const year  = monthDate.getFullYear()
   const month = monthDate.getMonth()
@@ -1101,59 +382,38 @@ function CalendarView({ items, meetings = [], onSlotClick }: {
 
   const chipColor = (live: LiveClass) => {
     const isOffline = (live as any).isOnline === false
-    if (live.status === 'live')      return { bg: 'rgba(239,68,68,0.18)',   color: '#EF4444',                border: 'rgba(239,68,68,0.30)' }
+    if (live.status === 'live')      return { bg: 'var(--k-red-bg)',   color: 'var(--k-red)',                border: 'var(--k-red-line)' }
     if (live.status === 'scheduled') {
-      if (isOffline) return { bg: 'rgba(16,185,129,0.15)', color: '#10B981', border: 'rgba(16,185,129,0.28)' }
-      return { bg: 'rgba(0,87,184,0.15)', color: '#0057b8', border: 'rgba(0,87,184,0.28)' }
+      if (isOffline) return { bg: 'var(--k-green-bg)', color: 'var(--k-green)', border: 'var(--k-green-line)' }
+      return { bg: 'var(--k-tint)', color: 'var(--k-link)', border: 'var(--k-blue-line)' }
     }
-    if (live.status === 'ended')     return { bg: 'rgba(255,255,255,0.05)', color: 'rgba(255,255,255,0.35)', border: 'rgba(255,255,255,0.08)' }
-    /* cancelled */                  return { bg: 'rgba(255,255,255,0.03)', color: 'rgba(255,255,255,0.20)', border: 'rgba(255,255,255,0.06)' }
+    if (live.status === 'ended')     return { bg: 'var(--k-raise)', color: 'var(--k-mute)', border: 'var(--k-line)' }
+    /* cancelled */                  return { bg: 'var(--k-card)', color: 'var(--k-mute)', border: 'var(--k-line)' }
   }
 
-  const BORDER = '1px solid rgba(255,255,255,0.07)'
+  const BORDER = '1px solid var(--k-line)'
 
   return (
     <div>
       {/* Month navigation */}
-      <div className="mb-5 flex items-center gap-3">
-        <Button
-          variant="ghost"
-          size="icon-sm"
-          onClick={prevMonth}
-          className="h-8 w-8 rounded-xl"
-          style={{ color: 'rgba(255,255,255,0.5)', border: '1px solid rgba(255,255,255,0.10)', background: 'transparent' }}>
-          <ChevronLeft size={14} />
-        </Button>
-        <span className="min-w-[150px] text-center text-base font-bold text-white">{monthLabel}</span>
-        <Button
-          variant="ghost"
-          size="icon-sm"
-          onClick={nextMonth}
-          className="h-8 w-8 rounded-xl"
-          style={{ color: 'rgba(255,255,255,0.5)', border: '1px solid rgba(255,255,255,0.10)', background: 'transparent' }}>
-          <ChevronRight size={14} />
-        </Button>
-        <Button
-          variant="ghost"
-          size="sm"
-          onClick={goToday}
-          className="rounded-xl px-4 py-1.5 text-xs font-semibold"
-          style={{ color: 'rgba(255,255,255,0.50)', border: '1px solid rgba(255,255,255,0.10)', background: 'transparent' }}>
-          Today
-        </Button>
+      <div className="mb-3 flex items-center gap-2">
+        <KIconButton label="Previous month" onClick={prevMonth}><ChevronLeft size={16} /></KIconButton>
+        <KButton onClick={goToday}>Today</KButton>
+        <KIconButton label="Next month" onClick={nextMonth}><ChevronRight size={16} /></KIconButton>
+        <h2 className="ml-1 text-lg font-bold">{monthLabel}</h2>
       </div>
 
       {/* Calendar table */}
-      <div className="overflow-hidden rounded-2xl" style={{ border: BORDER }}>
+      <div className="overflow-x-auto rounded-[14px] border border-k-line bg-k-card"><div className="sm:min-w-[760px]">
 
         {/* Day-of-week header row */}
-        <div className="grid grid-cols-7" style={{ background: 'rgba(255,255,255,0.025)', borderBottom: BORDER }}>
+        <div className="grid grid-cols-7" style={{ background: 'var(--k-card)', borderBottom: BORDER }}>
           {DAY_ABBRS.map((d, i) => (
             <div
               key={d}
-              className="py-3 text-center text-[11px] font-bold uppercase tracking-widest"
+              className="py-3 text-center text-xs font-bold"
               style={{
-                color: 'rgba(255,255,255,0.32)',
+                color: 'var(--k-mute)',
                 borderRight: i < 6 ? BORDER : 'none',
               }}>
               {d}
@@ -1177,24 +437,24 @@ function CalendarView({ items, meetings = [], onSlotClick }: {
               return (
                 <div
                   key={di}
-                  onClick={() => onSlotClick(day)}
-                  className="cursor-pointer transition-colors hover:bg-white/[0.025]"
+                  /* A phone's cell has room for dots only: a tap there opens that day's list, which can add a class too. */
+                  onClick={() => (phone && sessions.length + dayMeetings.length > 0 ? setDayPanel(day) : onSlotClick(day))}
+                  className="min-h-[62px] cursor-pointer transition-colors hover:bg-k-raise sm:min-h-[128px]"
                   style={{
                     borderRight: di < 6 ? BORDER : 'none',
-                    minHeight: 128,
-                    background: isToday ? 'rgba(0,87,184,0.05)' : 'transparent',
+                    background: isToday ? 'var(--k-tint)' : 'transparent',
                   }}>
 
                   {/* Day number — top-left, orange circle for today.
                       Doubles as a way into the full day list once the day has
                       anything on it, so a busy day is reachable from the
                       obvious place as well as from "+N more". */}
-                  <div className="flex items-center justify-between px-3 pt-2.5 pb-1.5">
+                  <div className="flex items-center justify-between px-3 pb-1.5 pt-2.5 max-sm:justify-center max-sm:px-0 max-sm:pb-1 max-sm:pt-1.5">
                     <span
                       className="inline-flex h-7 w-7 items-center justify-center rounded-full text-sm font-bold leading-none"
                       style={isToday
-                        ? { background: '#0057b8', color: '#fff' }
-                        : { color: isCurrentMonth ? 'rgba(255,255,255,0.60)' : 'rgba(255,255,255,0.16)' }}>
+                        ? { background: 'var(--k-blue)', color: '#fff' }
+                        : { color: isCurrentMonth ? 'var(--k-ink2)' : 'var(--k-mute)' }}>
                       {day.getDate()}
                     </span>
                     {sessions.length > 0 && (
@@ -1202,15 +462,20 @@ function CalendarView({ items, meetings = [], onSlotClick }: {
                         type="button"
                         title={`View all ${sessions.length} ${sessions.length === 1 ? 'class' : 'classes'}`}
                         onClick={e => { e.stopPropagation(); setDayPanel(day) }}
-                        className="rounded-md px-1.5 py-0.5 text-[10px] font-bold leading-none transition-colors hover:bg-white/10"
-                        style={{ color: 'rgba(255,255,255,0.35)' }}>
+                        className="rounded-md px-1.5 py-0.5 text-xs font-bold leading-none transition-colors hover:bg-k-raise max-sm:hidden"
+                        style={{ color: 'var(--k-mute)' }}>
                         {sessions.length}
                       </button>
                     )}
                   </div>
 
+                  {sessions.length + dayMeetings.length > 0 && <p className="flex flex-col items-center gap-0.5 pb-1.5 sm:hidden">
+                    <span aria-hidden className="flex gap-0.5">{sessions.slice(0, 3).map(s => <span key={s.id} className="h-1.5 w-1.5 rounded-full" style={{ background: chipColor(s).color }} />)}{dayMeetings.length > 0 && <span className="h-1.5 w-1.5 rounded-full bg-k-violet" />}</span>
+                    <span className="text-xs font-semibold leading-none text-k-mute">{sessions.length + dayMeetings.length}<span className="sr-only"> on this day</span></span>
+                  </p>}
+
                   {/* Session chips */}
-                  <div className="px-1.5 pb-2 space-y-0.5" onClick={e => e.stopPropagation()}>
+                  <div className="space-y-0.5 px-1.5 pb-2 max-sm:hidden" onClick={e => e.stopPropagation()}>
                     {sessions.slice(0, MAX_CHIPS).map(s => {
                       const c = chipColor(s)
                       return (
@@ -1232,11 +497,11 @@ function CalendarView({ items, meetings = [], onSlotClick }: {
                           onClick={() => setEditLive(s)}
                           title={academyViewOf(s, calendarViewer).isHost
                             ? undefined
-                            : `Shared by ${academyViewOf(s, calendarViewer).hostLabel} — only they can change it`}
+                            : `Shared by ${academyViewOf(s, calendarViewer).hostLabel}, only they can change it`}
                           className="w-full text-left rounded-md px-2 py-1 h-auto hover:brightness-125 disabled:cursor-default disabled:opacity-100 disabled:hover:brightness-100"
                           style={{ background: c.bg, border: `1px solid ${c.border}` }}>
-                          <p className="truncate text-[10px] font-semibold leading-tight" style={{ color: c.color }}>
-                            {fmtTime(s.scheduledStart, zoneOf(s.organizationSlug))} · {s.title}
+                          <p className="truncate text-xs font-semibold leading-tight" style={{ color: c.color }}>
+                            {fmtTime(s.scheduledStart, zoneOf(s.organizationSlug))} {s.title}
                           </p>
                         </Button>
                       )
@@ -1250,11 +515,11 @@ function CalendarView({ items, meetings = [], onSlotClick }: {
                     {dayMeetings.map(mt => (
                       <div
                         key={mt.id}
-                        title={`${mt.title} · with ${mt.attendees.map(a => a.name).join(', ')} · ${mt.durationMins} min · booked by ${mt.bookedByEmail}`}
+                        title={`${mt.title}, with ${mt.attendees.map(a => a.name).join(', ')}, ${mt.durationMins} min, booked by ${mt.bookedByEmail}`}
                         className="w-full rounded-md px-2 py-1"
-                        style={{ background: 'rgba(167,139,250,0.15)', border: '1px solid rgba(167,139,250,0.30)' }}>
-                        <p className="truncate text-[10px] font-semibold leading-tight" style={{ color: '#A78BFA' }}>
-                          {fmtTime(mt.startsAt, undefined)} · {mt.attendees.map(a => a.name).join(', ') || mt.title}
+                        style={{ background: 'var(--k-violet-bg)', border: '1px solid var(--k-violet-line)' }}>
+                        <p className="truncate text-xs font-semibold leading-tight" style={{ color: 'var(--k-violet)' }}>
+                          {fmtTime(mt.startsAt, undefined)} {mt.attendees.map(a => a.name).join(', ') || mt.title}
                         </p>
                       </div>
                     ))}
@@ -1263,8 +528,8 @@ function CalendarView({ items, meetings = [], onSlotClick }: {
                       <button
                         type="button"
                         onClick={() => setDayPanel(day)}
-                        className="w-full rounded-md px-2 py-1 text-left text-[10px] font-semibold transition-colors hover:bg-white/10"
-                        style={{ color: 'rgba(255,255,255,0.45)' }}>
+                        className="w-full rounded-md px-2 py-1 text-left text-xs font-semibold transition-colors hover:bg-k-raise"
+                        style={{ color: 'var(--k-mute)' }}>
                         +{overflow} more
                       </button>
                     )}
@@ -1274,7 +539,7 @@ function CalendarView({ items, meetings = [], onSlotClick }: {
             })}
           </div>
         ))}
-      </div>
+      </div></div>
 
       <AnimatePresence>
         {dayPanel && (
@@ -1282,6 +547,7 @@ function CalendarView({ items, meetings = [], onSlotClick }: {
             day={dayPanel}
             sessions={getSessionsForDay(dayPanel)}
             chipColor={chipColor}
+            canEdit={s => academyViewOf(s, calendarViewer).isHost}
             onEdit={s => { setDayPanel(null); setEditLive(s) }}
             onAdd={() => { const d = dayPanel; setDayPanel(null); onSlotClick(d) }}
             onClose={() => setDayPanel(null)}
@@ -1312,11 +578,13 @@ function CalendarView({ items, meetings = [], onSlotClick }: {
    region within a grid cell is awkward on a trackpad and worse on touch. It
    also has room for the time, instructor and status a chip has to truncate. */
 function DaySessionsModal({
-  day, sessions, chipColor, onEdit, onAdd, onClose,
+  day, sessions, chipColor, canEdit, onEdit, onAdd, onClose,
 }: {
   day:       Date
   sessions:  LiveClass[]
   chipColor: (l: LiveClass) => { bg: string; color: string; border: string }
+  /** Its own academy's: a guest's opens nothing, as its chip in the month. */
+  canEdit:   (l: LiveClass) => boolean
   onEdit:    (l: LiveClass) => void
   onAdd:     () => void
   onClose:   () => void
@@ -1336,7 +604,7 @@ function DaySessionsModal({
     <motion.div
       initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
       onClick={onClose}
-      className="fixed inset-0 z-[60] flex items-center justify-center p-4"
+      className="k-sheet fixed inset-0 z-[60] flex items-center justify-center p-4" role="dialog" aria-modal="true"
       style={{ background: 'rgba(0,0,0,0.65)' }}>
       <motion.div
         initial={{ opacity: 0, scale: 0.97, y: 8 }}
@@ -1345,19 +613,19 @@ function DaySessionsModal({
         transition={{ duration: 0.16, ease: 'easeOut' }}
         onClick={e => e.stopPropagation()}
         className="flex w-full max-w-lg flex-col overflow-hidden rounded-2xl"
-        style={{ background: '#0F121C', border: '1px solid rgba(255,255,255,0.10)', maxHeight: '80vh' }}>
+        style={{ background: 'var(--k-card)', border: '1px solid var(--k-line)', maxHeight: '80vh' }}>
 
         <div className="flex items-start justify-between gap-3 px-5 py-4"
-          style={{ borderBottom: '1px solid rgba(255,255,255,0.07)' }}>
+          style={{ borderBottom: '1px solid var(--k-line)' }}>
           <div className="min-w-0">
-            <p className="text-sm font-bold text-white">{heading}</p>
-            <p className="mt-0.5 text-xs" style={{ color: 'rgba(255,255,255,0.40)' }}>
+            <p className="text-sm font-bold text-k-ink">{heading}</p>
+            <p className="mt-0.5 text-xs" style={{ color: 'var(--k-mute)' }}>
               {sessions.length} {sessions.length === 1 ? 'class' : 'classes'} scheduled
             </p>
           </div>
           <Button variant="ghost" size="icon-sm" onClick={onClose}
             className="h-7 w-7 flex-shrink-0 rounded-lg"
-            style={{ color: 'rgba(255,255,255,0.45)' }}>
+            style={{ color: 'var(--k-mute)' }}>
             <X size={15} />
           </Button>
         </div>
@@ -1365,7 +633,7 @@ function DaySessionsModal({
         {/* The scroll lives here, so any number of classes stays reachable. */}
         <div className="flex-1 overflow-y-auto px-3 py-3">
           {sessions.length === 0 ? (
-            <p className="px-2 py-6 text-center text-sm" style={{ color: 'rgba(255,255,255,0.35)' }}>
+            <p className="px-2 py-6 text-center text-sm" style={{ color: 'var(--k-mute)' }}>
               Nothing scheduled on this day.
             </p>
           ) : (
@@ -1376,21 +644,22 @@ function DaySessionsModal({
                   <li key={s.id}>
                     <button
                       type="button"
+                      disabled={!canEdit(s)}
                       onClick={() => onEdit(s)}
-                      className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left transition-colors hover:bg-white/[0.05]"
-                      style={{ border: '1px solid rgba(255,255,255,0.07)' }}>
+                      className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left transition-colors hover:bg-k-raise"
+                      style={{ border: '1px solid var(--k-line)' }}>
                       <span className="w-14 flex-shrink-0 text-xs font-bold" style={{ color: c.color }}>
-                        {fmtTime(s.scheduledStart, zoneOf(s.organizationSlug))}{foreignZoneTag(s.organizationSlug) && <span style={{ color: '#FBBF24' }}> {foreignZoneTag(s.organizationSlug)}</span>}
+                        {fmtTime(s.scheduledStart, zoneOf(s.organizationSlug))}{foreignZoneTag(s.organizationSlug) && <span style={{ color: 'var(--k-amber)' }}> {foreignZoneTag(s.organizationSlug)}</span>}
                       </span>
                       <span className="min-w-0 flex-1">
-                        <span className="block truncate text-sm font-semibold text-white">{s.title}</span>
-                        <span className="mt-0.5 block truncate text-[11px]" style={{ color: 'rgba(255,255,255,0.40)' }}>
+                        <span className="block truncate text-sm font-semibold text-k-ink">{s.title}</span>
+                        <span className="mt-0.5 block truncate text-xs" style={{ color: 'var(--k-mute)' }}>
                           {s.instructor?.name ?? 'No instructor'}
                           {s.course?.title ? ` · ${s.course.title}` : ''}
                           {` · ${s.durationMins} min`}
                         </span>
                       </span>
-                      <span className="flex-shrink-0 rounded-md px-2 py-0.5 text-[10px] font-bold capitalize"
+                      <span className="flex-shrink-0 rounded-md px-2 py-0.5 text-xs font-bold capitalize"
                         style={{ background: c.bg, color: c.color, border: `1px solid ${c.border}` }}>
                         {s.status}
                       </span>
@@ -1402,10 +671,10 @@ function DaySessionsModal({
           )}
         </div>
 
-        <div className="px-5 py-3" style={{ borderTop: '1px solid rgba(255,255,255,0.07)' }}>
+        <div className="px-5 py-3" style={{ borderTop: '1px solid var(--k-line)' }}>
           <Button variant="ghost" size="sm" onClick={onAdd}
             className="w-full rounded-xl py-2 text-xs font-bold"
-            style={{ background: 'rgba(0,87,184,0.15)', color: '#4d94ff', border: '1px solid rgba(0,87,184,0.30)' }}>
+            style={{ background: 'var(--k-tint)', color: 'var(--k-link)', border: '1px solid var(--k-blue-line)' }}>
             + Add a class on this day
           </Button>
         </div>
@@ -1424,8 +693,8 @@ const isInPerson = (l: LiveClass) => (l as any).isOnline === false || hasPlace(l
 
 function HybridChip({ live }: { live: LiveClass }) {
   if (!live.hybridPairId && hasPlace(live)) return (
-    <span className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[9px] font-semibold"
-      style={{ background: 'rgba(52,211,153,0.10)', color: '#6EE7B7', border: '1px solid rgba(52,211,153,0.25)' }}
+    <span className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-xs font-semibold"
+      style={{ background: 'var(--k-green-bg)', color: 'var(--k-green)', border: '1px solid var(--k-green-line)' }}
       title={`Online + offline — students join online or come to ${String((live as any).location)}. One class, one booking list.`}>
       <Building2 size={8} />Online + Offline
     </span>
@@ -1446,8 +715,8 @@ function PairChip({ live }: { live: LiveClass }) {
   const online  = live.isOnline === false ? twin : live
   const offline = live.isOnline === false ? live : twin
   return (
-    <span className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[9px] font-semibold"
-      style={{ background: 'rgba(52,211,153,0.10)', color: '#6EE7B7', border: '1px solid rgba(52,211,153,0.25)' }}
+    <span className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-xs font-semibold"
+      style={{ background: 'var(--k-green-bg)', color: 'var(--k-green)', border: '1px solid var(--k-green-line)' }}
       title={`Online + offline as two linked classes — this one is ${live.isOnline === false ? 'in person' : 'online'}, its twin runs ${other} at the same time. A student books one of them. Each class is edited on its own.`}>
       <Link2 size={8} />
       {online && offline
@@ -1559,8 +828,8 @@ function QuickCreateModal({ onClose, onSuccess, categoryProgram }: { onClose: ()
   const handleCourseChange = (id: string) => { setCourseId(id); setSectionId(''); setBothAcademies(false) }
   const courseShared = !!(courses.find(c => c.id === courseId) as { sharedAcademies?: boolean } | undefined)?.sharedAcademies
 
-  const base   = 'w-full rounded-xl px-3 py-2 text-sm text-white outline-none placeholder:text-white/30'
-  const iStyle = { background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(255,255,255,0.09)' } as const
+  const base   = 'w-full rounded-xl px-3 py-2 text-sm text-k-ink outline-none placeholder:text-k-mute'
+  const iStyle = { background: 'var(--k-card)', border: '1px solid var(--k-line)' } as const
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -1607,7 +876,7 @@ function QuickCreateModal({ onClose, onSuccess, categoryProgram }: { onClose: ()
 
   return (
     <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
-      className="fixed inset-0 z-50 flex items-center justify-center p-4"
+      className="k-sheet fixed inset-0 z-50 flex items-center justify-center p-4" role="dialog" aria-modal="true"
       style={{ background: 'rgba(0,0,0,0.65)' }}
       {...backdrop}>
       <motion.div
@@ -1616,15 +885,15 @@ function QuickCreateModal({ onClose, onSuccess, categoryProgram }: { onClose: ()
         exit={{ opacity: 0, scale: 0.96, y: 8 }}
         onClick={e => e.stopPropagation()}
         className="w-full max-w-md rounded-2xl p-6 shadow-2xl overflow-y-auto"
-        style={{ background: '#161829', border: '1px solid rgba(255,255,255,0.10)', maxHeight: '90vh' }}>
+        style={{ background: 'var(--k-card)', border: '1px solid var(--k-line)', maxHeight: '90vh' }}>
 
         <div className="mb-5 flex items-center justify-between gap-3">
-          <h2 className="text-lg font-bold text-white" style={{ fontFamily: 'Bricolage Grotesque, sans-serif' }}>
-            New Session
+          <h2 className="text-lg font-bold text-k-ink" style={{ }}>
+            New session
           </h2>
           <button onClick={onClose}
-            className="flex h-8 w-8 items-center justify-center rounded-xl transition-colors hover:bg-white/10"
-            style={{ color: 'rgba(255,255,255,0.4)' }}>
+            className="flex h-8 w-8 max-md:h-11 max-md:w-11 items-center justify-center rounded-xl transition-colors hover:bg-k-raise"
+            style={{ color: 'var(--k-mute)' }}>
             <X size={15} />
           </button>
         </div>
@@ -1632,8 +901,8 @@ function QuickCreateModal({ onClose, onSuccess, categoryProgram }: { onClose: ()
         <form onSubmit={handleSubmit} className="space-y-3">
           {/* Course */}
           <div>
-            <label className="mb-1 block text-[10px] font-semibold uppercase tracking-widest"
-              style={{ color: 'rgba(255,255,255,0.35)' }}>Course</label>
+            <label className="mb-1 block text-[13px] font-semibold"
+              style={{ color: 'var(--k-ink2)' }}>Course</label>
             <DarkSelect
               value={courseId}
               onChange={handleCourseChange}
@@ -1646,22 +915,22 @@ function QuickCreateModal({ onClose, onSuccess, categoryProgram }: { onClose: ()
 
           {/* Type */}
           <div>
-            <label className="mb-1 block text-[10px] font-semibold uppercase tracking-widest"
-              style={{ color: 'rgba(255,255,255,0.35)' }}>Type</label>
+            <label className="mb-1 block text-[13px] font-semibold"
+              style={{ color: 'var(--k-ink2)' }}>Type</label>
             {/* In-app first: it is what the platform actually runs. Green is
                 now its colour — Google Meet moves to amber, because two
                 controls in one row must not read as the same signal. */}
             <div className="flex gap-2">
-              <PillToggle active={type === 'internal'} onClick={() => chooseType('internal')} rgb={IN_APP_RGB}>
-                <Radio size={11} />In-App Stream
+              <PillToggle active={type === 'internal'} onClick={() => chooseType('internal')} rgb={IN_APP_COLOR}>
+                <Radio size={11} />In-app stream
               </PillToggle>
-              <PillToggle active={type === 'external'} onClick={() => chooseType('external')} rgb={MEET_RGB}>
+              <PillToggle active={type === 'external'} onClick={() => chooseType('external')} rgb={MEET_COLOR}>
                 <Video size={11} />Google Meet
               </PillToggle>
             </div>
             {type === 'external' && (
-              <p className="mt-1.5 flex items-center gap-1 text-[10px]" style={{ color: `rgba(${MEET_RGB},0.7)` }}>
-                <span className="h-1.5 w-1.5 rounded-full inline-block" style={{ background: `rgb(${MEET_RGB})` }} />
+              <p className="mt-1.5 flex items-center gap-1 text-xs" style={{ color: `color-mix(in srgb, ${MEET_COLOR} 70%, transparent)` }}>
+                <span className="h-1.5 w-1.5 rounded-full inline-block" style={{ background: MEET_COLOR }} />
                 Google Meet link will be auto-generated
               </p>
             )}
@@ -1672,14 +941,14 @@ function QuickCreateModal({ onClose, onSuccess, categoryProgram }: { onClose: ()
             {type === 'internal' && (
               <div className="mt-2">
                 <div className="flex gap-2">
-                  <PillToggle small active={provider === 'livekit'} onClick={() => chooseProvider('livekit')} rgb={ROOM_RGB}>
+                  <PillToggle small active={provider === 'livekit'} onClick={() => chooseProvider('livekit')} rgb={ROOM_COLOR}>
                     Interactive room
                   </PillToggle>
-                  <PillToggle small active={provider === 'mux'} onClick={() => chooseProvider('mux')} rgb={BROADCAST_RGB}>
+                  <PillToggle small active={provider === 'mux'} onClick={() => chooseProvider('mux')} rgb={BROADCAST_COLOR}>
                     Broadcast
                   </PillToggle>
                 </div>
-                <p className="mt-1.5 text-[10px]" style={{ color: 'rgba(255,255,255,0.35)' }}>
+                <p className="mt-1.5 text-xs" style={{ color: 'var(--k-mute)' }}>
                   {provider === 'mux'
                     ? 'One-way stream. Students watch; no seat limit.'
                     : `Two-way room — students can speak and share. Up to ${LIVEKIT_MAX_SEATS} seats.`}
@@ -1699,20 +968,20 @@ function QuickCreateModal({ onClose, onSuccess, categoryProgram }: { onClose: ()
               and its time together. */}
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
             <div className="col-span-2 sm:col-span-1">
-              <label className="mb-1 block text-[10px] font-semibold uppercase tracking-widest"
-                style={{ color: 'rgba(255,255,255,0.35)' }}>Start time</label>
+              <label className="mb-1 block text-[13px] font-semibold"
+                style={{ color: 'var(--k-ink2)' }}>Start time</label>
               <DarkDateTimePicker value={start} onChange={setStart} />
             </div>
             <div>
-              <label className="mb-1 block text-[10px] font-semibold uppercase tracking-widest"
-                style={{ color: 'rgba(255,255,255,0.35)' }}>Duration (mins)</label>
+              <label className="mb-1 block text-[13px] font-semibold"
+                style={{ color: 'var(--k-ink2)' }}>Duration (mins)</label>
               <input type="number" min={5} max={600} step={5} value={durationMins}
                 onChange={e => setDurationMins(Number(e.target.value))}
                 className={base} style={iStyle} />
             </div>
             <div>
-              <label className="mb-1 block text-[10px] font-semibold uppercase tracking-widest"
-                style={{ color: 'rgba(255,255,255,0.35)' }}>Max seats</label>
+              <label className="mb-1 block text-[13px] font-semibold"
+                style={{ color: 'var(--k-ink2)' }}>Max seats</label>
               <input type="number" min={1} max={10000} step={1}
                 value={sessionCapacity}
                 onChange={e => setSessionCapacity(e.target.value === '' ? '' : Number(e.target.value))}
@@ -1725,16 +994,16 @@ function QuickCreateModal({ onClose, onSuccess, categoryProgram }: { onClose: ()
               but an admin should learn the limit while choosing the number, not
               after submitting the form. */}
           {overCapacity && (
-            <p className="-mt-1 flex items-center gap-1.5 text-[11px] font-semibold" style={{ color: '#FCA5A5' }}>
-              <span className="h-1.5 w-1.5 rounded-full inline-block" style={{ background: '#FCA5A5' }} />
+            <p className="-mt-1 flex items-center gap-1.5 text-xs font-semibold" style={{ color: 'var(--k-red)' }}>
+              <span className="h-1.5 w-1.5 rounded-full inline-block" style={{ background: 'var(--k-red-fill)' }} />
               An interactive room holds {LIVEKIT_MAX_SEATS} seats. Reduce the count, or switch to Broadcast for a larger session.
             </p>
           )}
 
           {/* Module */}
           <div>
-            <label className="mb-1 block text-[10px] font-semibold uppercase tracking-widest"
-              style={{ color: 'rgba(255,255,255,0.35)' }}>Module (optional)</label>
+            <label className="mb-1 block text-[13px] font-semibold"
+              style={{ color: 'var(--k-ink2)' }}>Module (optional)</label>
             <DarkSelect
               value={sectionId}
               onChange={setSectionId}
@@ -1745,14 +1014,14 @@ function QuickCreateModal({ onClose, onSuccess, categoryProgram }: { onClose: ()
 
           {/* Instructor */}
           <div>
-            <label className="mb-1 block text-[10px] font-semibold uppercase tracking-widest"
-              style={{ color: 'rgba(255,255,255,0.35)' }}>Instructor</label>
+            <label className="mb-1 block text-[13px] font-semibold"
+              style={{ color: 'var(--k-ink2)' }}>Instructor</label>
             <DarkSelect
               value={instructorId}
               onChange={setInstructorId}
               options={instructors.map(i => ({ value: i.id, label: i.name }))}
               placeholder={courseProgram && instructorsQuery.isSuccess && instructors.length === 0
-                ? 'No instructors in this programme — default (current user)'
+                ? 'No instructors in this programme, default (current user)'
                 : 'Default (current user)'}
               loading={loadingInstructors}
               loadingText="Loading…"
@@ -1761,8 +1030,8 @@ function QuickCreateModal({ onClose, onSuccess, categoryProgram }: { onClose: ()
 
           {/* Language */}
           <div>
-            <label className="mb-1 block text-[10px] font-semibold uppercase tracking-widest"
-              style={{ color: 'rgba(255,255,255,0.35)' }}>Language</label>
+            <label className="mb-1 block text-[13px] font-semibold"
+              style={{ color: 'var(--k-ink2)' }}>Language</label>
             <DarkSelect
               value={language}
               onChange={setLanguage}
@@ -1792,20 +1061,20 @@ function QuickCreateModal({ onClose, onSuccess, categoryProgram }: { onClose: ()
           )}
 
           {error && (
-            <p className="flex items-center gap-1.5 text-xs" style={{ color: '#F87171' }}>
+            <p className="flex items-center gap-1.5 text-xs" style={{ color: 'var(--k-red)' }}>
               <AlertCircle size={11} />{error}
             </p>
           )}
 
           <div className="flex items-center justify-end gap-2 pt-1">
             <button type="button" onClick={onClose}
-              className="rounded-xl px-4 py-2 text-sm font-medium transition-colors hover:bg-white/10"
-              style={{ color: 'rgba(255,255,255,0.5)' }}>
+              className="rounded-xl px-4 py-2 text-sm font-medium transition-colors hover:bg-k-raise"
+              style={{ color: 'var(--k-mute)' }}>
               Cancel
             </button>
             <button type="submit" disabled={createMutation.isPending}
               className="flex items-center gap-2 rounded-xl px-5 py-2 text-sm font-bold disabled:opacity-60"
-              style={{ background: 'linear-gradient(135deg,#0057b8,#003d80)', color: '#fff' }}>
+              style={{ background: 'var(--k-blue)', color: '#fff' }}>
               {createMutation.isPending
                 ? <><Spinner size={14} />Creating…</>
                 : 'Create session'}
@@ -1844,10 +1113,10 @@ function GridCalendarView({ items, onEditClick }: { items: LiveClass[]; onEditCl
     return (
       <div className="flex flex-col items-center gap-4 py-20 text-center">
         <div className="flex h-16 w-16 items-center justify-center rounded-3xl"
-          style={{ background: 'rgba(0,87,184,0.08)', border: '1px solid rgba(0,87,184,0.15)' }}>
-          <Video size={26} style={{ color: '#0057b8' }} />
+          style={{ background: 'var(--k-tint)', border: '1px solid var(--k-blue-line)' }}>
+          <Video size={26} style={{ color: 'var(--k-link)' }} />
         </div>
-        <p className="text-base font-bold text-white">No sessions found</p>
+        <p className="text-base font-bold text-k-ink">No sessions found</p>
       </div>
     )
   }
@@ -1858,9 +1127,9 @@ function GridCalendarView({ items, onEditClick }: { items: LiveClass[]; onEditCl
         <div key={label}>
           {/* Month group header */}
           <div className="mb-4 flex items-center gap-3">
-            <span className="text-xs font-bold uppercase tracking-widest" style={{ color: '#0057b8' }}>{label}</span>
-            <div className="h-px flex-1" style={{ background: 'rgba(0,87,184,0.15)' }} />
-            <span className="text-[10px] font-semibold" style={{ color: 'rgba(255,255,255,0.25)' }}>
+            <span className="text-xs font-bold" style={{ color: 'var(--k-link)' }}>{label}</span>
+            <div className="h-px flex-1" style={{ background: 'var(--k-tint)' }} />
+            <span className="text-xs font-semibold" style={{ color: 'var(--k-mute)' }}>
               {list.length} {list.length === 1 ? 'session' : 'sessions'}
             </span>
           </div>
@@ -1877,9 +1146,9 @@ function GridCalendarView({ items, onEditClick }: { items: LiveClass[]; onEditCl
               const fillPct     = live.sessionCapacity > 0 ? Math.min(100, (live.bookedCount / live.sessionCapacity) * 100) : 0
               const barColor    = seatBarColor(fillPct, mine)
 
-              const accentColor  = isLive ? '#EF4444' : isScheduled ? '#0057b8' : 'rgba(255,255,255,0.18)'
-              const cardBg       = isLive ? 'rgba(239,68,68,0.06)' : isScheduled ? 'rgba(0,87,184,0.05)' : 'rgba(255,255,255,0.025)'
-              const cardBorder   = isLive ? 'rgba(239,68,68,0.22)' : isScheduled ? 'rgba(0,87,184,0.18)' : 'rgba(255,255,255,0.07)'
+              const accentColor  = isLive ? 'var(--k-red)' : isScheduled ? 'var(--k-link)' : 'var(--k-mute)'
+              const cardBg       = isLive ? 'var(--k-red-bg)' : isScheduled ? 'var(--k-tint)' : 'var(--k-card)'
+              const cardBorder   = isLive ? 'var(--k-red-line)' : isScheduled ? 'var(--k-blue-line)' : 'var(--k-line)'
 
               return (
                 <motion.div
@@ -1900,47 +1169,47 @@ function GridCalendarView({ items, onEditClick }: { items: LiveClass[]; onEditCl
                         <motion.span
                           animate={{ opacity: [1, 0.5, 1] }}
                           transition={{ duration: 1.4, repeat: Infinity }}
-                          className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-widest text-white"
-                          style={{ background: '#EF4444' }}>
+                          className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-xs font-bold text-white"
+                          style={{ background: 'var(--k-red-fill)' }}>
                           <span className="h-1 w-1 rounded-full bg-white" />LIVE
                         </motion.span>
                       )}
                       {isScheduled && (
-                        <span className="rounded-md px-1.5 py-0.5 text-[9px] font-semibold"
-                          style={{ background: 'rgba(0,87,184,0.15)', color: '#0057b8' }}>
+                        <span className="rounded-md px-1.5 py-0.5 text-xs font-semibold"
+                          style={{ background: 'var(--k-tint)', color: 'var(--k-link)' }}>
                           {fmtCountdown(live.scheduledStart)}
                         </span>
                       )}
                       {isEnded && (
-                        <span className="rounded-md px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-widest"
-                          style={{ background: 'rgba(255,255,255,0.06)', color: 'rgba(255,255,255,0.35)' }}>
+                        <span className="rounded-md px-1.5 py-0.5 text-xs font-semibold"
+                          style={{ background: 'var(--k-raise)', color: 'var(--k-mute)' }}>
                           Ended
                         </span>
                       )}
                       {isCancelled && (
-                        <span className="rounded-md px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-widest"
+                        <span className="rounded-md px-1.5 py-0.5 text-xs font-semibold"
                           title={cancelledTitle(live)}
-                          style={{ background: 'rgba(255,255,255,0.06)', color: 'rgba(255,255,255,0.3)' }}>
+                          style={{ background: 'var(--k-raise)', color: 'var(--k-mute)' }}>
                           Cancelled
                         </span>
                       )}
                       {isCancelled && live.cancelReason && (
-                        <span className="max-w-[260px] truncate text-[10px]" title={cancelledTitle(live)} style={{ color: 'rgba(255,255,255,0.4)' }}>
+                        <span className="max-w-[260px] truncate text-xs" title={cancelledTitle(live)} style={{ color: 'var(--k-mute)' }}>
                           {live.cancelReason}
                         </span>
                       )}
                       {(live as any).isOnline === false ? (
-                        <span className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[9px] font-semibold"
-                          style={{ background: 'rgba(52,211,153,0.12)', color: '#34D399' }}>
+                        <span className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-xs font-semibold"
+                          style={{ background: 'var(--k-green-bg)', color: 'var(--k-green)' }}>
                           <Building2 size={8} />Offline
                         </span>
                       ) : (
-                        <span className="rounded-md px-1.5 py-0.5 text-[9px] font-semibold"
+                        <span className="rounded-md px-1.5 py-0.5 text-xs font-semibold"
                           style={{
-                            background: isInternal ? 'rgba(0,87,184,0.10)' : 'rgba(99,102,241,0.10)',
-                            color:      isInternal ? '#0057b8' : '#818CF8',
+                            background: isInternal ? 'var(--k-tint)' : 'var(--k-tint)',
+                            color:      isInternal ? 'var(--k-link)' : 'var(--k-link)',
                           }}>
-                          {isInternal ? 'In-App' : 'External'}
+                          {isInternal ? 'In-app' : 'External'}
                         </span>
                       )}
                       <HybridChip live={live} />
@@ -1948,20 +1217,20 @@ function GridCalendarView({ items, onEditClick }: { items: LiveClass[]; onEditCl
                     </div>
 
                     {/* Title */}
-                    <h3 className={`text-sm font-bold leading-snug text-white ${isCancelled ? 'line-through opacity-40' : ''}`}>
+                    <h3 className={`text-sm font-bold leading-snug text-k-ink ${isCancelled ? 'line-through opacity-40' : ''}`}>
                       {live.title}
                     </h3>
 
                     {/* Course */}
                     {live.course && (
-                      <p className="flex items-center gap-1.5 text-xs" style={{ color: 'rgba(255,255,255,0.45)' }}>
-                        <BookOpen size={11} className="flex-shrink-0" style={{ color: 'rgba(255,255,255,0.25)' }} />
+                      <p className="flex items-center gap-1.5 text-xs" style={{ color: 'var(--k-mute)' }}>
+                        <BookOpen size={11} className="flex-shrink-0" style={{ color: 'var(--k-mute)' }} />
                         <span className="truncate">{typeof live.course === 'object' ? live.course.title : ''}</span>
                       </p>
                     )}
                     {/* Offline location */}
                     {isInPerson(live) && (live as any).location && (
-                      <p className="flex items-center gap-1.5 text-xs" style={{ color: 'rgba(52,211,153,0.75)' }}>
+                      <p className="flex items-center gap-1.5 text-xs" style={{ color: 'var(--k-green)' }}>
                         <MapPin size={10} className="flex-shrink-0" />
                         <span className="truncate">{(live as any).location}{(live as any).room ? ` · ${(live as any).room}` : ''}</span>
                       </p>
@@ -1970,14 +1239,14 @@ function GridCalendarView({ items, onEditClick }: { items: LiveClass[]; onEditCl
                     {live.pod && <p className="text-xs"><PodBadge pod={live.pod} /></p>}
 
                     {/* Date · time · duration */}
-                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs" style={{ color: 'rgba(255,255,255,0.40)' }}>
+                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs" style={{ color: 'var(--k-mute)' }}>
                       <span className="flex items-center gap-1">
                         <Calendar size={10} />{fmtDate(live.scheduledStart, zoneOf(live.organizationSlug))}
                       </span>
                       <span className="flex items-center gap-1">
-                        <Clock size={10} />{fmtTime(live.scheduledStart, zoneOf(live.organizationSlug))}{foreignZoneTag(live.organizationSlug) && <span style={{ color: '#FBBF24' }}> {foreignZoneTag(live.organizationSlug)}</span>}
+                        <Clock size={10} />{fmtTime(live.scheduledStart, zoneOf(live.organizationSlug))}{foreignZoneTag(live.organizationSlug) && <span style={{ color: 'var(--k-amber)' }}> {foreignZoneTag(live.organizationSlug)}</span>}
                       </span>
-                      <span style={{ color: 'rgba(255,255,255,0.25)' }}>{fmtDuration(live.durationMins)}</span>
+                      <span style={{ color: 'var(--k-mute)' }}>{fmtDuration(live.durationMins)}</span>
                     </div>
 
                     {/* Seats progress — on a shared class the viewer's OWN pool
@@ -1985,19 +1254,19 @@ function GridCalendarView({ items, onEditClick }: { items: LiveClass[]; onEditCl
                         true figure about a room their students may already be
                         locked out of. */}
                     <div className="space-y-1" title={seatBreakdown(live)}>
-                      <div className="flex items-center justify-between text-[10px]" style={{ color: 'rgba(255,255,255,0.32)' }}>
+                      <div className="flex items-center justify-between text-xs" style={{ color: 'var(--k-mute)' }}>
                         <span>Seats</span>
                         {mine !== null
-                          ? <span className="font-semibold" style={{ color: mine <= 0 ? '#F87171' : 'rgba(255,255,255,0.7)' }}>
+                          ? <span className="font-semibold" style={{ color: mine <= 0 ? 'var(--k-red)' : 'var(--k-ink2)' }}>
                               {mine} left for you
                             </span>
                           : <span>{live.bookedCount} / {live.sessionCapacity}</span>}
                       </div>
-                      <div className="h-1 w-full overflow-hidden rounded-full" style={{ background: 'rgba(255,255,255,0.08)' }}>
+                      <div className="h-1 w-full overflow-hidden rounded-full" style={{ background: 'var(--k-raise)' }}>
                         <div className="h-full rounded-full transition-all" style={{ width: `${fillPct}%`, background: barColor }} />
                       </div>
                       {mine !== null && (
-                        <p className="text-[10px]" style={{ color: 'rgba(255,255,255,0.25)' }}>
+                        <p className="text-xs" style={{ color: 'var(--k-mute)' }}>
                           {live.bookedCount} / {live.sessionCapacity} in the room
                         </p>
                       )}
@@ -2006,11 +1275,11 @@ function GridCalendarView({ items, onEditClick }: { items: LiveClass[]; onEditCl
 
                   {/* Footer actions */}
                   <div className="flex items-center justify-between px-4 py-2.5"
-                    style={{ borderTop: '1px solid rgba(255,255,255,0.06)' }}>
+                    style={{ borderTop: '1px solid var(--k-line)' }}>
                     <div className="flex items-center gap-1">
                       <Link href={`/live-classes/${live.id}/attendance`}
-                        className="flex h-7 w-7 items-center justify-center rounded-lg transition-colors hover:bg-white/10"
-                        style={{ color: 'rgba(255,255,255,0.4)' }} title="Attendance">
+                        className="flex h-8 w-8 max-md:h-11 max-md:w-11 items-center justify-center rounded-lg transition-colors hover:bg-k-raise"
+                        style={{ color: 'var(--k-mute)' }} title="Attendance">
                         <UserCheck size={13} />
                       </Link>
                       {/* Owner only — see the note in the table row. */}
@@ -2019,8 +1288,8 @@ function GridCalendarView({ items, onEditClick }: { items: LiveClass[]; onEditCl
                           variant="ghost"
                           size="icon-sm"
                           onClick={() => router.push(`/live-classes/${live.id}/monitor`)}
-                          className="h-7 w-7 rounded-lg"
-                          style={{ color: isLive ? '#EF4444' : '#0057b8' }}
+                          className="h-8 w-8 rounded-lg max-md:h-11 max-md:w-11"
+                          style={{ color: isLive ? 'var(--k-red)' : 'var(--k-link)' }}
                           title={isLive ? 'Monitor' : 'Go Live'}>
                           {isLive ? <Radio size={13} /> : <PlayCircle size={13} />}
                         </Button>
@@ -2030,8 +1299,8 @@ function GridCalendarView({ items, onEditClick }: { items: LiveClass[]; onEditCl
                           variant="ghost"
                           size="icon-sm"
                           onClick={() => setEditLive(live)}
-                          className="h-7 w-7 rounded-lg"
-                          style={{ color: 'rgba(255,255,255,0.4)' }}
+                          className="h-8 w-8 rounded-lg max-md:h-11 max-md:w-11"
+                          style={{ color: 'var(--k-mute)' }}
                           title="Edit">
                           <Pencil size={12} />
                         </Button>
@@ -2042,8 +1311,8 @@ function GridCalendarView({ items, onEditClick }: { items: LiveClass[]; onEditCl
                     {live.course && (
                       <Link
                         href={`/courses/${typeof live.course === 'object' ? live.course.id : live.courseId}/edit`}
-                        className="flex items-center gap-0.5 text-[10px] font-semibold transition-opacity hover:opacity-70"
-                        style={{ color: 'rgba(255,255,255,0.25)' }}>
+                        className="flex items-center gap-0.5 text-xs font-semibold transition-opacity hover:opacity-70"
+                        style={{ color: 'var(--k-mute)' }}>
                         Course <ChevronRight size={10} />
                       </Link>
                     )}
@@ -2093,6 +1362,7 @@ const seatsFor = (t: LiveClassType, p: 'mux' | 'livekit') =>
   t === 'internal' && p === 'livekit' ? LIVEKIT_MAX_SEATS : OPEN_SEATS_DEFAULT
 
 export default function LiveClassesPage() {
+  const router = useRouter()
   /* Every filter in the address bar (lib/useQueryState.ts): a reload keeps the view, the link can be shared. */
   const [activeFilter,   setActiveFilter]   = useQueryState<FilterKey>('status', 'all')
   const [typeFilter,     setTypeFilter]     = useQueryState<'all' | 'internal' | 'external'>('type', 'all')
@@ -2111,7 +1381,9 @@ export default function LiveClassesPage() {
   const rangeActive = !!(dateFrom || dateTo || timeFrom || timeTo)
   const [createOpen,         setCreateOpen]         = useState(false)
   const [offlineCreateOpen,  setOfflineCreateOpen]  = useState(false)
-  /* The one Backup dialog — see TableRow's onBackup. */
+  /* The one dialog of each kind — see RowOpens. */
+  const [editLive,           setEditLive]           = useState<LiveClass | null>(null)
+  const [bookLive,           setBookLive]           = useState<LiveClass | null>(null)
   const [backupLive,         setBackupLive]         = useState<LiveClass | null>(null)
   const [view,               setView]               = useQueryState<'table' | 'week' | 'day' | 'month' | 'grid'>('view', 'table')
 
@@ -2157,7 +1429,7 @@ export default function LiveClassesPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [today])
 
-  const { data: rawItems = [], isLoading, isError } = useAllLiveClasses(activeFilter, classWindow)
+  const { data: rawItems = [], isLoading, isError, refetch } = useAllLiveClasses(activeFilter, classWindow)
   /* Courses only: programmes' hidden "Program: …" courses are left out of the filter, as on the Courses page. */
   const { data: coursesData } = useCourses({ per_page: 200, programs: 'exclude' })
   const courses = coursesData?.docs ?? []
@@ -2257,73 +1529,13 @@ export default function LiveClassesPage() {
     return { total: offline.length, today: todayClasses.length, upcoming: upcoming.length, availableSeats: totalSeats }
   }, [allItems])
 
-  /* Group by date */
-  /* ── Table pages ─────────────────────────────────────
-     The table drew every session in its window — ~1,900 rows in November
-     2026, redrawn on every 15-second refresh — and the page crawled. It now
-     draws TABLE_PAGE_SIZE at a time. Filters, search and the stats still see
-     every session; only the drawing is split.
-
-     `page` in the address bar, 1-based. 0 (absent) means "the page holding
-     today": the list runs newest first, so page 1 is the far end of the
-     window and opening there would bury today. Any filter change drops the
-     explicit page and lands on today's again. */
-  const [pageParam, setPageParam] = useQueryState('page', 0)
-  const totalPages = Math.max(1, Math.ceil(items.length / TABLE_PAGE_SIZE))
-  const todayPage = useMemo(() => {
-    const today = new Date().toDateString()
-    let at = items.findIndex(i => new Date(i.scheduledStart).toDateString() === today)
-    /* No class today: the nearest one — the first that has already started
-       (newest first), or the last row when everything is still ahead. */
-    if (at < 0) {
-      const now = Date.now()
-      at = items.findIndex(i => new Date(i.scheduledStart).getTime() <= now)
-      if (at < 0) at = items.length - 1
-    }
-    return Math.floor(Math.max(0, at) / TABLE_PAGE_SIZE) + 1
-  }, [items])
-  const page = pageParam > 0 ? Math.min(pageParam, totalPages) : todayPage
-  const pageItems = useMemo(
-    () => items.slice((page - 1) * TABLE_PAGE_SIZE, page * TABLE_PAGE_SIZE),
-    [items, page])
-
-  /* Back to today's page when what is listed changes — not on first render,
-     so a reload or a shared link keeps its page. */
-  const filterSig = [activeFilter, typeFilter, deliveryFilter, courseFilter, languageFilter,
-    instructorFilter, search, dateFrom, dateTo, timeFrom, timeTo].join('|')
-  const lastFilterSig = useRef(filterSig)
-  useEffect(() => {
-    if (lastFilterSig.current === filterSig) return
-    lastFilterSig.current = filterSig
-    setQueryParams({ page: null }, 'replace')
-  }, [filterSig])
-
-  const tableTopRef = useRef<HTMLDivElement>(null)
-  const goToPage = (p: number) => {
-    setPageParam(Math.min(Math.max(1, p), totalPages))
-    tableTopRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
-  }
-
-  /* A day's heading counts the whole day, not just the part on this page. */
-  const dayCounts = useMemo(() => {
-    const m = new Map<string, number>()
-    for (const item of items) {
-      const key = new Date(item.scheduledStart).toDateString()
-      m.set(key, (m.get(key) ?? 0) + 1)
-    }
-    return m
-  }, [items])
-
-  const grouped = useMemo(() => {
-    const map = new Map<string, LiveClass[]>()
-    for (const item of pageItems) {
-      const key = new Date(item.scheduledStart).toDateString()
-      if (!map.has(key)) map.set(key, [])
-      map.get(key)!.push(item)
-    }
-    return Array.from(map.entries())
-      .map(([key, list]) => ({ key, label: fmtDate(list[0]!.scheduledStart), list, total: dayCounts.get(key) ?? list.length }))
-  }, [pageItems, dayCounts])
+  /* The table's own order: today and what is ahead, soonest first, then the past, newest first — or, with dates
+     chosen, simply as they run. A heading sorts it otherwise. */
+  const tableRows = useMemo(() => {
+    const at = (l: LiveClass) => new Date(l.scheduledStart).getTime()
+    const up = [...items].sort((a, b) => at(a) - at(b))
+    return dateFrom || dateTo ? up : [...up.filter(l => at(l) >= today), ...up.filter(l => at(l) < today).reverse()]
+  }, [items, dateFrom, dateTo, today])
 
   const liveNowCount = allItems.filter(l => l.status === 'live').length
 
@@ -2332,314 +1544,82 @@ export default function LiveClassesPage() {
     setCreateOpen(true)
   }
 
-  /* Table column count depends on showInstructor */
-  const colSpan = isInstructor ? 6 : 7
+  /* Countdowns, Join and Backup depend on the clock, not only on the 15 s refresh, which draws nothing when nothing changed. */
+  const [minute, setMinute] = useState(0)
+  useEffect(() => { const t = setInterval(() => setMinute(m => m + 1), 60_000); return () => clearInterval(t) }, [])
+  const rowOpens = useMemo<RowOpens>(() => ({ edit: setEditLive, book: setBookLive, backup: setBackupLive }), [])
+  const columns = useMemo(() => classColumns(!isInstructor, rowOpens), [isInstructor, minute, rowOpens])
+  const viewer = useViewerAcademy()
+  const openRow = (l: LiveClass) => (academyViewOf(l, viewer).isHost ? setEditLive(l) : router.push(`/live-classes/${l.id}/attendance`))
+  const phone = useIsMobile(640)
+  const filtersOn = [courseFilter, instructorFilter, typeFilter !== 'all', languageFilter, deliveryFilter !== 'all', dateFrom || dateTo, timeFrom || timeTo].filter(Boolean).length
+  const delivery = <KSegment label="Delivery" value={deliveryFilter} onChange={setDeliveryFilter} options={[['all', 'All sessions'], ['online', 'Online'], ['offline', 'In person']]} />
+  const stats = [
+    { label: 'Live now', value: liveNowCount },
+    { label: 'Scheduled today', value: allItems.filter(l => l.status === 'scheduled' && new Date(l.scheduledStart).toDateString() === new Date().toDateString()).length },
+    { label: 'Watching now', value: allItems.filter(l => l.status === 'live').reduce((n, l) => n + (l.viewerCount ?? 0), 0) },
+    { label: 'Total sessions', value: allItems.length },
+  ]
 
   return (
     <PairsContext.Provider value={pairsById}>
-    <div className="mx-auto max-w-6xl">
-      {/* Header */}
-      <motion.div initial={{ opacity: 0, y: -8 }} animate={{ opacity: 1, y: 0 }}
-        className="mb-3">
-        <div className="flex items-center gap-4">
-        <div className="flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-2xl"
-          style={{ background: 'rgba(0,87,184,0.12)', border: '1px solid rgba(0,87,184,0.22)' }}>
-          <Video size={20} style={{ color: '#0057b8' }} />
-        </div>
-        <div>
-          <h1 className="text-2xl font-bold text-white" style={{ fontFamily: 'Bricolage Grotesque, sans-serif' }}>
-            {isInstructor ? 'My Live Classes' : 'Live Classes'}
-          </h1>
-          <p className="mt-0.5 text-sm" style={{ color: 'rgba(255,255,255,0.35)' }}>
-            {isInstructor ? 'Your scheduled sessions' : 'All sessions across every course'}
-          </p>
-        </div>
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-5">
+      <KPageHeader title={isInstructor ? 'My live classes' : 'Live classes'} note={isInstructor ? 'Your scheduled sessions.' : 'All sessions across every course.'}><span className="flex flex-wrap items-center gap-2.5 max-sm:w-full">
+        {/* Import a weekly timetable (.xlsx) — admin-side roles only */}
+        <span className="contents max-sm:hidden">
+          {!isInstructor && <LinkButton href="/live-classes/import" icon={<FileSpreadsheet size={16} />}>Import timetable</LinkButton>}
+          <KButton icon={<Building2 size={16} />} onClick={() => setOfflineCreateOpen(true)}>Offline class</KButton>
+        </span>
+        <KButton tone="main" icon={<Plus size={16} />} onClick={() => setCreateOpen(true)} className="max-sm:flex-1">New session</KButton>
+        {/* A phone has room for one button: the other ways to add a class are in the menu beside it. */}
+        <span className="sm:hidden"><KMenu label="More ways to add classes" items={[
+          { label: 'Offline class', icon: <Building2 size={16} />, onSelect: () => setOfflineCreateOpen(true) },
+          !isInstructor && { label: 'Import timetable', icon: <FileSpreadsheet size={16} />, onSelect: () => router.push('/live-classes/import') },
+        ]} /></span>
+      </span></KPageHeader>
 
-        <div className="ml-auto flex items-center gap-3">
-          {/* Import a weekly timetable (.xlsx) — admin-side roles only */}
-          {!isInstructor && (
-            <Link href="/live-classes/import">
-              <MotionButton
-                variant="ghost"
-                whileHover={{ y: -1 }}
-                whileTap={{ scale: 0.97 }}
-                className="flex items-center gap-1.5 rounded-xl px-4 py-2 text-sm font-semibold"
-                style={{ background: 'rgba(255,255,255,0.05)', color: 'rgba(255,255,255,0.8)', border: '1px solid rgba(255,255,255,0.1)' }}>
-                <FileSpreadsheet size={14} />Import timetable
-              </MotionButton>
-            </Link>
-          )}
-
-          {/* Add Offline Class */}
-          <MotionButton
-            variant="ghost"
-            onClick={() => setOfflineCreateOpen(true)}
-            whileHover={{ y: -1, boxShadow: '0 6px 20px rgba(52,211,153,0.20)' }}
-            whileTap={{ scale: 0.97 }}
-            className="flex items-center gap-1.5 rounded-xl px-4 py-2 text-sm font-semibold"
-            style={{ background: 'rgba(52,211,153,0.10)', color: '#34D399', border: '1px solid rgba(52,211,153,0.22)' }}>
-            <Building2 size={14} />Offline Class
-          </MotionButton>
-
-          {/* New online session */}
-          <MotionButton
-            variant="default"
-            onClick={() => setCreateOpen(true)}
-            whileHover={{ y: -1, boxShadow: '0 6px 20px rgba(0,87,184,0.28)' }}
-            whileTap={{ scale: 0.97 }}
-            className="flex items-center gap-1.5 rounded-xl px-4 py-2 text-sm font-semibold">
-            <Plus size={14} />New Session
-          </MotionButton>
-
-          {/* View toggle */}
-          <div className="flex items-center overflow-hidden rounded-xl"
-            style={{ border: '1px solid rgba(255,255,255,0.08)' }}>
-            {([
-              { key: 'table', icon: <LayoutList size={13} />,   label: 'Table'  },
-              { key: 'day',   icon: <Calendar size={13} />,      label: 'Day'    },
-              { key: 'week',  icon: <CalendarDays size={13} />,  label: 'Week'   },
-              { key: 'month', icon: <CalendarRange size={13} />, label: 'Month'  },
-              { key: 'grid',  icon: <LayoutGrid size={13} />,    label: 'Grid'   },
-            ] as const).map(v => (
-              <Button
-                key={v.key}
-                variant="ghost"
-                size="sm"
-                onClick={() => setView(v.key)}
-                className="flex items-center gap-1.5 px-3 py-2 text-xs font-semibold rounded-none"
-                style={view === v.key
-                  ? { background: 'rgba(255,255,255,0.10)', color: 'white' }
-                  : { background: 'transparent', color: 'rgba(255,255,255,0.40)' }}>
-                {v.icon}{v.label}
-              </Button>
-            ))}
-          </div>
-
-          {/* Live now badge */}
-          {liveNowCount > 0 && (
-            <motion.div
-              animate={{ opacity: [1, 0.5, 1] }}
-              transition={{ duration: 1.6, repeat: Infinity }}
-              className="flex items-center gap-2 rounded-2xl px-4 py-2"
-              style={{ background: 'rgba(239,68,68,0.10)', border: '1px solid rgba(239,68,68,0.25)' }}>
-              <span className="h-2.5 w-2.5 rounded-full" style={{ background: '#EF4444' }} />
-              <span className="text-sm font-bold" style={{ color: '#EF4444' }}>
-                {liveNowCount} live now
-              </span>
-            </motion.div>
-          )}
-        </div>
-        </div>
-
-        {/* Delivery mode selector — under heading */}
-        <div className="mt-4 flex items-center gap-2">
-          <div className="flex items-center gap-0.5 rounded-2xl p-1"
-            style={{ background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.07)' }}>
-            {([
-              { k: 'all' as const,     label: 'All Sessions', icon: <LayoutGrid size={11} /> },
-              { k: 'online' as const,  label: 'Online',        icon: <Radio size={11} /> },
-              { k: 'offline' as const, label: 'In-Person',     icon: <Building2 size={11} /> },
-            ]).map(({ k, label, icon }) => (
-              <button key={k} onClick={() => setDeliveryFilter(k)}
-                className="flex items-center gap-1.5 rounded-xl px-4 py-1.5 text-[11px] font-semibold transition-all"
-                style={deliveryFilter === k
-                  ? k === 'offline'
-                    ? { background: 'rgba(16,185,129,0.18)', color: '#10B981' }
-                    : k === 'online'
-                    ? { background: 'rgba(0,87,184,0.18)', color: '#0057b8' }
-                    : { background: 'rgba(255,255,255,0.10)', color: 'rgba(255,255,255,0.85)' }
-                  : { background: 'transparent', color: 'rgba(255,255,255,0.30)' }}>
-                {icon}<span>{label}</span>
-              </button>
-            ))}
-          </div>
-          {deliveryFilter !== 'all' && (
-            <span className="text-[11px]" style={{ color: 'rgba(255,255,255,0.25)' }}>
-              {deliveryFilter === 'online' ? 'Showing sessions students join online (online + offline included)' : 'Showing sessions students can attend in person (online + offline included)'}
-            </span>
-          )}
-        </div>
-      </motion.div>
-
-      {/* Stats — hidden when In-Person mode is active (offline dashboard replaces it) */}
-      {deliveryFilter !== 'offline' && <StatsBar items={allItems} />}
-
-      {/* Offline dashboard — shown when delivery filter = offline */}
-      <AnimatePresence>
-        {deliveryFilter === 'offline' && (
-          <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -4 }} transition={{ type: 'spring', stiffness: 320, damping: 28 }}
-            className="mb-6 grid grid-cols-2 gap-3 sm:grid-cols-4">
-            {[
-              { label: 'Total Sessions',    value: offlineStats.total,          color: 'rgba(255,255,255,0.6)', bg: 'rgba(255,255,255,0.04)', border: 'rgba(255,255,255,0.08)', pulse: false },
-              { label: "Today's Classes",   value: offlineStats.today,          color: '#0057b8', bg: 'rgba(0,87,184,0.08)',  border: 'rgba(0,87,184,0.18)',  pulse: false },
-              { label: 'Upcoming Sessions', value: offlineStats.upcoming,       color: '#818CF8', bg: 'rgba(99,102,241,0.08)', border: 'rgba(99,102,241,0.18)', pulse: false },
-              { label: 'Available Seats',   value: offlineStats.availableSeats, color: '#EF4444', bg: 'rgba(239,68,68,0.08)',  border: 'rgba(239,68,68,0.18)',  pulse: offlineStats.availableSeats > 0 },
-            ].map((s, i) => (
-              <motion.div key={s.label} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }}
-                transition={{ delay: i * 0.05 }}
-                className="rounded-2xl p-4"
-                style={{ background: s.bg, border: `1px solid ${s.border}` }}>
-                <div className="flex items-center gap-2">
-                  {s.pulse && (
-                    <motion.span animate={{ opacity: [1, 0.3, 1] }} transition={{ duration: 1.4, repeat: Infinity }}
-                      className="h-2 w-2 flex-shrink-0 rounded-full" style={{ background: s.color }} />
-                  )}
-                  <p className="text-2xl font-bold" style={{ color: s.color }}>{s.value}</p>
-                </div>
-                <p className="mt-0.5 text-xs" style={{ color: 'rgba(255,255,255,0.35)' }}>{s.label}</p>
-              </motion.div>
-            ))}
-          </motion.div>
-        )}
-      </AnimatePresence>
-
-      {/* Filter row */}
-      <div className="mb-3 flex flex-wrap items-center gap-2">
-        {/* Status tabs */}
-        <div className="flex flex-wrap gap-1.5">
-          {FILTERS.map(f => (
-            <Button
-              key={f.key}
-              variant="ghost"
-              size="sm"
-              onClick={() => setActiveFilter(f.key)}
-              className="rounded-xl px-3.5 py-1.5 text-xs font-semibold"
-              style={activeFilter === f.key
-                ? { background: 'rgba(0,87,184,0.18)', color: '#0057b8', border: '1px solid rgba(0,87,184,0.30)' }
-                : { background: 'rgba(255,255,255,0.04)', color: 'rgba(255,255,255,0.45)', border: '1px solid rgba(255,255,255,0.07)' }}>
-              {f.label}
-              {f.key === 'live' && liveNowCount > 0 && (
-                <motion.span animate={{ opacity: [1, 0.4, 1] }} transition={{ duration: 1.4, repeat: Infinity }}
-                  className="ml-1.5 inline-flex h-4 w-4 items-center justify-center rounded-full text-[9px] font-bold text-white"
-                  style={{ background: '#EF4444' }}>
-                  {liveNowCount}
-                </motion.span>
-              )}
-            </Button>
-          ))}
-        </div>
-
-        {/* Spacer */}
-        <div className="flex-1" />
-
-        {/* Course filter */}
-        {courses.length > 0 && (
-          <CourseDropdown
-            value={courseFilter}
-            onChange={setCourseFilter}
-            courses={courses.map(c => ({ id: c.id, title: c.title }))}
-          />
-        )}
-
-        {/* Instructor filter */}
-        {instructors.length > 0 && !isInstructor && (
-          <InstructorDropdown
-            value={instructorFilter}
-            onChange={setInstructorFilter}
-            instructors={instructors.map(i => ({ id: i.id, name: i.name, avatarUrl: i.avatarUrl }))}
-          />
-        )}
-
-        {/* Type filter */}
-        <div className="flex gap-1">
-          {([['all','All'],['internal','In-App'],['external','External']] as const).map(([k, label]) => (
-            <Button key={k} variant="ghost" size="sm" onClick={() => setTypeFilter(k)}
-              className="rounded-lg px-2.5 py-1 text-[11px] font-semibold"
-              style={typeFilter === k
-                ? k === 'internal'
-                  ? { background: 'rgba(0,87,184,0.15)', color: '#0057b8', border: '1px solid rgba(0,87,184,0.25)' }
-                  : k === 'external'
-                  ? { background: 'rgba(99,102,241,0.15)', color: '#818CF8', border: '1px solid rgba(99,102,241,0.25)' }
-                  : { background: 'rgba(255,255,255,0.08)', color: 'rgba(255,255,255,0.65)', border: '1px solid rgba(255,255,255,0.12)' }
-                : { background: 'transparent', color: 'rgba(255,255,255,0.30)', border: '1px solid rgba(255,255,255,0.06)' }}>
-              {k === 'internal' && <Tv2 className="mr-1 inline-block" size={9} />}
-              {k === 'external' && <ExternalLink className="mr-1 inline-block" size={9} />}
-              {label}
-            </Button>
-          ))}
-        </div>
-
-        {/* Language filter */}
-        <LanguageDropdown value={languageFilter} onChange={setLanguageFilter} />
+      <div className="flex flex-wrap items-center gap-2.5">
+        <KSegment label="View" value={view} onChange={setView} options={[['table', phone ? 'List' : 'Table'], ['day', 'Day'], ['week', 'Week'], ['month', 'Month'], ['grid', 'Cards']]} />
+        <span className="contents max-sm:hidden">{delivery}{liveNowCount > 0 && <KStatus tone="red">{liveNowCount} live now</KStatus>}</span>
+        {deliveryFilter !== 'all' && <span className="text-[13px] text-k-mute max-sm:hidden">{deliveryFilter === 'online' ? 'Sessions students join online (online + offline included)' : 'Sessions students can attend in person (online + offline included)'}</span>}
       </div>
 
-      {/* Date range and time range */}
-      <div className="mb-3 flex flex-wrap items-center gap-2">
-        <div className="flex items-center gap-1.5 rounded-xl px-2.5 py-1.5"
-          style={(dateFrom || dateTo)
-            ? { background: 'rgba(0,87,184,0.10)', border: '1px solid rgba(0,87,184,0.30)' }
-            : { background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.07)' }}>
-          <CalendarDays size={12} style={{ color: (dateFrom || dateTo) ? '#0057b8' : 'rgba(255,255,255,0.35)' }} />
-          <input type="date" aria-label="From date" value={dateFrom} max={dateTo || undefined}
-            onChange={e => setDateFrom(e.target.value)}
-            className="bg-transparent text-xs text-white outline-none" style={{ colorScheme: 'dark' }} />
-          <span className="text-[11px]" style={{ color: 'rgba(255,255,255,0.30)' }}>to</span>
-          <input type="date" aria-label="To date" value={dateTo} min={dateFrom || undefined}
-            onChange={e => setDateTo(e.target.value)}
-            className="bg-transparent text-xs text-white outline-none" style={{ colorScheme: 'dark' }} />
-        </div>
+      {/* In person has its own numbers. */}
+      <StatTiles items={deliveryFilter !== 'offline' ? stats : [
+        { label: 'Total sessions', value: offlineStats.total }, { label: "Today's classes", value: offlineStats.today },
+        { label: 'Upcoming sessions', value: offlineStats.upcoming }, { label: 'Available seats', value: offlineStats.availableSeats },
+      ]} />
 
+      <KTabs label="Status" value={activeFilter} onChange={setActiveFilter} tabs={FILTERS.map(f => [f.key, f.key === 'live' && liveNowCount > 0 ? `${f.label} (${liveNowCount})` : f.label] as [FilterKey, string])} />
+
+      <div className="flex flex-wrap items-center gap-2.5">
+        <KSearch label="Search sessions or courses" value={search} onChange={setSearch} className="max-sm:flex-1 sm:w-64" />
+        <KFilters on={filtersOn} onClear={() => setQueryParams({ course: null, mentor: null, type: null, lang: null, delivery: null, from: null, to: null, tfrom: null, tto: null })}>
+        {phone && delivery}
+        {courses.length > 0 && <KSelect aria-label="Course" value={courseFilter} onChange={e => setCourseFilter(e.target.value)} className="w-auto max-w-[210px]"><option value="">All courses</option>{courses.map(c => <option key={c.id} value={c.id}>{c.title}</option>)}</KSelect>}
+        {instructors.length > 0 && !isInstructor && <KSelect aria-label="Instructor" value={instructorFilter} onChange={e => setInstructorFilter(e.target.value)} className="w-auto max-w-[210px]"><option value="">All instructors</option>{instructors.map(i => <option key={i.id} value={i.id}>{i.name}</option>)}</KSelect>}
+        <KSelect aria-label="Type" value={typeFilter} onChange={e => setTypeFilter(e.target.value as typeof typeFilter)} className="w-auto"><option value="all">All types</option><option value="internal">In-app</option><option value="external">External</option></KSelect>
+        {/* Shared with course creation via lib/languages so the two can never drift. */}
+        <KSelect aria-label="Language" value={languageFilter} onChange={e => setLanguageFilter(e.target.value)} className="w-auto"><option value="">All languages</option>{CLASS_LANGUAGES.map(l => <option key={l.value} value={l.value}>{l.flag} {l.label}</option>)}</KSelect>
+      <div className="flex basis-full flex-wrap items-center gap-2.5">
         {([['Today', 0, 0], ['Tomorrow', 1, 1], ['Next 7 days', 0, 6]] as const).map(([label, a, b]) => {
-          const from = dayKeyFromToday(a), to = dayKeyFromToday(b)
-          const on = dateFrom === from && dateTo === to
-          return (
-            <Button key={label} variant="ghost" size="sm"
-              onClick={() => setQueryParams({ from: on ? null : from, to: on ? null : to })}
-              className="rounded-lg px-2.5 py-1 text-[11px] font-semibold"
-              style={on
-                ? { background: 'rgba(0,87,184,0.15)', color: '#0057b8', border: '1px solid rgba(0,87,184,0.25)' }
-                : { background: 'transparent', color: 'rgba(255,255,255,0.40)', border: '1px solid rgba(255,255,255,0.06)' }}>
-              {label}
-            </Button>
-          )
+          const from = dayKeyFromToday(a), to = dayKeyFromToday(b), on = dateFrom === from && dateTo === to
+          return <KButton key={label} aria-pressed={on} onClick={() => setQueryParams({ from: on ? null : from, to: on ? null : to })} className={on ? 'border-k-link bg-k-tint text-k-link hover:bg-k-tint' : undefined}>{label}</KButton>
         })}
-
-        <div className="flex items-center gap-1.5 rounded-xl px-2.5 py-1.5"
-          style={(timeFrom || timeTo)
-            ? { background: 'rgba(0,87,184,0.10)', border: '1px solid rgba(0,87,184,0.30)' }
-            : { background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.07)' }}>
-          <Clock size={12} style={{ color: (timeFrom || timeTo) ? '#0057b8' : 'rgba(255,255,255,0.35)' }} />
-          <input type="time" aria-label="Starting from" value={timeFrom}
-            onChange={e => setTimeFrom(e.target.value)}
-            className="bg-transparent text-xs text-white outline-none" style={{ colorScheme: 'dark' }} />
-          <span className="text-[11px]" style={{ color: 'rgba(255,255,255,0.30)' }}>to</span>
-          <input type="time" aria-label="Starting until" value={timeTo}
-            onChange={e => setTimeTo(e.target.value)}
-            className="bg-transparent text-xs text-white outline-none" style={{ colorScheme: 'dark' }} />
-        </div>
-
-        {rangeActive && (
-          <Button variant="ghost" size="sm"
-            onClick={() => setQueryParams({ from: null, to: null, tfrom: null, tto: null })}
-            className="flex items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] font-semibold"
-            style={{ color: 'rgba(255,255,255,0.55)', border: '1px solid rgba(255,255,255,0.10)' }}>
-            <X size={11} />Clear
-          </Button>
-        )}
+        <span className="flex items-center gap-2 max-sm:w-full">
+          <KInput type="date" aria-label="From date" value={dateFrom} max={dateTo || undefined} onChange={e => setDateFrom(e.target.value)} className="sm:w-[145px]" />
+          <span className="text-k-mute">to</span>
+          <KInput type="date" aria-label="To date" value={dateTo} min={dateFrom || undefined} onChange={e => setDateTo(e.target.value)} className="sm:w-[145px]" />
+        </span>
+        <span className="flex items-center gap-2 max-sm:w-full">
+          <span className="text-k-mute">Starts</span>
+          <KInput type="time" aria-label="Starting from" value={timeFrom} onChange={e => setTimeFrom(e.target.value)} className="sm:w-[120px]" />
+          <span className="text-k-mute">to</span>
+          <KInput type="time" aria-label="Starting until" value={timeTo} onChange={e => setTimeTo(e.target.value)} className="sm:w-[120px]" />
+        </span>
+        {rangeActive && <KButton tone="quiet" onClick={() => setQueryParams({ from: null, to: null, tfrom: null, tto: null })}>Clear</KButton>}
       </div>
-
-      {/* Search bar */}
-      <div className="relative mb-5">
-        <Search size={13} className="absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
-          style={{ color: 'rgba(255,255,255,0.3)' }} />
-        <input
-          value={search}
-          onChange={e => setSearch(e.target.value)}
-          placeholder="Search sessions or courses…"
-          className="w-full rounded-xl py-2 pl-9 pr-8 text-sm text-white outline-none placeholder:text-white/25"
-          style={{ background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.07)' }}
-        />
-        {search && (
-          <Button
-            variant="ghost"
-            size="icon-sm"
-            onClick={() => setSearch('')}
-            className="absolute right-3 top-1/2 -translate-y-1/2 h-auto p-0 hover:opacity-70"
-            style={{ color: 'rgba(255,255,255,0.4)' }}>
-            <X size={13} />
-          </Button>
-        )}
+        </KFilters>
       </div>
 
       {/* Week / day calendar — classes with the meetings and time off beside them (2026-11-18) */}
@@ -2660,102 +1640,12 @@ export default function LiveClassesPage() {
 
       {/* Table view */}
       {view === 'table' && (
-        <>
-          {isLoading && (
-            <div className="flex items-center justify-center gap-2 py-20 text-sm"
-              style={{ color: 'rgba(255,255,255,0.3)' }}>
-              <Spinner size={16} />Loading sessions…
-            </div>
-          )}
-
-          {isError && (
-            <div className="flex flex-col items-center gap-3 py-16 text-center">
-              <AlertCircle size={28} style={{ color: '#EF4444' }} />
-              <p className="text-sm font-semibold text-white">Couldn&apos;t load live classes</p>
-            </div>
-          )}
-
-          {!isLoading && !isError && items.length === 0 && (
-            <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }}
-              className="flex flex-col items-center gap-4 py-20 text-center">
-              <div className="flex h-16 w-16 items-center justify-center rounded-3xl"
-                style={{ background: 'rgba(0,87,184,0.08)', border: '1px solid rgba(0,87,184,0.15)' }}>
-                <Video size={26} style={{ color: '#0057b8' }} />
-              </div>
-              <div>
-                <p className="text-base font-bold text-white">No sessions found</p>
-                <p className="mt-1 text-sm" style={{ color: 'rgba(255,255,255,0.3)' }}>
-                  {rangeActive
-                    ? 'Nothing in this date or time range — widen it or press Clear.'
-                    : activeFilter === 'all'
-                    ? 'Create a live class inside any course to get started.'
-                    : activeFilter === 'live'      ? 'No streams are live right now.'
-                    : activeFilter === 'scheduled' ? 'No upcoming sessions scheduled.'
-                    : activeFilter === 'ended'     ? 'No ended sessions yet.'
-                    : activeFilter === 'cancelled' ? 'No cancelled sessions.'
-                    : 'No sessions found.'}
-                </p>
-              </div>
-            </motion.div>
-          )}
-
-          {!isLoading && !isError && grouped.length > 0 && (
-            <motion.div ref={tableTopRef} initial={{ opacity: 0 }} animate={{ opacity: 1 }} style={{ scrollMarginTop: 80 }}>
-              <div className="overflow-hidden rounded-2xl" style={{ border: '1px solid rgba(255,255,255,0.07)' }}>
-                <div className="overflow-x-auto">
-                  <table className="w-full min-w-[720px]">
-                    <thead>
-                      <tr style={{ borderBottom: '1px solid rgba(255,255,255,0.07)', background: 'rgba(255,255,255,0.02)' }}>
-                        <th className="px-4 py-3 text-left text-[10px] font-bold uppercase tracking-widest" style={{ color: 'rgba(255,255,255,0.30)' }}>Session</th>
-                        <th className="px-4 py-3 text-left text-[10px] font-bold uppercase tracking-widest" style={{ color: 'rgba(255,255,255,0.30)' }}>Course</th>
-                        <th className="px-4 py-3 text-left text-[10px] font-bold uppercase tracking-widest" style={{ color: 'rgba(255,255,255,0.30)' }}>Module</th>
-                        {!isInstructor && (
-                          <th className="px-4 py-3 text-left text-[10px] font-bold uppercase tracking-widest" style={{ color: 'rgba(255,255,255,0.30)' }}>Instructor</th>
-                        )}
-                        <th className="px-4 py-3 text-left text-[10px] font-bold uppercase tracking-widest" style={{ color: 'rgba(255,255,255,0.30)' }}>Date & Time</th>
-                        <th className="px-4 py-3 text-left text-[10px] font-bold uppercase tracking-widest" style={{ color: 'rgba(255,255,255,0.30)' }}>Seats</th>
-                        <th className="px-4 py-3 text-left text-[10px] font-bold uppercase tracking-widest" style={{ color: 'rgba(255,255,255,0.30)' }}>Actions</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {grouped.map(group => (
-                        <React.Fragment key={group.key}>
-                          {/* Date divider row */}
-                          <tr>
-                            <td colSpan={colSpan} style={{ background: 'rgba(255,255,255,0.03)', borderBottom: '1px solid rgba(255,255,255,0.05)', borderTop: '1px solid rgba(255,255,255,0.05)' }}>
-                              <div className="flex items-center gap-2 px-4 py-2">
-                                <Calendar size={11} style={{ color: 'rgba(255,255,255,0.35)' }} />
-                                <span className="text-[11px] font-bold" style={{ color: 'rgba(255,255,255,0.40)' }}>
-                                  {group.label}
-                                </span>
-                                <span className="text-[10px]" style={{ color: 'rgba(255,255,255,0.2)' }}>
-                                  · {group.total} {group.total === 1 ? 'session' : 'sessions'}
-                                  {group.total > group.list.length && ` (${group.list.length} on this page)`}
-                                </span>
-                              </div>
-                            </td>
-                          </tr>
-                          {/* Session rows */}
-                          {group.list.map((live, i) => (
-                            <TableRow
-                              key={live.id}
-                              live={live}
-                              index={i}
-                              showInstructor={!isInstructor}
-                              onBackup={setBackupLive}
-                            />
-                          ))}
-                        </React.Fragment>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-                <TablePager page={page} totalPages={totalPages} total={items.length} onPage={goToPage}
-                  onToday={pageParam > 0 && page !== todayPage ? () => { setQueryParams({ page: null }); tableTopRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }) } : undefined} />
-              </div>
-            </motion.div>
-          )}
-        </>
+        <DataGrid id="live-classes" label="Live classes" rows={tableRows} columns={columns} rowId={l => l.id} exportName="live-classes"
+          onOpen={openRow} phoneGroup={dayHeading} phoneCard={l => <ClassCard live={l} opens={rowOpens} showInstructor={!isInstructor} onOpen={openRow} />}
+          loading={isLoading} error={isError && !rawItems.length ? "Couldn't load live classes." : undefined} onRetry={() => void refetch()}
+          empty={<KEmpty icon={<Video size={26} />} title="No sessions found" body={rangeActive
+            ? 'Nothing in this date or time range. Widen it or press Clear.'
+            : { all: 'Create a live class inside any course to get started.', live: 'No streams are live right now.', scheduled: 'No upcoming sessions scheduled.', ended: 'No ended sessions yet.', cancelled: 'No cancelled sessions.' }[activeFilter]} />} />
       )}
 
       {/* Quick create modal (online) */}
@@ -2780,6 +1670,8 @@ export default function LiveClassesPage() {
         )}
       </AnimatePresence>
       <AnimatePresence>
+        {editLive && <EditLiveClassModal key={`edit-${editLive.id}`} live={editLive} onClose={() => setEditLive(null)} onSuccess={() => setEditLive(null)} />}
+        {bookLive && <BookForStudentModal key={`book-${bookLive.id}`} live={bookLive} onClose={() => setBookLive(null)} onSuccess={() => setBookLive(null)} />}
         {backupLive && <BackupLinkModal key={backupLive.id} live={backupLive} onClose={() => setBackupLive(null)} />}
       </AnimatePresence>
     </div>

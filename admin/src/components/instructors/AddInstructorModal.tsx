@@ -40,24 +40,24 @@ type Values = z.infer<typeof schema>
 
 /* ── Category options ───────────────────────────────── */
 const CATS = [
-  { value: '4x-trading',        label: 'FOREX Trading',     color: '#fb923c', Icon: TrendingUp },
-  { value: 'jura',              label: 'JURA',              color: '#8B5CF6', Icon: TrendingUp },
-  { value: 'cma',               label: 'CMA',              color: '#14B8A6', Icon: TrendingUp },
-  { value: 'digital-marketing', label: 'Digital Marketing', color: '#60a5fa', Icon: BarChart2 },
-  { value: 'ai',                label: 'AI',                color: '#c084fc', Icon: Cpu },
+  { value: '4x-trading',        label: 'FOREX Trading',     color: 'var(--k-amber)', Icon: TrendingUp },
+  { value: 'jura',              label: 'JURA',              color: 'var(--k-violet)', Icon: TrendingUp },
+  { value: 'cma',               label: 'CMA',              color: 'var(--k-teal)', Icon: TrendingUp },
+  { value: 'digital-marketing', label: 'Digital Marketing', color: 'var(--k-link)', Icon: BarChart2 },
+  { value: 'ai',                label: 'AI',                color: 'var(--k-violet)', Icon: Cpu },
 ] as const
 
 /* ── Dark field wrapper ─────────────────────────────── */
 function DField({ label, error, children }: { label: string; error?: string; children: React.ReactNode }) {
   return (
     <div>
-      <label className="mb-1.5 block text-[10px] font-semibold uppercase tracking-widest"
-        style={{ color: 'rgba(255,255,255,0.32)' }}>{label}</label>
+      <label className="mb-1.5 block text-xs font-semibold uppercase tracking-widest"
+        style={{ color: 'var(--k-mute)' }}>{label}</label>
       {children}
       <AnimatePresence>
         {error && (
           <motion.p initial={{ opacity: 0, y: -4 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}
-            className="mt-1 flex items-center gap-1 text-xs" style={{ color: '#f87171' }}>
+            className="mt-1 flex items-center gap-1 text-xs" style={{ color: 'var(--k-red)' }}>
             <AlertCircle size={10} />{error}
           </motion.p>
         )}
@@ -66,8 +66,8 @@ function DField({ label, error, children }: { label: string; error?: string; chi
   )
 }
 
-const inpBase = 'w-full rounded-xl px-3 py-2.5 text-sm text-white outline-none placeholder:text-white/20 transition-all'
-const inpStyle = { background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(255,255,255,0.09)' } as const
+const inpBase = 'w-full rounded-xl px-3 py-2.5 text-sm text-k-ink outline-none placeholder:text-k-mute transition-all'
+const inpStyle = { background: 'var(--k-card)', border: '1px solid var(--k-line)' } as const
 
 /* ── Modal component ────────────────────────────────── */
 interface AddInstructorModalProps {
@@ -190,7 +190,7 @@ export function AddInstructorModal({ open, onClose }: AddInstructorModalProps) {
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
           transition={{ duration: 0.18 }}
-          className="fixed inset-0 z-50 flex items-center justify-center p-4"
+          className="k-sheet fixed inset-0 z-50 flex items-center justify-center p-4" role="dialog" aria-modal="true"
           style={{ background: 'rgba(0,0,0,0.72)', backdropFilter: 'blur(4px)' }}
           {...backdrop}
         >
@@ -201,23 +201,23 @@ export function AddInstructorModal({ open, onClose }: AddInstructorModalProps) {
             exit={{ opacity: 0, scale: 0.95, y: 16 }}
             transition={{ type: 'spring', stiffness: 320, damping: 28 }}
             className="w-full max-w-lg overflow-y-auto rounded-2xl shadow-2xl"
-            style={{ background: '#161829', border: '1px solid rgba(255,255,255,0.10)', maxHeight: '92vh' }}
+            style={{ background: 'var(--k-card)', border: '1px solid var(--k-line)', maxHeight: '92vh' }}
             onClick={e => e.stopPropagation()}
           >
             {/* Header */}
             <div className="flex items-center gap-3 px-6 py-4"
-              style={{ borderBottom: '1px solid rgba(255,255,255,0.07)' }}>
+              style={{ borderBottom: '1px solid var(--k-line)' }}>
               <div className="flex h-9 w-9 items-center justify-center rounded-xl"
-                style={{ background: 'rgba(0,87,184,0.20)', border: '1px solid rgba(0,87,184,0.30)' }}>
-                <GraduationCap size={18} style={{ color: '#60a5fa' }} />
+                style={{ background: 'var(--k-tint)', border: '1px solid var(--k-blue-line)' }}>
+                <GraduationCap size={18} style={{ color: 'var(--k-link)' }} />
               </div>
               <div>
-                <p className="text-sm font-bold text-white">Add Instructor</p>
-                <p className="text-[11px]" style={{ color: 'rgba(255,255,255,0.32)' }}>Create a new instructor account</p>
+                <p className="text-sm font-bold text-k-ink">Add instructor</p>
+                <p className="text-xs" style={{ color: 'var(--k-mute)' }}>Create a new instructor account</p>
               </div>
               <button onClick={handleClose}
-                className="ml-auto flex h-8 w-8 items-center justify-center rounded-lg transition-colors hover:bg-white/8"
-                style={{ color: 'rgba(255,255,255,0.35)' }}>
+                className="ml-auto flex h-8 w-8 items-center justify-center rounded-lg transition-colors hover:bg-k-raise"
+                style={{ color: 'var(--k-mute)' }}>
                 <X size={15} />
               </button>
             </div>
@@ -232,11 +232,11 @@ export function AddInstructorModal({ open, onClose }: AddInstructorModalProps) {
                   className="flex flex-col items-center gap-3 px-6 py-12"
                 >
                   <div className="flex h-16 w-16 items-center justify-center rounded-full"
-                    style={{ background: 'rgba(52,211,153,0.12)', border: '1px solid rgba(52,211,153,0.30)' }}>
-                    <CheckCircle2 size={30} style={{ color: '#34d399' }} />
+                    style={{ background: 'var(--k-green-bg)', border: '1px solid var(--k-green-line)' }}>
+                    <CheckCircle2 size={30} style={{ color: 'var(--k-green)' }} />
                   </div>
-                  <p className="text-sm font-semibold text-white">Instructor created!</p>
-                  <p className="text-xs text-center" style={{ color: 'rgba(255,255,255,0.35)' }}>
+                  <p className="text-sm font-semibold text-k-ink">Instructor created!</p>
+                  <p className="text-xs text-center" style={{ color: 'var(--k-mute)' }}>
                     The new instructor can now log in to the admin portal.
                   </p>
                 </motion.div>
@@ -252,7 +252,7 @@ export function AddInstructorModal({ open, onClose }: AddInstructorModalProps) {
                   {serverError && (
                     <motion.div initial={{ opacity: 0, y: -4 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}
                       className="flex items-start gap-2.5 rounded-xl px-4 py-3 text-xs"
-                      style={{ background: 'rgba(239,68,68,0.10)', border: '1px solid rgba(239,68,68,0.25)', color: '#f87171' }}>
+                      style={{ background: 'var(--k-red-bg)', border: '1px solid var(--k-red-line)', color: 'var(--k-red)' }}>
                       <AlertCircle size={13} className="mt-0.5 flex-shrink-0" />{serverError}
                     </motion.div>
                   )}
@@ -272,22 +272,22 @@ export function AddInstructorModal({ open, onClose }: AddInstructorModalProps) {
                     className="group relative h-24 w-24 overflow-hidden rounded-full transition-all"
                     style={{
                       border: avatarError
-                        ? '2px solid rgba(239,68,68,0.6)'
+                        ? '2px solid var(--k-red-line)'
                         : avatarPreview
-                        ? '2px solid #3b82f6'
-                        : '2px dashed rgba(255,255,255,0.18)',
-                      background: avatarPreview ? 'transparent' : 'rgba(255,255,255,0.04)',
-                      boxShadow: avatarPreview ? '0 0 0 4px rgba(59,130,246,0.12)' : undefined,
+                        ? '2px solid var(--k-link)'
+                        : '2px dashed var(--k-line)',
+                      background: avatarPreview ? 'transparent' : 'var(--k-raise)',
+                      boxShadow: avatarPreview ? '0 0 0 4px var(--k-blue-line)' : undefined,
                     }}
                   >
                     {avatarPreview
                       ? <img src={avatarPreview} alt="Preview" className="h-full w-full object-cover" />
                       : (
                         <div className="flex h-full w-full flex-col items-center justify-center gap-1.5">
-                          <Camera size={20} style={{ color: avatarError ? '#f87171' : 'rgba(255,255,255,0.22)' }}
-                            className="transition-colors group-hover:!text-blue-400" />
-                          <span className="text-[9px] font-medium uppercase tracking-wider"
-                            style={{ color: 'rgba(255,255,255,0.18)' }}>Upload</span>
+                          <Camera size={20} style={{ color: avatarError ? 'var(--k-red)' : 'var(--k-mute)' }}
+                            className="transition-colors group-hover:!text-k-link" />
+                          <span className="text-xs font-medium uppercase tracking-wider"
+                            style={{ color: 'var(--k-mute)' }}>Upload</span>
                         </div>
                       )
                     }
@@ -295,13 +295,13 @@ export function AddInstructorModal({ open, onClose }: AddInstructorModalProps) {
                       <Camera size={18} className="text-white" />
                     </div>
                   </button>
-                  <p className="text-[11px]" style={{ color: 'rgba(255,255,255,0.28)' }}>
-                    Profile photo <span style={{ color: '#f87171' }}>*</span>
+                  <p className="text-xs" style={{ color: 'var(--k-mute)' }}>
+                    Profile photo <span style={{ color: 'var(--k-red)' }}>*</span>
                   </p>
                   <AnimatePresence>
                     {avatarError && (
                       <motion.p initial={{ opacity: 0, y: -4 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}
-                        className="flex items-center gap-1 text-xs" style={{ color: '#f87171' }}>
+                        className="flex items-center gap-1 text-xs" style={{ color: 'var(--k-red)' }}>
                         <AlertCircle size={10} />{avatarError}
                       </motion.p>
                     )}
@@ -309,10 +309,10 @@ export function AddInstructorModal({ open, onClose }: AddInstructorModalProps) {
                 </div>
 
                 {/* Name */}
-                <DField label="Full Name *" error={errors.name?.message}>
+                <DField label="Full name *" error={errors.name?.message}>
                   <div className="relative">
                     <User size={13} className="absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
-                      style={{ color: 'rgba(255,255,255,0.22)' }} />
+                      style={{ color: 'var(--k-mute)' }} />
                     <input {...register('name')} placeholder="Jane Doe"
                       className={`${inpBase} pl-9`} style={inpStyle} />
                   </div>
@@ -321,7 +321,7 @@ export function AddInstructorModal({ open, onClose }: AddInstructorModalProps) {
                 {/* Role toggle */}
                 <DField label="Role *" error={errors.role?.message}>
                   <div className="flex gap-1.5 rounded-xl p-1.5"
-                    style={{ background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.07)' }}>
+                    style={{ background: 'var(--k-raise)', border: '1px solid var(--k-line)' }}>
                     {(['instructor', 'admin'] as const).map(r => (
                       <button key={r} type="button"
                         onClick={() => {
@@ -342,14 +342,14 @@ export function AddInstructorModal({ open, onClose }: AddInstructorModalProps) {
                         style={roleVal === r
                           ? {
                               background: r === 'instructor'
-                                ? 'linear-gradient(135deg,#0057b8,#0041a3)'
-                                : 'linear-gradient(135deg,#7c3aed,#6d28d9)',
-                              color: 'white',
+                                ? 'var(--k-blue)'
+                                : 'var(--k-violet-fill)',
+                              color: '#fff',
                               boxShadow: r === 'instructor'
-                                ? '0 2px 10px rgba(0,87,184,0.38)'
-                                : '0 2px 10px rgba(124,58,237,0.38)',
+                                ? 'none'
+                                : 'none',
                             }
-                          : { color: 'rgba(255,255,255,0.32)' }
+                          : { color: 'var(--k-mute)' }
                         }
                       >
                         {r === 'instructor'
@@ -372,8 +372,8 @@ export function AddInstructorModal({ open, onClose }: AddInstructorModalProps) {
                             onClick={() => { setOrgError(null); setOrgId(o.id) }}
                             className="flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold transition-all"
                             style={active
-                              ? { background: 'rgba(47,107,255,0.14)', border: '1px solid rgba(47,107,255,0.45)', color: '#7FA8FF' }
-                              : { background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.08)', color: 'rgba(255,255,255,0.32)' }
+                              ? { background: 'var(--k-tint)', border: '1px solid var(--k-blue-line)', color: 'var(--k-link)' }
+                              : { background: 'var(--k-raise)', border: '1px solid var(--k-line)', color: 'var(--k-mute)' }
                             }>
                             <Building2 size={11} />{o.name}
                           </button>
@@ -384,7 +384,7 @@ export function AddInstructorModal({ open, onClose }: AddInstructorModalProps) {
                 )}
 
                 {/* Category chips */}
-                <DField label="Program Category *" error={errors.category?.message}>
+                <DField label="Program category *" error={errors.category?.message}>
                   <div className="flex flex-wrap gap-2">
                     {shownCats.map(({ value, label, color, Icon }) => {
                       const active = categoryVal === value
@@ -393,8 +393,8 @@ export function AddInstructorModal({ open, onClose }: AddInstructorModalProps) {
                           onClick={() => setValue('category', value as Values['category'], { shouldValidate: true })}
                           className="flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold transition-all"
                           style={active
-                            ? { background: `${color}18`, border: `1px solid ${color}45`, color }
-                            : { background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.08)', color: 'rgba(255,255,255,0.32)' }
+                            ? { background: `color-mix(in srgb, ${color} 9%, transparent)`, border: `1px solid color-mix(in srgb, ${color} 27%, transparent)`, color }
+                            : { background: 'var(--k-raise)', border: '1px solid var(--k-line)', color: 'var(--k-mute)' }
                           }
                         >
                           <Icon size={11} />{label}
@@ -405,10 +405,10 @@ export function AddInstructorModal({ open, onClose }: AddInstructorModalProps) {
                 </DField>
 
                 {/* Email */}
-                <DField label="Email Address *" error={errors.email?.message}>
+                <DField label="Email address *" error={errors.email?.message}>
                   <div className="relative">
                     <Mail size={13} className="absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
-                      style={{ color: 'rgba(255,255,255,0.22)' }} />
+                      style={{ color: 'var(--k-mute)' }} />
                     <input {...register('email')} type="email" placeholder="jane@example.com"
                       className={`${inpBase} pl-9`} style={inpStyle} />
                   </div>
@@ -418,11 +418,11 @@ export function AddInstructorModal({ open, onClose }: AddInstructorModalProps) {
                 <DField label="Gmail for Google Meet (optional)" error={errors.meetEmail?.message}>
                   <div className="relative">
                     <Mail size={13} className="absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
-                      style={{ color: 'rgba(255,255,255,0.22)' }} />
+                      style={{ color: 'var(--k-mute)' }} />
                     <input {...register('meetEmail')} type="email" placeholder="name@gmail.com"
                       className={`${inpBase} pl-9`} style={inpStyle} />
                   </div>
-                  <p className="mt-1 text-[11px]" style={{ color: meetEmailHint(meetEmailVal, emailVal).color }}>
+                  <p className="mt-1 text-xs" style={{ color: meetEmailHint(meetEmailVal, emailVal).color }}>
                     {meetEmailHint(meetEmailVal, emailVal).text}
                   </p>
                 </DField>
@@ -431,13 +431,13 @@ export function AddInstructorModal({ open, onClose }: AddInstructorModalProps) {
                 <DField label="Password *" error={errors.password?.message}>
                   <div className="relative">
                     <Lock size={13} className="absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
-                      style={{ color: 'rgba(255,255,255,0.22)' }} />
+                      style={{ color: 'var(--k-mute)' }} />
                     <input {...register('password')} type={showPw ? 'text' : 'password'}
                       placeholder="Min. 8 characters"
                       className={`${inpBase} pl-9 pr-9`} style={inpStyle} />
                     <button type="button" onClick={() => setShowPw(v => !v)}
                       className="absolute right-3 top-1/2 -translate-y-1/2 transition-opacity hover:opacity-70"
-                      style={{ color: 'rgba(255,255,255,0.32)' }}>
+                      style={{ color: 'var(--k-mute)' }}>
                       {showPw ? <EyeOff size={13} /> : <Eye size={13} />}
                     </button>
                   </div>
@@ -452,17 +452,17 @@ export function AddInstructorModal({ open, onClose }: AddInstructorModalProps) {
                 {(me?.role === 'admin' || me?.role === 'super_admin') && roleVal === 'instructor' && (
                   <label
                     className="flex items-start gap-3 rounded-xl px-3 py-3 cursor-pointer transition-colors"
-                    style={{ background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.08)' }}>
+                    style={{ background: 'var(--k-card)', border: '1px solid var(--k-line)' }}>
                     <input
                       type="checkbox"
                       {...register('sharedAcrossOrgs')}
-                      className="mt-0.5 h-4 w-4 flex-shrink-0 cursor-pointer accent-[var(--color-primary,#0057B8)]"
+                      className="mt-0.5 h-4 w-4 flex-shrink-0 cursor-pointer accent-k-blue"
                     />
                     <span className="min-w-0">
-                      <span className="block text-[13px] font-semibold" style={{ color: 'rgba(255,255,255,0.88)' }}>
+                      <span className="block text-[13px] font-semibold" style={{ color: 'var(--k-ink)' }}>
                         Available to both organizations
                       </span>
-                      <span className="mt-0.5 block text-[11px] leading-relaxed" style={{ color: 'rgba(255,255,255,0.45)' }}>
+                      <span className="mt-0.5 block text-xs leading-relaxed" style={{ color: 'var(--k-mute)' }}>
                         Both academies can see this instructor and schedule classes for them.
                         This account still belongs to the academy creating it.
                       </span>
@@ -474,7 +474,7 @@ export function AddInstructorModal({ open, onClose }: AddInstructorModalProps) {
                 <DField label="Headline" error={errors.headline?.message}>
                   <div className="relative">
                     <FileText size={13} className="absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
-                      style={{ color: 'rgba(255,255,255,0.22)' }} />
+                      style={{ color: 'var(--k-mute)' }} />
                     <input {...register('headline')} placeholder="e.g. Senior Trader & Educator"
                       className={`${inpBase} pl-9`} style={inpStyle} />
                   </div>
@@ -489,19 +489,19 @@ export function AddInstructorModal({ open, onClose }: AddInstructorModalProps) {
                 {/* Actions */}
                 <div className="flex items-center justify-end gap-3 pt-1">
                   <button type="button" onClick={handleClose} disabled={isSubmitting}
-                    className="rounded-xl px-4 py-2.5 text-sm font-medium transition-colors hover:bg-white/5 disabled:opacity-50"
-                    style={{ color: 'rgba(255,255,255,0.45)' }}>
+                    className="rounded-xl px-4 py-2.5 text-sm font-medium transition-colors hover:bg-k-raise disabled:opacity-50"
+                    style={{ color: 'var(--k-mute)' }}>
                     Cancel
                   </button>
                   <motion.button
                     type="submit" disabled={isSubmitting}
-                    whileHover={{ y: -1, boxShadow: '0 6px 20px rgba(0,87,184,0.38)' }}
+                    whileHover={{ y: -1, boxShadow: 'none' }}
                     whileTap={{ scale: 0.98 }}
                     className="flex items-center gap-2 rounded-xl px-5 py-2.5 text-sm font-semibold text-white disabled:opacity-60"
-                    style={{ background: 'linear-gradient(135deg,#0057b8,#003d80)' }}>
+                    style={{ background: 'var(--k-blue)' }}>
                     {isSubmitting
                       ? <><Spinner size={14} variant="white" />{uploading ? 'Uploading…' : 'Creating…'}</>
-                      : <>Create Instructor</>}
+                      : <>Add the instructor</>}
                   </motion.button>
                 </div>
               </form>

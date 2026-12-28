@@ -20,8 +20,8 @@ import { copyText } from '@/lib/shareLink'
 import { useBackdropClose } from '@/hooks/useBackdropClose'
 
 /* The Backup colour: urgent, and apart from the green Join and the blue actions. */
-export const BACKUP_RED = '#F43F5E'
-const muted = { color: 'rgba(255,255,255,0.45)' } as const
+export const BACKUP_RED = 'var(--k-red)'
+const muted = { color: 'var(--k-mute)' } as const
 
 export function BackupLinkModal({ live, onClose }: { live: LiveClass; onClose: () => void }) {
   const backdrop = useBackdropClose(onClose)
@@ -66,7 +66,7 @@ export function BackupLinkModal({ live, onClose }: { live: LiveClass; onClose: (
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4" {...backdrop}>
+    <div className="k-sheet k-pop fixed inset-0 z-50 flex items-center justify-center p-4" role="dialog" aria-modal="true" {...backdrop}>
       <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" />
       <motion.div
         initial={{ opacity: 0, scale: 0.95, y: 8 }}
@@ -75,22 +75,22 @@ export function BackupLinkModal({ live, onClose }: { live: LiveClass; onClose: (
         transition={{ duration: 0.18 }}
         role="dialog" aria-modal="true" aria-labelledby="backup-link-title"
         className="relative w-full max-w-md overflow-hidden rounded-2xl border shadow-2xl"
-        style={{ background: '#141414', borderColor: 'rgba(255,255,255,0.08)' }}
+        style={{ background: 'var(--k-card)', borderColor: 'var(--k-line)' }}
         onClick={e => e.stopPropagation()}>
 
         {/* Header */}
-        <div className="flex items-center justify-between px-5 pb-4 pt-5" style={{ borderBottom: '1px solid rgba(255,255,255,0.06)' }}>
+        <div className="flex items-center justify-between px-5 pb-4 pt-5" style={{ borderBottom: '1px solid var(--k-line)' }}>
           <div className="flex min-w-0 items-center gap-2.5">
-            <div className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-lg" style={{ background: 'rgba(244,63,94,0.14)' }}>
+            <div className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-lg" style={{ background: 'var(--k-red-bg)' }}>
               <LifeBuoy size={15} style={{ color: BACKUP_RED }} />
             </div>
             <div className="min-w-0">
-              <h2 id="backup-link-title" className="text-sm font-semibold text-white">Backup link</h2>
-              <p className="mt-0.5 truncate text-[11px]" style={muted}>{live.title} · {when}</p>
+              <h2 id="backup-link-title" className="text-sm font-semibold text-k-ink">Backup link</h2>
+              <p className="mt-0.5 truncate text-xs" style={muted}>{live.title} · {when}</p>
             </div>
           </div>
           <button onClick={onClose} aria-label="Close"
-            className="flex h-7 w-7 items-center justify-center rounded-lg transition-colors hover:bg-white/10" style={muted}>
+            className="flex h-8 w-8 max-md:h-11 max-md:w-11 items-center justify-center rounded-lg transition-colors hover:bg-k-raise" style={muted}>
             <X size={14} />
           </button>
         </div>
@@ -103,15 +103,15 @@ export function BackupLinkModal({ live, onClose }: { live: LiveClass; onClose: (
             <Done done={done} info={info} copied={copied} onCopy={() => copy(done.url)} />
           ) : info && (
             <>
-              <p className="text-xs leading-relaxed" style={{ color: 'rgba(255,255,255,0.6)' }}>
+              <p className="text-xs leading-relaxed" style={{ color: 'var(--k-ink2)' }}>
                 Instructor can&apos;t get into the class? Move it to a new room. Students who press
-                <b className="text-white"> Join</b> go straight to the new link — on the website and here.
+                <b className="text-k-ink"> Join</b> go straight to the new link — on the website and here.
               </p>
-              <div className="rounded-xl px-3 py-2.5 text-xs" style={{ background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.07)' }}>
+              <div className="rounded-xl px-3 py-2.5 text-xs" style={{ background: 'var(--k-card)', border: '1px solid var(--k-line)' }}>
                 <span style={muted}>Room now: </span>
-                <span className="text-white">{roomLabel(info)}</span>
+                <span className="text-k-ink">{roomLabel(info)}</span>
                 {info.backupLink && (
-                  <span className="mt-1 block" style={{ color: '#FDA4AF' }}>
+                  <span className="mt-1 block" style={{ color: 'var(--k-red)' }}>
                     Already on a backup link since {new Date(info.backupLink.at).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', timeZone: zoneOf(live.organizationSlug) })} — you can switch again.
                   </span>
                 )}
@@ -122,45 +122,45 @@ export function BackupLinkModal({ live, onClose }: { live: LiveClass; onClose: (
               ) : (
                 <>
                   {/* 1 — generate */}
-                  <div className="rounded-xl p-3.5" style={{ background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.08)' }}>
+                  <div className="rounded-xl p-3.5" style={{ background: 'var(--k-card)', border: '1px solid var(--k-line)' }}>
                     <div className="flex items-start gap-2.5">
-                      <Video size={15} className="mt-0.5 flex-shrink-0" style={{ color: '#93C5FD' }} />
+                      <Video size={15} className="mt-0.5 flex-shrink-0" style={{ color: 'var(--k-link)' }} />
                       <div className="min-w-0 flex-1">
-                        <p className="text-sm font-semibold text-white">Generate a new Google Meet link</p>
-                        <p className="mt-0.5 text-[11px] leading-relaxed" style={muted}>{hostLine(info)}</p>
+                        <p className="text-sm font-semibold text-k-ink">Generate a new Google Meet link</p>
+                        <p className="mt-0.5 text-xs leading-relaxed" style={muted}>{hostLine(info)}</p>
                       </div>
                     </div>
                     <button onClick={() => run('generate')} disabled={!!busy}
-                      className="mt-3 flex w-full items-center justify-center gap-1.5 rounded-lg px-3 py-2 text-xs font-bold text-white transition-opacity hover:opacity-90 disabled:opacity-50"
-                      style={{ background: BACKUP_RED }}>
+                      className="mt-3 flex w-full items-center justify-center gap-1.5 rounded-lg px-3 py-2 text-xs font-bold text-k-ink transition-opacity hover:opacity-90 disabled:opacity-50"
+                      style={{ background: 'var(--k-red-fill)' }}>
                       {busy === 'generate' ? <><Spinner size={12} /> Making the Meet…</> : <><Video size={12} /> Generate &amp; switch</>}
                     </button>
                   </div>
 
                   {/* 2 — paste */}
-                  <div className="rounded-xl p-3.5" style={{ background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.08)' }}>
+                  <div className="rounded-xl p-3.5" style={{ background: 'var(--k-card)', border: '1px solid var(--k-line)' }}>
                     <div className="flex items-start gap-2.5">
-                      <Link2 size={15} className="mt-0.5 flex-shrink-0" style={{ color: '#93C5FD' }} />
+                      <Link2 size={15} className="mt-0.5 flex-shrink-0" style={{ color: 'var(--k-link)' }} />
                       <div className="min-w-0 flex-1">
-                        <p className="text-sm font-semibold text-white">Paste a meeting link</p>
-                        <p className="mt-0.5 text-[11px]" style={muted}>A Google Meet, Zoom or Teams link you already have open.</p>
+                        <p className="text-sm font-semibold text-k-ink">Paste a meeting link</p>
+                        <p className="mt-0.5 text-xs" style={muted}>A Google Meet, Zoom or Teams link you already have open.</p>
                       </div>
                     </div>
                     <div className="mt-3 flex gap-2">
                       <input value={url} onChange={e => { setUrl(e.target.value); setError(null) }}
                         onKeyDown={e => { if (e.key === 'Enter' && url.trim()) void run('paste') }}
                         placeholder="https://meet.google.com/abc-defg-hij" aria-label="Meeting link"
-                        className="min-w-0 flex-1 rounded-lg border px-3 py-2 text-xs text-white outline-none placeholder:text-white/25 focus:border-rose-500/50"
-                        style={{ background: 'rgba(255,255,255,0.04)', borderColor: 'rgba(255,255,255,0.1)' }} />
+                        className="min-w-0 flex-1 rounded-lg border px-3 py-2 text-xs text-k-ink outline-none placeholder:text-k-mute focus:border-k-red-line"
+                        style={{ background: 'var(--k-card)', borderColor: 'var(--k-line)' }} />
                       <button onClick={() => run('paste')} disabled={!!busy || !url.trim()}
-                        className="flex flex-shrink-0 items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-bold text-white transition-opacity hover:opacity-90 disabled:opacity-40"
-                        style={{ background: BACKUP_RED }}>
+                        className="flex flex-shrink-0 items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-bold text-k-ink transition-opacity hover:opacity-90 disabled:opacity-40"
+                        style={{ background: 'var(--k-red-fill)' }}>
                         {busy === 'paste' ? <Spinner size={12} /> : <Link2 size={12} />}Use link
                       </button>
                     </div>
                   </div>
 
-                  <p className="text-[11px] leading-relaxed" style={muted}>
+                  <p className="text-xs leading-relaxed" style={muted}>
                     Booked students get a notice in the app{info.instructor ? `, and ${info.instructor.name} gets the new link by email` : ''}.
                     {info.current.type === 'internal' && ' The class moves from the in-app room to this link.'}
                   </p>
@@ -174,8 +174,8 @@ export function BackupLinkModal({ live, onClose }: { live: LiveClass; onClose: (
 
         <div className="flex justify-end px-5 pb-5">
           <button onClick={onClose}
-            className="rounded-lg px-4 py-2 text-xs font-medium transition-colors hover:bg-white/[0.06]"
-            style={{ color: done ? '#fff' : 'rgba(255,255,255,0.5)', background: done ? 'rgba(255,255,255,0.08)' : undefined }}>
+            className="rounded-lg px-4 py-2 text-xs font-medium transition-colors hover:bg-k-raise"
+            style={{ color: done ? 'var(--k-ink)' : 'var(--k-mute)', background: done ? 'var(--k-raise)' : undefined }}>
             {done ? 'Done' : 'Cancel'}
           </button>
         </div>
@@ -187,25 +187,25 @@ export function BackupLinkModal({ live, onClose }: { live: LiveClass; onClose: (
 function Done({ done, info, copied, onCopy }: { done: BackupLinkSwitched; info?: BackupLinkInfo; copied: boolean; onCopy: () => void }) {
   return (
     <div className="space-y-3">
-      <div className="flex items-center gap-2 text-sm font-semibold" style={{ color: '#34D399' }}>
+      <div className="flex items-center gap-2 text-sm font-semibold" style={{ color: 'var(--k-green)' }}>
         <CheckCircle2 size={16} /> Backup link is live
       </div>
-      <div className="flex items-center gap-2 rounded-xl px-3 py-2.5" style={{ background: 'rgba(52,211,153,0.08)', border: '1px solid rgba(52,211,153,0.2)' }}>
-        <a href={done.url} target="_blank" rel="noopener noreferrer" className="min-w-0 flex-1 truncate text-xs font-semibold text-white underline-offset-2 hover:underline">{done.url}</a>
+      <div className="flex items-center gap-2 rounded-xl px-3 py-2.5" style={{ background: 'var(--k-green-bg)', border: '1px solid var(--k-green-line)' }}>
+        <a href={done.url} target="_blank" rel="noopener noreferrer" className="min-w-0 flex-1 truncate text-xs font-semibold text-k-ink underline-offset-2 hover:underline">{done.url}</a>
         <button onClick={onCopy} aria-label="Copy link"
-          className="flex h-7 flex-shrink-0 items-center gap-1 rounded-lg px-2 text-[11px] font-semibold transition-colors hover:bg-white/10" style={{ color: '#34D399' }}>
+          className="flex h-7 flex-shrink-0 items-center gap-1 rounded-lg px-2 text-xs font-semibold transition-colors hover:bg-k-raise" style={{ color: 'var(--k-green)' }}>
           {copied ? <><Check size={12} />Copied</> : <><Copy size={12} />Copy</>}
         </button>
       </div>
-      <ul className="space-y-1 text-[11px]" style={{ color: 'rgba(255,255,255,0.6)' }}>
+      <ul className="space-y-1 text-xs" style={{ color: 'var(--k-ink2)' }}>
         <li>• Students who press Join now go to this link — website and admin.</li>
         <li>• Booked students were notified in the app.</li>
         {done.instructorEmailed && <li>• {info?.instructor?.name ?? 'The instructor'} was emailed the link.</li>}
         {done.mode === 'generated' && (done.cohost
-          ? <li>• Co-host: <b className="text-white">{done.cohost}</b> — they join with that Google account.</li>
+          ? <li>• Co-host: <b className="text-k-ink">{done.cohost}</b> — they join with that Google account.</li>
           : info?.instructor?.organizer
-            ? <li>• {info.instructor.name} hosts it on their own Google account{info.instructor.email ? <> (<b className="text-white">{info.instructor.email}</b>)</> : null}.</li>
-            : <li style={{ color: '#FBBF24' }}>• No co-host was set — send the instructor this link (Copy) so they can join.</li>)}
+            ? <li>• {info.instructor.name} hosts it on their own Google account{info.instructor.email ? <> (<b className="text-k-ink">{info.instructor.email}</b>)</> : null}.</li>
+            : <li style={{ color: 'var(--k-amber)' }}>• No co-host was set — send the instructor this link (Copy) so they can join.</li>)}
       </ul>
     </div>
   )
@@ -222,24 +222,24 @@ export function MovedToLinkPanel({ live, backHref, backLabel }: { live: LiveClas
       <Link href={backHref} className="mb-4 inline-flex items-center gap-1.5 text-xs font-semibold" style={muted}>
         <ChevronLeft size={14} />{backLabel}
       </Link>
-      <div className="rounded-2xl p-6 text-center" style={{ background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.08)' }}>
-        <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-2xl" style={{ background: 'rgba(244,63,94,0.14)' }}>
+      <div className="rounded-2xl p-6 text-center" style={{ background: 'var(--k-card)', border: '1px solid var(--k-line)' }}>
+        <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-2xl" style={{ background: 'var(--k-red-bg)' }}>
           <LifeBuoy size={22} style={{ color: BACKUP_RED }} />
         </div>
-        <h1 className="text-lg font-bold text-white">{live.backupLink ? 'This class moved to a backup link' : 'This class runs on a meeting link'}</h1>
+        <h1 className="text-lg font-bold text-k-ink">{live.backupLink ? 'This class moved to a backup link' : 'This class runs on a meeting link'}</h1>
         <p className="mt-1 text-sm" style={muted}>
           {live.title}{live.backupLink?.previousType === 'internal' ? ' — the in-app room is no longer used.' : ''}
         </p>
         {url ? (
           <a href={url} target="_blank" rel="noopener noreferrer" onClick={() => markInstructorJoined(live.id)}
             className="mt-5 inline-flex items-center gap-1.5 rounded-xl px-5 py-2.5 text-sm font-bold text-white transition-opacity hover:opacity-90"
-            style={{ background: 'linear-gradient(135deg,#22C55E,#16A34A)' }}>
+            style={{ background: 'var(--k-green-fill)' }}>
             <ExternalLink size={14} />Join the class
           </a>
         ) : (
-          <p className="mt-5 text-sm" style={{ color: '#FCA5A5' }}>No link is set yet — add one from Live Classes → Backup.</p>
+          <p className="mt-5 text-sm" style={{ color: 'var(--k-red)' }}>No link is set yet — add one from Live Classes → Backup.</p>
         )}
-        {url && <p className="mt-3 break-all text-[11px]" style={muted}>{url}</p>}
+        {url && <p className="mt-3 break-all text-xs" style={muted}>{url}</p>}
       </div>
     </div>
   )
@@ -248,7 +248,7 @@ export function MovedToLinkPanel({ live, backHref, backLabel }: { live: LiveClas
 function Problem({ text }: { text: string }) {
   return (
     <div className="flex items-start gap-2 rounded-xl px-3 py-2.5 text-xs" role="alert"
-      style={{ background: 'rgba(239,68,68,0.08)', border: '1px solid rgba(239,68,68,0.2)', color: '#FCA5A5' }}>
+      style={{ background: 'var(--k-red-bg)', border: '1px solid var(--k-red-line)', color: 'var(--k-red)' }}>
       <AlertCircle size={13} className="mt-0.5 flex-shrink-0" />{text}
     </div>
   )

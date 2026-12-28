@@ -27,27 +27,27 @@ export function WalletCard() {
       <motion.div
         initial={{ opacity: 0, y: 12 }}
         animate={{ opacity: 1, y: 0 }}
-        whileHover={{ y: -3, boxShadow: '0 16px 48px rgba(0,0,0,0.35), 0 0 0 1px rgba(255,255,255,0.07)' }}
+        whileHover={{ y: -3, boxShadow: '0 16px 48px var(--k-line), 0 0 0 1px var(--k-line)' }}
         className="rounded-2xl p-5"
-        style={{ background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.07)' }}>
+        style={{ background: 'var(--k-card)', border: '1px solid var(--k-line)' }}>
         <div className="flex items-start justify-between gap-3">
           <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl" style={{ background: '#0057b818', border: '1px solid #0057b828' }}>
-              <WalletCards size={18} style={{ color: '#60A5FA' }} strokeWidth={1.8} />
+            <div className="flex h-10 w-10 items-center justify-center rounded-xl" style={{ background: 'var(--k-tint)', border: '1px solid var(--k-blue-line)' }}>
+              <WalletCards size={18} style={{ color: 'var(--k-link)' }} strokeWidth={1.8} />
             </div>
             <div>
-              <p className="text-xs" style={{ color: 'rgba(255,255,255,0.4)' }}>My wallet · {String(label).toLowerCase()}</p>
-              <p className="text-2xl font-bold tracking-tight tabular-nums text-white">{w.status === 'paused' ? '—' : money(Number(figure), c)}</p>
+              <p className="text-xs" style={{ color: 'var(--k-mute)' }}>My wallet · {String(label).toLowerCase()}</p>
+              <p className="text-2xl font-bold tracking-tight tabular-nums text-k-ink">{w.status === 'paused' ? '—' : money(Number(figure), c)}</p>
             </div>
           </div>
-          <ArrowUpRight size={16} style={{ color: 'rgba(255,255,255,0.4)' }} />
+          <ArrowUpRight size={16} style={{ color: 'var(--k-mute)' }} />
         </div>
         <div className="mt-3 grid grid-cols-3 gap-2 text-xs">
-          <div><p style={{ color: 'rgba(255,255,255,0.4)' }}>Credited</p><p className="font-semibold tabular-nums" style={{ color: '#4ADE80' }}>+{money(w.totals.credited, c)}</p></div>
-          <div><p style={{ color: 'rgba(255,255,255,0.4)' }}>Deducted</p><p className="font-semibold tabular-nums" style={{ color: '#F87171' }}>−{money(w.totals.deducted, c)}</p></div>
-          <div><p style={{ color: 'rgba(255,255,255,0.4)' }}>Paid</p><p className="font-semibold tabular-nums text-white">{money(w.totals.paid, c)}</p></div>
+          <div><p style={{ color: 'var(--k-mute)' }}>Credited</p><p className="font-semibold tabular-nums" style={{ color: 'var(--k-green)' }}>+{money(w.totals.credited, c)}</p></div>
+          <div><p style={{ color: 'var(--k-mute)' }}>Deducted</p><p className="font-semibold tabular-nums" style={{ color: 'var(--k-red)' }}>−{money(w.totals.deducted, c)}</p></div>
+          <div><p style={{ color: 'var(--k-mute)' }}>Paid</p><p className="font-semibold tabular-nums text-k-ink">{money(w.totals.paid, c)}</p></div>
         </div>
-        {lost > 0 && <p className="mt-2 text-xs" style={{ color: '#F87171' }}>{lost} day{lost === 1 ? '' : 's'} of pay lost this month — see why</p>}
+        {lost > 0 && <p className="mt-2 text-xs" style={{ color: 'var(--k-red)' }}>{lost} day{lost === 1 ? '' : 's'} of pay lost this month — see why</p>}
       </motion.div>
     </Link>
   )

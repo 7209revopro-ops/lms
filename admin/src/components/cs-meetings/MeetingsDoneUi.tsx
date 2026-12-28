@@ -12,224 +12,121 @@
        went, and Converted: an approved course payment linked to it, or naming
        its mentor as who held it, after it.
 ───────────────────────────────────────────────────────────── */
-import { useMemo, useState } from 'react'
-import { CalendarCheck, Download, Loader2, Search } from 'lucide-react'
+import { useState } from 'react'
+import { Loader2 } from 'lucide-react'
 import { csError, useMeetingCommissions, useMeetingsDone, type CommissionRow, type MeetingDoneRow } from '@/lib/api/csMeetings'
-import { StageBadge, field, muted, when } from './MeetingRequestsUi'
+import { StatTile } from '@/components/ui/pageParts'
+import { DataGrid, KEmpty, KSearch, KSelect, KStatus, type GridColumn, type KTone } from '@/components/kit'
+import { STAGE_LABEL, StageBadge, dubaiAt, when } from './MeetingRequestsUi'
 
 export type Days = { from: string; to: string }
-const PER_PAGE = 25
-const aed = (n: number) => `AED ${Number(n || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
-const day = (iso?: string) => (iso ? new Date(iso).toLocaleDateString('en-GB', { timeZone: 'Asia/Dubai', day: 'numeric', month: 'short', year: 'numeric' }) : '—')
-const panel = { background: 'rgba(255,255,255,0.02)', border: '1px solid rgba(255,255,255,0.07)' }
-const select = 'rounded-lg border border-white/10 bg-transparent px-3 py-2 text-sm text-white outline-none'
-const STATUS: Record<string, [string, string, string]> = {
-  accrued: ['Earned', 'rgba(251,191,36,0.14)', '#FBBF24'],
-  pooled: ['Earned', 'rgba(251,191,36,0.14)', '#FBBF24'],
-  released: ['Released', 'rgba(56,189,248,0.14)', '#7DD3FC'],
-  paid: ['Paid', 'rgba(52,211,153,0.15)', '#34D399'],
-  cancelled: ['Reversed', 'rgba(255,255,255,0.07)', 'rgba(255,255,255,0.5)'],
-}
+const amount = (n?: number) => Number(n || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+const aed = (n: number) => `AED ${amount(n)}`
+const day = (iso?: string) => (iso ? new Date(iso).toLocaleDateString('en-GB', { timeZone: 'Asia/Dubai', day: 'numeric', month: 'short', year: 'numeric' }) : '')
+const STATUS: Record<string, [string, KTone]> = { accrued: ['Earned', 'amber'], pooled: ['Earned', 'amber'], released: ['Released', 'blue'], paid: ['Paid', 'green'], cancelled: ['Reversed', 'grey'] }
 const statusLabel = (s: string) => STATUS[s]?.[0] ?? s
+const stageLabel = (s?: string) => (s ? STAGE_LABEL[s] ?? s : '')
+const dash = <span className="text-k-mute">—</span>
+const Busy = () => <Loader2 size={16} aria-label="Loading" className="animate-spin text-k-mute" />
 
-function download(name: string, head: string[], rows: unknown[][]) {
-  const cell = (v: unknown) => `"${String(v ?? '').replace(/"/g, '""')}"`
-  const blob = new Blob(['﻿' + [head, ...rows].map(r => r.map(cell).join(',')).join('\n')], { type: 'text/csv;charset=utf-8' })
-  const a = document.createElement('a')
-  a.href = URL.createObjectURL(blob); a.download = name; a.click(); URL.revokeObjectURL(a.href)
-}
-
-function Pager({ page, pages, onPage }: { page: number; pages: number; onPage: (p: number) => void }) {
-  if (pages <= 1) return null
-  const btn = 'rounded-lg px-3 py-1.5 text-xs disabled:opacity-30'
-  return (
-    <div className="flex items-center justify-end gap-2 text-xs" style={muted}>
-      <button type="button" className={btn} style={{ background: 'rgba(255,255,255,0.05)' }} disabled={page <= 1} onClick={() => onPage(page - 1)}>Previous</button>
-      Page {page} of {pages}
-      <button type="button" className={btn} style={{ background: 'rgba(255,255,255,0.05)' }} disabled={page >= pages} onClick={() => onPage(page + 1)}>Next</button>
-    </div>
-  )
-}
-const Notice = ({ children, tone = 'muted' }: { children: React.ReactNode; tone?: 'muted' | 'warn' }) => (
-  <p className="rounded-xl px-4 py-8 text-center text-sm" style={tone === 'warn' ? { color: '#FBBF24', background: 'rgba(245,158,11,0.08)', border: '1px solid rgba(245,158,11,0.3)' } : { ...panel, ...muted }}>{children}</p>
-)
-const Loading = () => <p className="flex items-center justify-center gap-2 py-12 text-sm" style={muted}><Loader2 size={16} className="animate-spin" />Loading…</p>
+const COMMISSION: GridColumn<CommissionRow>[] = [
+  { id: 'student', header: 'Student', main: true, width: 190, value: r => r.student.name || 'Student' },
+  { id: 'raised', header: 'Payment raised', type: 'date', width: 150, value: r => dubaiAt(r.requested_at), text: r => day(r.requested_at) },
+  { id: 'course', header: 'Course', width: 150, value: r => r.course },
+  { id: 'paid', header: 'Paid (AED)', type: 'number', width: 135, value: r => r.paid_aed, text: r => amount(r.paid_aed) },
+  { id: 'mentor', header: 'Mentor', width: 170, value: r => r.mentor.name },
+  { id: 'commission', header: 'Commission (AED)', type: 'number', width: 170, value: r => r.commission_aed, text: r => amount(r.commission_aed), cell: r => <b>{amount(r.commission_aed)}</b> },
+  { id: 'pct', header: 'Percent', type: 'number', width: 105, value: r => r.pct, text: r => `${r.pct}%` },
+  { id: 'status', header: 'Status', width: 120, value: r => statusLabel(r.status), cell: r => <KStatus tone={STATUS[r.status]?.[1] ?? 'grey'}>{statusLabel(r.status)}</KStatus> },
+  { id: 'meeting', header: 'The meeting', type: 'date', width: 185, value: r => dubaiAt(r.meeting?.starts_at), text: r => (r.meeting ? when(r.meeting.starts_at) : '') },
+  { id: 'how', header: 'Meeting found', width: 230, value: r => (!r.meeting ? 'Not booked on the Mentor Calendar' : r.meeting.how === 'calendar' ? 'From the Mentor Calendar' : 'Named on the payment'),
+    cell: r => (r.meeting?.how === 'calendar' ? <span title="The request names no meeting: this is the mentor's last Mentor Calendar meeting with the student before the payment">From the Mentor Calendar</span> : r.meeting ? 'Named on the payment' : <span className="text-k-mute">Not booked on the Mentor Calendar</span>) },
+  { id: 'stage', header: 'How it went', width: 170, value: r => stageLabel(r.meeting?.stage), cell: r => (r.meeting?.stage ? <StageBadge stage={r.meeting.stage} /> : dash) },
+  { id: 'payment', header: 'Payment status', width: 150, value: r => (r.payment_status ? r.payment_status.charAt(0) + r.payment_status.slice(1).toLowerCase() : ''),
+    cell: r => (r.payment_status ? <span className={r.payment_status === 'APPROVED' ? undefined : 'font-semibold text-k-red'}>{r.payment_status.charAt(0) + r.payment_status.slice(1).toLowerCase()}</span> : dash) },
+  { id: 'code', header: 'Student code', width: 140, value: r => r.student.code },
+  { id: 'ref', header: 'Payment ref', width: 150, value: r => r.txn_id },
+]
+const NO_COMMISSION: CommissionRow[] = [], NO_MEETINGS: MeetingDoneRow[] = []
 
 export function MeetingCommissionTab({ days }: { days: Days }) {
   const [mentor, setMentor] = useState('all')
   const [search, setSearch] = useState('')
-  const [page, setPage] = useState(1)
-  const { data, isLoading, isFetching, error } = useMeetingCommissions(days, mentor)
-  const needle = search.trim().toLowerCase()
-  const rows = useMemo(() => (data?.rows ?? []).filter(r => !needle
-    || [r.student.name, r.student.code, r.course, r.mentor.name, r.txn_id].some(v => String(v ?? '').toLowerCase().includes(needle))), [data, needle])
-  const pages = Math.max(1, Math.ceil(rows.length / PER_PAGE))
-  const shown = rows.slice((Math.min(page, pages) - 1) * PER_PAGE, Math.min(page, pages) * PER_PAGE)
-  const meetingText = (r: CommissionRow) => (r.meeting ? `${when(r.meeting.starts_at)}${r.meeting.how === 'calendar' ? ' (from the Mentor Calendar)' : ''}` : 'Not booked on the Mentor Calendar')
-  const exportCsv = () => download(`meeting-commission-${days.from}-to-${days.to}.csv`,
-    ['Payment raised', 'Student', 'Code', 'Course', 'Paid (AED)', 'Mentor', '%', 'Commission (AED)', 'Commission status', 'Meeting', 'Meeting stage', 'Payment ref'],
-    rows.map(r => [day(r.requested_at), r.student.name, r.student.code, r.course, r.paid_aed, r.mentor.name, r.pct, r.commission_aed, statusLabel(r.status), meetingText(r), r.meeting?.stage ?? '', r.txn_id]))
-
+  const { data, isLoading, isFetching, error, refetch } = useMeetingCommissions(days, mentor)
   return (
-    <div className="space-y-3">
-      <div className="flex flex-wrap items-center gap-2">
-        {data?.sees !== 'own' && (data?.mentors?.length ?? 0) > 0 && (
-          <select className={select} value={mentor} onChange={e => { setMentor(e.target.value); setPage(1) }} aria-label="Mentor" style={{ colorScheme: 'dark' }}>
-            <option value="all">Every mentor</option>
-            {data!.mentors.map(m => <option key={m.id} value={m.id}>{m.name}</option>)}
-          </select>
-        )}
-        <div className="relative">
-          <Search size={14} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2" style={muted} />
-          <input className={`${field} w-60 pl-8`} placeholder="Student, code, course, mentor" value={search} onChange={e => { setSearch(e.target.value); setPage(1) }} />
-        </div>
-        <div className="flex-1" />
-        <button type="button" disabled={!rows.length} onClick={exportCsv} className="inline-flex items-center gap-1.5 rounded-lg border border-white/10 px-3 py-2 text-sm text-white/80 disabled:opacity-40"><Download size={14} />Export</button>
-      </div>
-
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-4">
       {data?.totals && (
-        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-          <div className="rounded-xl p-3" style={panel}><p className="text-xs" style={muted}>Meetings that earned commission</p><p className="text-lg font-semibold text-white">{data.totals.count}</p></div>
-          <div className="rounded-xl p-3" style={panel}><p className="text-xs" style={muted}>Commission</p><p className="text-lg font-semibold text-white">{aed(data.totals.aed)}</p></div>
-          {Object.entries(data.totals.by_status ?? {}).map(([s, v]) => (
-            <div key={s} className="rounded-xl p-3" style={panel}><p className="text-xs" style={muted}>{statusLabel(s)}</p><p className="text-lg font-semibold text-white">{aed(v)}</p></div>
-          ))}
+        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+          <StatTile label="Meetings that earned commission" value={data.totals.count} />
+          <StatTile label="Commission" value={aed(data.totals.aed)} />
+          {Object.entries(data.totals.by_status ?? {}).map(([s, v]) => <StatTile key={s} label={statusLabel(s)} value={aed(v)} />)}
         </div>
       )}
-
-      <p className="flex items-center gap-2 text-xs" style={muted}>
-        <CalendarCheck size={13} />
-        The Meeting mentor's commission on each course payment raised in these days{data?.sees === 'own' ? ' — yours' : data?.sees === 'team' ? ' — your team’s' : ''}. Reversed ones are listed but not counted.
-        {isFetching && !isLoading && <Loader2 size={12} className="animate-spin" />}
-      </p>
-
-      {isLoading ? <Loading />
-        : error ? <Notice tone="warn">{csError(error, 'Could not load the commission')}</Notice>
-        : !rows.length ? <Notice>No Meeting mentor commission for these days.</Notice>
-        : (
-          <>
-            <div className="overflow-x-auto rounded-xl" style={panel}>
-              <table className="w-full min-w-[860px] text-sm">
-                <thead className="text-left text-[11px] uppercase tracking-wide" style={muted}>
-                  <tr>{['Payment', 'Student', 'Course', 'Paid', 'Mentor', 'Commission', 'Status', 'The meeting'].map((h, i) => <th key={h} className={`px-3 py-2 font-semibold ${i === 3 || i === 5 ? 'text-right' : ''}`}>{h}</th>)}</tr>
-                </thead>
-                <tbody>
-                  {shown.map(r => {
-                    const st = STATUS[r.status] ?? STATUS['cancelled']!
-                    return (
-                      <tr key={r.id} className="border-t border-white/5 align-top text-white/85">
-                        <td className="whitespace-nowrap px-3 py-2">{day(r.requested_at)}<div className="font-mono text-xs" style={muted}>{r.txn_id}</div></td>
-                        <td className="px-3 py-2"><span className="font-semibold text-white">{r.student.name || 'Student'}</span><div className="font-mono text-xs" style={muted}>{r.student.code}</div></td>
-                        <td className="px-3 py-2">{r.course || '—'}</td>
-                        <td className="whitespace-nowrap px-3 py-2 text-right">{aed(r.paid_aed)}{r.payment_status && r.payment_status !== 'APPROVED' && <div className="text-xs text-rose-400">{r.payment_status.toLowerCase()}</div>}</td>
-                        <td className="px-3 py-2">{r.mentor.name}</td>
-                        <td className="whitespace-nowrap px-3 py-2 text-right font-semibold text-white">{aed(r.commission_aed)}<div className="text-xs font-normal" style={muted}>{r.pct}%</div></td>
-                        <td className="px-3 py-2"><span className="whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-semibold" style={{ background: st[1], color: st[2] }}>{statusLabel(r.status)}</span></td>
-                        <td className="px-3 py-2">
-                          {r.meeting ? (
-                            <>
-                              <div className="whitespace-nowrap">{when(r.meeting.starts_at)}</div>
-                              <div className="mt-0.5 flex flex-wrap items-center gap-1 text-xs" style={muted}>
-                                {r.meeting.stage && <StageBadge stage={r.meeting.stage} />}
-                                {r.meeting.how === 'calendar' && <span title="The request names no meeting — the mentor's last Mentor Calendar meeting with the student before the payment">from the calendar</span>}
-                              </div>
-                            </>
-                          ) : <span className="text-xs" style={muted}>Not booked on the Mentor Calendar</span>}
-                        </td>
-                      </tr>
-                    )
-                  })}
-                </tbody>
-              </table>
-            </div>
-            <Pager page={Math.min(page, pages)} pages={pages} onPage={setPage} />
-          </>
+      <p className="text-k-mute">What the mentor who held the meeting earns from each course payment raised in these days{data?.sees === 'own' ? ': yours' : data?.sees === 'team' ? ': your team’s' : ''}. Reversed ones are listed but not counted.</p>
+      <div className="flex flex-wrap items-center gap-2.5">
+        <KSearch label="Student, code, course or mentor" value={search} onChange={setSearch} className="w-full sm:w-72" />
+        {data?.sees !== 'own' && (data?.mentors?.length ?? 0) > 0 && (
+          <KSelect aria-label="Mentor" value={mentor} onChange={e => setMentor(e.target.value)} className="w-auto max-w-full">
+            <option value="all">Every mentor</option>
+            {data!.mentors.map(m => <option key={m.id} value={m.id}>{m.name}</option>)}
+          </KSelect>
         )}
+        {isFetching && !isLoading && <Busy />}
+      </div>
+      <DataGrid id="meeting-commission" label="Meeting commission" rows={data?.rows ?? NO_COMMISSION} columns={COMMISSION} rowId={r => r.id} search={search}
+        loading={isLoading} error={error ? csError(error, 'The commission could not be loaded.') : undefined} onRetry={() => void refetch()}
+        exportName={`meeting-commission-${days.from}-to-${days.to}`} empty={<KEmpty title="No meeting commission" body="Nothing was earned from meetings in these days." />} />
     </div>
   )
 }
 
-const MEETING_STATUSES: Array<[string, string]> = [['held', 'Held (done + waiting)'], ['done', 'Done'], ['waiting', 'Waiting for the mentor'], ['converted', 'Converted'], ['upcoming', 'Upcoming'], ['cancelled', 'Cancelled'], ['all', 'All']]
-const MEETING_STATUS_TEXT: Record<string, string> = { done: 'Done', waiting: 'Waiting for the mentor', upcoming: 'Upcoming', cancelled: 'Cancelled' }
+const MEETING_STATUSES: Array<[string, string]> = [['held', 'Held (done and waiting)'], ['done', 'Done'], ['waiting', 'Waiting for the mentor'], ['converted', 'Converted'], ['upcoming', 'Upcoming'], ['cancelled', 'Cancelled'], ['all', 'All']]
+const MEETING_STATUS: Record<string, [string, KTone]> = { done: ['Done', 'green'], waiting: ['Waiting for the mentor', 'amber'], upcoming: ['Upcoming', 'blue'], cancelled: ['Cancelled', 'red'] }
+const cancelReason = (r: MeetingDoneRow) => (r.status === 'cancelled' ? r.cs_status?.reason || r.cancel_reason : '')
+
+const MEETINGS: GridColumn<MeetingDoneRow>[] = [
+  { id: 'student', header: 'Student', main: true, width: 190, value: r => r.student?.name || r.attendee },
+  { id: 'when', header: 'When', type: 'date', width: 185, value: r => dubaiAt(r.starts_at), text: r => when(r.starts_at) },
+  { id: 'mentor', header: 'Mentor', width: 170, value: r => r.mentor.name },
+  { id: 'status', header: 'Status', width: 205, value: r => MEETING_STATUS[r.status]?.[0] ?? r.status, cell: r => <KStatus tone={MEETING_STATUS[r.status]?.[1] ?? 'grey'}>{MEETING_STATUS[r.status]?.[0] ?? r.status}</KStatus> },
+  { id: 'stage', header: 'How it went', width: 180, value: r => stageLabel(r.stage), cell: r => (r.stage ? <StageBadge stage={r.stage} title={r.summary} /> : dash) },
+  { id: 'converted', header: 'Converted', width: 130, value: r => (r.converted ? 'Converted' : ''), cell: r => (r.converted ? <KStatus tone="green">Converted</KStatus> : dash) },
+  { id: 'payment', header: 'Payment (AED)', type: 'number', width: 150, value: r => r.payment?.aed, text: r => (r.payment ? amount(r.payment.aed) : '') },
+  { id: 'product', header: 'Paid for', width: 150, value: r => r.payment?.product },
+  { id: 'approved', header: 'Payment status', width: 150, value: r => (r.payment ? r.payment.status.charAt(0).toUpperCase() + r.payment.status.slice(1) : '') },
+  { id: 'recording', header: 'Recording', width: 125, value: r => (r.recording_url ? 'Recorded' : ''), cell: r => (r.recording_url ? <a href={r.recording_url} target="_blank" rel="noopener noreferrer" className="font-semibold text-k-link hover:underline max-sm:inline-flex max-sm:min-h-11 max-sm:items-center">Watch</a> : dash) },
+  { id: 'cs', header: 'CS', width: 160, value: r => r.student?.cs },
+  { id: 'code', header: 'Student code', width: 140, value: r => r.student?.code },
+  { id: 'title', header: 'Meeting', width: 220, value: r => r.title },
+  { id: 'reason', header: 'Why cancelled', width: 220, value: cancelReason, cell: r => (cancelReason(r) ? <span title={cancelReason(r)}>{cancelReason(r)}</span> : dash) },
+]
 
 /** A Chief: the team's student meetings, how each went, and Converted. */
 export function TeamMeetingsTab({ days }: { days: Days }) {
   const [status, setStatus] = useState('held')
   const [mentor, setMentor] = useState('all')
   const [search, setSearch] = useState('')
-  const [page, setPage] = useState(1)
-  const { data, isLoading, isFetching, error } = useMeetingsDone({ ...days, status, mentor }, true)
-  const needle = search.trim().toLowerCase()
-  const rows = useMemo(() => (data?.rows ?? []).filter(r => !needle
-    || [r.student?.name, r.student?.code, r.attendee, r.title, r.mentor.name, r.student?.cs].some(v => String(v ?? '').toLowerCase().includes(needle))), [data, needle])
-  const pages = Math.max(1, Math.ceil(rows.length / PER_PAGE))
-  const shown = rows.slice((Math.min(page, pages) - 1) * PER_PAGE, Math.min(page, pages) * PER_PAGE)
-  const converted = rows.filter(r => r.converted).length
-  const exportCsv = () => download(`meetings-${days.from}-to-${days.to}.csv`,
-    ['Meeting', 'Student', 'Code', 'CS', 'Mentor', 'Status', 'How it went', 'Converted', 'Payment (AED)'],
-    rows.map((r: MeetingDoneRow) => [when(r.starts_at), r.student?.name ?? r.attendee, r.student?.code ?? '', r.student?.cs ?? '', r.mentor.name, MEETING_STATUS_TEXT[r.status] ?? r.status, r.stage, r.converted ? 'Yes' : '', r.payment?.aed ?? '']))
-  const pick = (set: (v: string) => void) => (e: React.ChangeEvent<HTMLSelectElement>) => { set(e.target.value); setPage(1) }
-
+  const { data, isLoading, isFetching, error, refetch } = useMeetingsDone({ ...days, status, mentor }, true)
+  const rows = data?.rows ?? NO_MEETINGS, converted = rows.filter(r => r.converted).length
   return (
-    <div className="space-y-3">
-      <div className="flex flex-wrap items-center gap-2">
-        <select className={select} value={status} onChange={pick(setStatus)} aria-label="Status" style={{ colorScheme: 'dark' }}>
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-4">
+      <div className="flex flex-wrap items-center gap-2.5">
+        <KSearch label="Student, code, mentor or CS" value={search} onChange={setSearch} className="w-full sm:w-72" />
+        <KSelect aria-label="Status" value={status} onChange={e => setStatus(e.target.value)} className="w-auto max-w-full">
           {MEETING_STATUSES.map(([k, l]) => <option key={k} value={k}>{l}</option>)}
-        </select>
+        </KSelect>
         {(data?.mentors?.length ?? 0) > 1 && (
-          <select className={select} value={mentor} onChange={pick(setMentor)} aria-label="Mentor" style={{ colorScheme: 'dark' }}>
+          <KSelect aria-label="Mentor" value={mentor} onChange={e => setMentor(e.target.value)} className="w-auto max-w-full">
             <option value="all">Every mentor</option>
             {data!.mentors.map(m => <option key={m.email} value={m.email}>{m.name}</option>)}
-          </select>
+          </KSelect>
         )}
-        <div className="relative">
-          <Search size={14} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2" style={muted} />
-          <input className={`${field} w-60 pl-8`} placeholder="Student, code, mentor, CS" value={search} onChange={e => { setSearch(e.target.value); setPage(1) }} />
-        </div>
-        {isFetching && !isLoading && <Loader2 size={14} className="animate-spin" style={muted} />}
-        <div className="flex-1" />
-        <button type="button" disabled={!rows.length} onClick={exportCsv} className="inline-flex items-center gap-1.5 rounded-lg border border-white/10 px-3 py-2 text-sm text-white/80 disabled:opacity-40"><Download size={14} />Export</button>
+        {isFetching && !isLoading && <Busy />}
+        {!error && rows.length > 0 && <span className="text-k-mute">{converted} of {rows.length} converted</span>}
       </div>
-      {!isLoading && !error && rows.length > 0 && <p className="text-xs" style={muted}>{rows.length} meeting{rows.length === 1 ? '' : 's'} · {converted} converted</p>}
-      {isLoading ? <Loading />
-        : error ? <Notice tone="warn">{csError(error, 'Could not load the meetings')}</Notice>
-        : !rows.length ? <Notice>No meetings for these days.</Notice>
-        : (
-          <>
-            <div className="overflow-x-auto rounded-xl" style={panel}>
-              <table className="w-full min-w-[860px] text-sm">
-                <thead className="text-left text-[11px] uppercase tracking-wide" style={muted}>
-                  <tr>{['When', 'Student', 'Mentor', 'Status', 'How it went', 'Payment'].map(h => <th key={h} className="px-3 py-2 font-semibold">{h}</th>)}</tr>
-                </thead>
-                <tbody>
-                  {shown.map(r => (
-                    <tr key={r.id} className="border-t border-white/5 align-top text-white/85">
-                      <td className="whitespace-nowrap px-3 py-2">{when(r.starts_at)}</td>
-                      <td className="px-3 py-2">
-                        <span className="font-semibold text-white">{r.student?.name || r.attendee}</span>
-                        <div className="text-xs" style={muted}>{[r.student?.code, r.student?.cs && `CS ${r.student.cs}`].filter(Boolean).join(' · ')}</div>
-                      </td>
-                      <td className="px-3 py-2">
-                        {r.mentor.name}
-                        {r.recording_url && <div><a href={r.recording_url} target="_blank" rel="noopener noreferrer" className="text-xs font-semibold text-[#34D399] hover:underline">Recording ↗</a></div>}
-                      </td>
-                      <td className="px-3 py-2 text-xs">
-                        <div className="flex flex-wrap items-center gap-1">
-                          <span>{MEETING_STATUS_TEXT[r.status] ?? r.status}</span>
-                          {r.converted && <span className="whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-semibold" style={{ background: 'rgba(52,211,153,0.15)', color: '#34D399' }}>Converted</span>}
-                        </div>
-                        {r.status === 'cancelled' && (r.cs_status?.reason || r.cancel_reason) && <div style={muted}>{r.cs_status?.reason || r.cancel_reason}</div>}
-                      </td>
-                      <td className="px-3 py-2"><StageBadge stage={r.stage} title={r.summary} />{!r.stage && <span className="text-xs" style={muted}>—</span>}</td>
-                      <td className="whitespace-nowrap px-3 py-2 text-xs">{r.payment ? <>{aed(r.payment.aed)} <span style={muted}>· {r.payment.product} · {r.payment.status}</span></> : <span style={muted}>—</span>}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-            <Pager page={Math.min(page, pages)} pages={pages} onPage={setPage} />
-          </>
-        )}
+      <DataGrid id="meetings-done" label="Meetings" rows={rows} columns={MEETINGS} rowId={r => r.id} search={search}
+        loading={isLoading} error={error ? csError(error, 'The meetings could not be loaded.') : undefined} onRetry={() => void refetch()}
+        exportName={`meetings-${days.from}-to-${days.to}`} empty={<KEmpty title="No meetings" body="Nothing in these days with this status." />} />
     </div>
   )
 }

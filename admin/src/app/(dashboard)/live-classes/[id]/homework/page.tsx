@@ -2,15 +2,19 @@
 
 import { useState } from 'react'
 import { useParams } from 'next/navigation'
-import { motion } from 'framer-motion'
-import { BookOpen, Plus, Trash2, Award, ChevronDown, ChevronUp } from 'lucide-react'
-import { PageHeader } from '@/components/ui/PageHeader'
+import { Plus, Trash2, ChevronDown, ChevronUp } from 'lucide-react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { apiGet, api } from '@/lib/axios'
 import { datetimeLocalToISO } from '@/lib/timezone'
 import Spinner from '@/components/ui/Spinner'
 import { CsTag } from '@/components/ui/CsTag'
 import type { TetraCs } from '@/lib/api/tetraCs'
+import { BackLink } from '@/components/courses/LinkButton'
+import { useToast } from '@/store/ui.store'
+import { KButton, KDialog, KEmpty, KField, KIconButton, KInput, KNotice, KPageHeader, KStatus, ask } from '@/components/kit'
+
+const AREA = 'w-full rounded-[10px] border border-k-line bg-k-card px-3 py-2'
+const BOX = 'rounded-[14px] border border-k-line bg-k-card'
 
 /* ── Types ────────────────────────────────────────────── */
 interface Homework {
@@ -60,6 +64,9 @@ function useSubmissions(liveClassId: string) {
 export default function HomeworkPage() {
   const { id } = useParams<{ id: string }>()
   const qc     = useQueryClient()
+  const toast  = useToast()
+  /* A refusal was silent: the page looked as if it had saved. */
+  const failed = (what: string) => (err: any) => toast.error(what, err?.response?.data?.error?.message ?? 'Try again.')
 
   const homework    = useHomework(id)
   const submissions = useSubmissions(id)
@@ -82,58 +89,82 @@ export default function HomeworkPage() {
       setDescription('')
       setDueDate('')
     },
+    onError: failed('Could not create the homework'),
   })
 
   const deleteMutation = useMutation({
     mutationFn: (hwId: string) => api.delete(`/admin/homework/${hwId}`),
     onSuccess:  () => qc.invalidateQueries({ queryKey: ['admin', 'homework', id] }),
+    onError:    failed('Could not delete the homework'),
   })
 
   const gradeMutation = useMutation({
     mutationFn: ({ subId, grade, feedback }: { subId: string; grade: number; feedback: string }) =>
       api.patch(`/admin/homework-submissions/${subId}/grade`, { grade: Number(grade), feedback }),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['admin', 'homework-submissions', id] }),
+    onSuccess: () => { toast.success('Grade saved'); return qc.invalidateQueries({ queryKey: ['admin', 'homework-submissions', id] }) },
+    onError: failed('Could not save the grade'),
   })
 
   const homeworkList    = Array.isArray(homework.data)    ? homework.data    : []
   const submissionList  = Array.isArray(submissions.data) ? submissions.data : []
 
-  const inputBase = 'w-full rounded-xl border border-[#E4E7ED] bg-white px-3 py-2 text-sm outline-none focus:border-[#0057b8] focus:ring-2 focus:ring-blue-100'
-
   return (
-    <div>
-      <div className="mb-6">
-        <PageHeader
-          title="Session Homework"
-          subtitle="Assign and grade homework for this live class"
-          badge={{ label: 'Homework', color: '#0057b8' }}
-        />
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-6">
+      <div className="grid gap-1">
+        <BackLink href="/live-classes">Back to live classes</BackLink>
+        <KPageHeader title="Session homework" note="Assign and grade homework for this live class."><KButton tone="main" icon={<Plus size={16} />} onClick={() => setShowCreate(true)}>New homework</KButton></KPageHeader>
       </div>
 
-      {/* Create homework */}
-      <div className="mb-6">
-        {!showCreate ? (
-          <button
-            onClick={() => setShowCreate(true)}
-            className="flex items-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold text-white transition-opacity hover:opacity-90"
-            style={{ background: 'linear-gradient(135deg,#0057b8,#003d80)' }}>
-            <Plus size={15} />New Homework
-          </button>
-        ) : (
-          <motion.div
-            initial={{ opacity: 0, y: -8 }} animate={{ opacity: 1, y: 0 }}
-            className="rounded-2xl bg-white p-5" style={{ border: '1px solid #E4E7ED' }}>
-            <h3 className="text-sm font-bold mb-4" style={{ color: '#0D0F1A' }}>Create Homework</h3>
-            <div className="space-y-3">
-              <input className={inputBase} placeholder="Title *" value={title} onChange={e => setTitle(e.target.value)} />
-              <textarea className={inputBase} rows={3} placeholder="Description (optional)" value={description} onChange={e => setDescription(e.target.value)} />
-              <div>
-                <label className="text-xs font-semibold mb-1 block" style={{ color: '#6B7280' }}>Due Date (optional)</label>
-                <input type="datetime-local" className={inputBase} value={dueDate} onChange={e => setDueDate(e.target.value)} />
-              </div>
-              <div className="flex gap-2 pt-1">
-                <button
-                  disabled={!title.trim() || createMutation.isPending}
+      <section className="grid gap-3">
+        <h2 className="text-base font-bold">Assignments ({homeworkList.length})</h2>
+        {homework.isLoading ? <div className="flex justify-center py-6"><Spinner size={18} /></div>
+          : homework.isError ? <KNotice tone="red" action={<KButton small onClick={() => void homework.refetch()}>Try again</KButton>}>The homework could not be loaded.</KNotice>
+          : !homeworkList.length ? <KEmpty title="No homework assigned yet" /> : homeworkList.map(hw => (
+          <article key={hw.id || (hw as any)._id} className={`flex items-start justify-between gap-3 p-4 ${BOX}`}>
+            <div className="min-w-0">
+              <b>{hw.title}</b>
+              {hw.description && <p className="mt-1 whitespace-pre-wrap text-k-ink2">{hw.description}</p>}
+              {hw.dueDate && <p className="mt-1 text-[13px] text-k-mute">Due {new Date(hw.dueDate).toLocaleString()}</p>}
+            </div>
+            <KIconButton label={`Delete ${hw.title}`} className="hover:text-k-red" onClick={async () => { if (await ask('Delete this homework?', 'Delete')) deleteMutation.mutate(hw.id) }}><Trash2 size={16} /></KIconButton>
+          </article>
+        ))}
+      </section>
+
+      <section className="grid gap-3">
+        <h2 className="text-base font-bold">Submissions ({submissionList.length})</h2>
+        {submissions.isLoading ? <div className="flex justify-center py-6"><Spinner size={18} /></div>
+          : submissions.isError ? <KNotice tone="red" action={<KButton small onClick={() => void submissions.refetch()}>Try again</KButton>}>The submissions could not be loaded.</KNotice>
+          : !submissionList.length ? <KEmpty title="No submissions yet" /> : submissionList.map(sub => {
+          const isOpen = expanded === sub.id
+          const g = grades[sub.id] ?? { grade: String(sub.grade ?? ''), feedback: sub.feedback ?? '' }
+          const set = (change: Partial<typeof g>) => setGrades(prev => ({ ...prev, [sub.id]: { ...g, ...change } }))
+          return (
+            <article key={sub.id || (sub as any)._id} className={BOX}>
+              <button type="button" aria-expanded={isOpen} onClick={() => setExpanded(isOpen ? null : sub.id)} className="flex w-full items-center justify-between gap-3 rounded-[14px] p-4 text-left hover:bg-k-raise">
+                <span className="min-w-0"><b className="block">{sub.userId.name}</b><span className="block break-all text-[13px] text-k-mute">{sub.userId.email}</span><CsTag cs={sub.userId.tetraCs} /></span>
+                <span className="flex flex-none items-center gap-2">
+                  <KStatus tone={sub.status === 'graded' ? 'green' : 'blue'}><span className="capitalize">{sub.status}{sub.grade !== undefined ? `, ${sub.grade}/100` : ''}</span></KStatus>
+                  {isOpen ? <ChevronUp size={16} aria-hidden /> : <ChevronDown size={16} aria-hidden />}
+                </span>
+              </button>
+              {isOpen && (
+                <div className="grid gap-3.5 border-t border-k-line p-4">
+                  {sub.submissionText && <div><p className="mb-1 font-semibold">Submission</p><p className="whitespace-pre-wrap rounded-[10px] bg-k-raise p-3">{sub.submissionText}</p></div>}
+                  {sub.submissionUrl && <a href={sub.submissionUrl} target="_blank" rel="noreferrer" className="w-fit font-semibold text-k-link hover:underline">View submission</a>}
+                  <KField label="Grade, out of 100"><KInput type="number" min={0} max={100} className="w-28" value={g.grade} onChange={e => set({ grade: e.target.value })} /></KField>
+                  <KField label="Feedback" hint="Optional"><textarea rows={2} className={AREA} value={g.feedback} onChange={e => set({ feedback: e.target.value })} /></KField>
+                  <KButton tone="main" className="w-fit" busy={gradeMutation.isPending} disabled={!g.grade} onClick={() => gradeMutation.mutate({ subId: sub.id, grade: Number(g.grade), feedback: g.feedback })}>Save grade</KButton>
+                </div>
+              )}
+            </article>
+          )
+        })}
+      </section>
+
+      <KDialog open={showCreate} onClose={() => setShowCreate(false)} title="New homework" small
+        footer={<><KButton onClick={() => setShowCreate(false)}>Cancel</KButton>
+          <KButton tone="main" busy={createMutation.isPending} disabled={!title.trim()}
                   /* datetimeLocalToISO, not `new Date(dueDate)`. A
                      datetime-local value is a naive wall-clock string, and
                      `new Date()` resolves it in the DEVICE zone — so a Dubai
@@ -143,168 +174,13 @@ export default function HomeworkPage() {
                      typed came straight back as 4:30 PM. The helper reads the
                      digits as academy wall-clock instead, which is the same
                      clock the display uses, so the round-trip holds. */
-                  onClick={() => createMutation.mutate({ title, description, dueDate: dueDate ? datetimeLocalToISO(dueDate) : undefined })}
-                  className="flex items-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold text-white disabled:opacity-50"
-                  style={{ background: 'linear-gradient(135deg,#0057b8,#003d80)' }}>
-                  {createMutation.isPending ? <Spinner size={14} /> : <Plus size={14} />}
-                  Create
-                </button>
-                <button onClick={() => setShowCreate(false)}
-                  className="rounded-xl border border-[#E4E7ED] px-4 py-2 text-sm" style={{ color: '#6B7280' }}>
-                  Cancel
-                </button>
-              </div>
-            </div>
-          </motion.div>
-        )}
-      </div>
-
-      {/* Homework list */}
-      <section className="mb-8">
-        <div className="flex items-center gap-2 mb-4">
-          <BookOpen size={16} style={{ color: '#0057b8' }} />
-          <h2 className="text-base font-bold" style={{ color: '#0D0F1A', fontFamily: 'Bricolage Grotesque, sans-serif' }}>
-            Assignments
-          </h2>
-          <span className="rounded-full px-2 py-0.5 text-[10px] font-bold"
-            style={{ background: 'rgba(0,87,184,0.10)', color: '#0057b8' }}>
-            {homeworkList.length}
-          </span>
+            onClick={() => createMutation.mutate({ title, description, dueDate: dueDate ? datetimeLocalToISO(dueDate) : undefined })}>Create</KButton></>}>
+        <div className="grid gap-3.5">
+          <KField label="Title"><KInput data-first-focus value={title} onChange={e => setTitle(e.target.value)} /></KField>
+          <KField label="Description" hint="Optional"><textarea rows={3} className={AREA} value={description} onChange={e => setDescription(e.target.value)} /></KField>
+          <KField label="Due date" hint="Optional"><KInput type="datetime-local" value={dueDate} onChange={e => setDueDate(e.target.value)} /></KField>
         </div>
-
-        {homework.isLoading ? (
-          <div className="flex h-20 items-center justify-center gap-2 text-sm" style={{ color: '#9CA3AF' }}>
-            <Spinner size={15} /><span>Loading…</span>
-          </div>
-        ) : homeworkList.length === 0 ? (
-          <p className="text-sm py-6 text-center" style={{ color: '#9CA3AF' }}>No homework assigned yet</p>
-        ) : (
-          <div className="space-y-3">
-            {homeworkList.map((hw, i) => (
-              <motion.div key={hw.id || (hw as any)._id}
-                initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }}
-                transition={{ delay: i * 0.04 }}
-                className="rounded-2xl bg-white p-4" style={{ border: '1px solid #E4E7ED' }}>
-                <div className="flex items-start justify-between gap-3">
-                  <div className="min-w-0 flex-1">
-                    <p className="text-sm font-bold" style={{ color: '#0D0F1A' }}>{hw.title}</p>
-                    {hw.description && (
-                      <p className="mt-1 text-xs" style={{ color: '#6B7280' }}>{hw.description}</p>
-                    )}
-                    {hw.dueDate && (
-                      <p className="mt-1 text-[11px]" style={{ color: '#9CA3AF' }}>
-                        Due: {new Date(hw.dueDate).toLocaleString()}
-                      </p>
-                    )}
-                  </div>
-                  <button
-                    onClick={() => { if (confirm('Delete this homework?')) deleteMutation.mutate(hw.id) }}
-                    className="rounded-xl p-1.5 transition-colors hover:bg-red-50" style={{ color: '#EF4444' }}>
-                    <Trash2 size={14} />
-                  </button>
-                </div>
-              </motion.div>
-            ))}
-          </div>
-        )}
-      </section>
-
-      {/* Submissions */}
-      <section>
-        <div className="flex items-center gap-2 mb-4">
-          <Award size={16} style={{ color: '#0057b8' }} />
-          <h2 className="text-base font-bold" style={{ color: '#0D0F1A', fontFamily: 'Bricolage Grotesque, sans-serif' }}>
-            Submissions
-          </h2>
-          <span className="rounded-full px-2 py-0.5 text-[10px] font-bold"
-            style={{ background: 'rgba(0,87,184,0.10)', color: '#0057b8' }}>
-            {submissionList.length}
-          </span>
-        </div>
-
-        {submissions.isLoading ? (
-          <div className="flex h-20 items-center justify-center gap-2 text-sm" style={{ color: '#9CA3AF' }}>
-            <Spinner size={15} /><span>Loading…</span>
-          </div>
-        ) : submissionList.length === 0 ? (
-          <p className="text-sm py-6 text-center" style={{ color: '#9CA3AF' }}>No submissions yet</p>
-        ) : (
-          <div className="space-y-3">
-            {submissionList.map((sub, i) => {
-              const isOpen = expanded === sub.id
-              const g = grades[sub.id] ?? { grade: String(sub.grade ?? ''), feedback: sub.feedback ?? '' }
-              return (
-                <motion.div key={sub.id || (sub as any)._id}
-                  initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }}
-                  transition={{ delay: i * 0.04 }}
-                  className="rounded-2xl bg-white overflow-hidden" style={{ border: '1px solid #E4E7ED' }}>
-                  <div className="flex items-center justify-between gap-3 p-4 cursor-pointer hover:bg-gray-50"
-                    onClick={() => setExpanded(isOpen ? null : sub.id)}>
-                    <div className="min-w-0 flex-1">
-                      <p className="text-sm font-bold" style={{ color: '#0D0F1A' }}>{sub.userId.name}</p>
-                      <p className="text-xs" style={{ color: '#9CA3AF' }}>{sub.userId.email}</p>
-                      <CsTag cs={sub.userId.tetraCs} />
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <span className="rounded-full px-2 py-0.5 text-[10px] font-bold"
-                        style={{
-                          background: sub.status === 'graded' ? 'rgba(16,185,129,0.10)' : 'rgba(0,87,184,0.10)',
-                          color: sub.status === 'graded' ? '#10B981' : '#0057b8',
-                        }}>
-                        {sub.grade !== undefined ? `${sub.status} · ${sub.grade}/100` : sub.status}
-                      </span>
-                      {isOpen ? <ChevronUp size={14} style={{ color: '#9CA3AF' }} /> : <ChevronDown size={14} style={{ color: '#9CA3AF' }} />}
-                    </div>
-                  </div>
-
-                  {isOpen && (
-                    <div className="px-4 pb-4 border-t border-[#F3F4F6]">
-                      {sub.submissionText && (
-                        <div className="mt-3 rounded-xl bg-gray-50 p-3">
-                          <p className="text-xs font-semibold mb-1" style={{ color: '#6B7280' }}>Submission</p>
-                          <p className="text-sm" style={{ color: '#374151', whiteSpace: 'pre-wrap' }}>{sub.submissionText}</p>
-                        </div>
-                      )}
-                      {sub.submissionUrl && (
-                        <div className="mt-2">
-                          <a href={sub.submissionUrl} target="_blank" rel="noreferrer"
-                            className="text-xs font-semibold" style={{ color: '#0057b8' }}>
-                            View submission &rarr;
-                          </a>
-                        </div>
-                      )}
-                      <div className="mt-4 space-y-2">
-                        <p className="text-xs font-bold" style={{ color: '#0D0F1A' }}>Grade</p>
-                        <input
-                          type="number" min={0} max={100}
-                          className="w-24 rounded-xl border border-[#E4E7ED] px-3 py-1.5 text-sm outline-none focus:border-[#0057b8]"
-                          placeholder="0–100"
-                          value={g.grade}
-                          onChange={e => setGrades(prev => ({ ...prev, [sub.id]: { ...g, grade: e.target.value } }))}
-                        />
-                        <textarea
-                          className="w-full rounded-xl border border-[#E4E7ED] px-3 py-2 text-sm outline-none focus:border-[#0057b8]"
-                          rows={2} placeholder="Feedback (optional)"
-                          value={g.feedback}
-                          onChange={e => setGrades(prev => ({ ...prev, [sub.id]: { ...g, feedback: e.target.value } }))}
-                        />
-                        <button
-                          disabled={!g.grade || gradeMutation.isPending}
-                          onClick={() => gradeMutation.mutate({ subId: sub.id, grade: Number(g.grade), feedback: g.feedback })}
-                          className="flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-semibold text-white disabled:opacity-50"
-                          style={{ background: 'linear-gradient(135deg,#0057b8,#003d80)' }}>
-                          {gradeMutation.isPending ? <Spinner size={12} /> : <Award size={12} />}
-                          <span>Save Grade</span>
-                        </button>
-                      </div>
-                    </div>
-                  )}
-                </motion.div>
-              )
-            })}
-          </div>
-        )}
-      </section>
+      </KDialog>
     </div>
   )
 }

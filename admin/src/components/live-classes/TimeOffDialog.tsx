@@ -1,6 +1,7 @@
 'use client'
 
 import { useState } from 'react'
+import { KButton, KDialog, KNotice } from '@/components/kit'
 import { useMarkTimeOff, wallInZone, timeOffLabel, refusal, type AlreadyBooked } from '@/lib/api/mentorCalendar'
 
 /* "Not available" for a mentor (2026-10-23): whole days, or from one time to another. From then on no portal books
@@ -40,53 +41,47 @@ export function TimeOffDialog({ mentorId, mentorName, tz, onClose }: {
   }
 
   const at = (iso: string) => new Date(iso).toLocaleString('en-GB', { timeZone: tz, weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
-  const field = 'w-full rounded-lg border border-white/10 bg-transparent px-3 py-2 text-sm outline-none [color-scheme:dark]'
+  const field = 'w-full min-h-10 rounded-[10px] border border-k-line bg-k-card px-3 py-2'
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4" onClick={onClose}>
-      <div className="w-full max-w-md space-y-3 rounded-2xl border border-white/10 bg-[#0d1117] p-5" onClick={e => e.stopPropagation()}>
+    <KDialog open onClose={onClose} title={booked ? `Marked. ${mentorName} can't be booked then` : mentorId === 'me' ? 'Mark yourself not available' : `Mark ${mentorName} not available`}
+      footer={booked ? <KButton tone="main" onClick={onClose}>Done</KButton> : <><KButton onClick={onClose}>Cancel</KButton><KButton tone="main" busy={mark.isPending} disabled={!valid} onClick={() => void submit()}>Mark not available</KButton></>}>
+      <div className="grid gap-3.5">
         {booked ? (
           <>
-            <p className="text-lg font-semibold">Marked — {mentorName} can't be booked then</p>
-            <p className="text-sm opacity-80">These were already booked inside it and still stand. Move or cancel them if they shouldn't:</p>
-            <ul className="divide-y divide-white/5 rounded-lg border border-white/10 text-sm">
+            <p>These were already booked inside it and still stand. Move or cancel them if they shouldn't:</p>
+            <ul className="divide-y divide-k-line rounded-[10px] border border-k-line">
               {booked.map(b => (
                 <li key={`${b.kind}-${b.id}`} className="flex items-center justify-between gap-2 px-3 py-2">
-                  <span>{b.title || (b.kind === 'class' ? 'Class' : 'Session')}<span className="ml-1.5 text-xs opacity-60">{b.kind === 'class' ? 'class' : 'session'}</span></span>
-                  <span className="shrink-0 text-xs opacity-70">{at(b.startsAt)}</span>
+                  <span>{b.title || (b.kind === 'class' ? 'Class' : 'Session')}<span className="ml-1.5 text-[13px] text-k-mute">{b.kind === 'class' ? 'class' : 'session'}</span></span>
+                  <span className="shrink-0 text-[13px] text-k-mute">{at(b.startsAt)}</span>
                 </li>
               ))}
             </ul>
-            <div className="flex justify-end"><button type="button" onClick={onClose} className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white">Done</button></div>
           </>
         ) : (
           <>
-            <p className="text-lg font-semibold">{mentorId === 'me' ? 'Mark yourself not available' : `Mark ${mentorName} not available`}</p>
-            <p className="text-xs opacity-60">Nobody can book {mentorId === 'me' ? 'you' : 'them'} in this time — no class, programme or session, from the LMS, the CS Portal or the CRMs. Times {tz.replace('_', ' ')}.</p>
-            <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={f.allDay} onChange={e => set('allDay', e.target.checked)} />Whole day(s)</label>
+            <p className="text-k-mute">Nobody can book {mentorId === 'me' ? 'you' : 'them'} in this time: no class, programme or session, from the LMS, the CS Portal or the CRMs. Times are {tz.replace('_', ' ')}.</p>
+            <label className="flex min-h-9 items-center gap-2"><input type="checkbox" className="h-4 w-4" checked={f.allDay} onChange={e => set('allDay', e.target.checked)} />Whole days</label>
             {f.allDay ? (
-              <div className="grid grid-cols-2 gap-2">
-                <label className="text-xs opacity-70">From<input type="date" className={field} value={f.fromDate} min={today} onChange={e => { set('fromDate', e.target.value); if (e.target.value > f.toDate) set('toDate', e.target.value) }} /></label>
-                <label className="text-xs opacity-70">To (included)<input type="date" className={field} value={f.toDate} min={f.fromDate} onChange={e => set('toDate', e.target.value)} /></label>
+              <div className="grid sm:grid-cols-2 gap-2">
+                <label className="grid gap-1 text-[13px] font-semibold">From<input type="date" className={field} value={f.fromDate} min={today} onChange={e => { set('fromDate', e.target.value); if (e.target.value > f.toDate) set('toDate', e.target.value) }} /></label>
+                <label className="grid gap-1 text-[13px] font-semibold">To (included)<input type="date" className={field} value={f.toDate} min={f.fromDate} onChange={e => set('toDate', e.target.value)} /></label>
               </div>
             ) : (
-              <div className="grid grid-cols-2 gap-2">
-                <label className="text-xs opacity-70">From<input type="date" className={field} value={f.fromDate} min={today} onChange={e => { set('fromDate', e.target.value); if (e.target.value > f.toDate) set('toDate', e.target.value) }} /></label>
-                <label className="text-xs opacity-70">at<input type="time" className={field} value={f.fromTime} onChange={e => set('fromTime', e.target.value)} /></label>
-                <label className="text-xs opacity-70">To<input type="date" className={field} value={f.toDate} min={f.fromDate} onChange={e => set('toDate', e.target.value)} /></label>
-                <label className="text-xs opacity-70">at<input type="time" className={field} value={f.toTime} onChange={e => set('toTime', e.target.value)} /></label>
+              <div className="grid sm:grid-cols-2 gap-2">
+                <label className="grid gap-1 text-[13px] font-semibold">From<input type="date" className={field} value={f.fromDate} min={today} onChange={e => { set('fromDate', e.target.value); if (e.target.value > f.toDate) set('toDate', e.target.value) }} /></label>
+                <label className="grid gap-1 text-[13px] font-semibold">at<input type="time" className={field} value={f.fromTime} onChange={e => set('fromTime', e.target.value)} /></label>
+                <label className="grid gap-1 text-[13px] font-semibold">To<input type="date" className={field} value={f.toDate} min={f.fromDate} onChange={e => set('toDate', e.target.value)} /></label>
+                <label className="grid gap-1 text-[13px] font-semibold">at<input type="time" className={field} value={f.toTime} onChange={e => set('toTime', e.target.value)} /></label>
               </div>
             )}
-            <input className={field} maxLength={300} placeholder="Reason (optional) — only the mentor and admins see it" value={f.reason} onChange={e => set('reason', e.target.value)} />
-            {valid ? <p className="text-xs opacity-70">Not available: {timeOffLabel({ startsAt: startsAt.toISOString(), endsAt: endsAt.toISOString(), allDay: f.allDay }, tz)}</p>
-              : <p className="text-xs text-rose-400">The end must be after the start.</p>}
-            {err && <p className="text-sm text-rose-400">{err}</p>}
-            <div className="flex justify-end gap-2">
-              <button type="button" onClick={onClose} className="rounded-lg border border-white/10 px-4 py-2 text-sm">Cancel</button>
-              <button type="button" disabled={!valid || mark.isPending} onClick={submit} className="rounded-lg bg-amber-600 px-4 py-2 text-sm font-medium text-white disabled:opacity-50">{mark.isPending ? 'Saving…' : 'Mark not available'}</button>
-            </div>
+            <input className={field} maxLength={300} aria-label="Reason" placeholder="Reason (optional), only the mentor and admins see it" value={f.reason} onChange={e => set('reason', e.target.value)} />
+            {valid ? <p className="text-k-mute">Not available: {timeOffLabel({ startsAt: startsAt.toISOString(), endsAt: endsAt.toISOString(), allDay: f.allDay }, tz)}</p>
+              : <p className="text-k-red">The end must be after the start.</p>}
+            {err && <KNotice tone="red">{err}</KNotice>}
           </>
         )}
       </div>
-    </div>
+    </KDialog>
   )
 }

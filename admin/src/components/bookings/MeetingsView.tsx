@@ -6,200 +6,89 @@
    clicking one shows just those meetings. A row opens the meeting in full.
    Shares the page's date range; an admin can pick one mentor.
 ───────────────────────────────────────────────────────────── */
-import { useEffect, useRef, useState } from 'react'
-import { motion, AnimatePresence } from 'framer-motion'
-import {
-  CalendarClock, CalendarCheck2, Ban, CheckCircle2, Globe2, MapPin, Search, Users, Video, X, ChevronLeft, ChevronRight, ExternalLink, Clock,
-} from 'lucide-react'
-import { useMentorMeetings, type MeetingBucket, type MentorMeetingRow } from '@/lib/api/meetings'
-import Spinner from '@/components/ui/Spinner'
+import { useMemo, useState } from 'react'
+import { ExternalLink } from 'lucide-react'
+import { readMeetings, useMentorMeetings, type MeetingBucket, type MentorMeetingRow } from '@/lib/api/meetings'
 import { useQueryState, setQueryParams } from '@/lib/useQueryState'
+import { useSettled } from '@/hooks/useSettled'
+import { getActiveTimeZone, isoToDatetimeLocal } from '@/lib/timezone'
+import { StatTiles } from '@/components/courses/StatTiles'
+import { DataGrid, KDialog, KEmpty, KSearch, KSelect, KStatus, useServerRows, type GridColumn, type KTone } from '@/components/kit'
 
-const CARDS: Array<{ key: MeetingBucket; label: string; icon: typeof CalendarClock; color: string }> = [
-  { key: 'upcoming',  label: 'Upcoming',             icon: CalendarClock,  color: '#60A5FA' },
-  { key: 'today',     label: 'Today',                icon: CalendarCheck2, color: '#34D399' },
-  { key: 'portal',    label: 'Booked from portal',   icon: Globe2,         color: '#A78BFA' },
-  { key: 'completed', label: 'Completed',            icon: CheckCircle2,   color: '#FBBF24' },
-  { key: 'cancelled', label: 'Cancelled',            icon: Ban,            color: '#F87171' },
-]
+const CARDS: [Exclude<MeetingBucket, 'all'>, string][] = [['upcoming', 'Upcoming'], ['today', 'Today'], ['portal', 'Booked from portal'], ['completed', 'Completed'], ['cancelled', 'Cancelled']]
 const KIND: Record<string, string> = { student: 'Student', client: 'Client', staff: 'Staff' }
-const STATUS: Record<string, { label: string; bg: string; color: string }> = {
-  upcoming:  { label: 'Upcoming',  bg: 'rgba(96,165,250,0.14)', color: '#60A5FA' },
-  live:      { label: 'Now',       bg: 'rgba(52,211,153,0.16)', color: '#34D399' },
-  completed: { label: 'Done',      bg: 'rgba(255,255,255,0.07)', color: 'rgba(255,255,255,0.55)' },
-  cancelled: { label: 'Cancelled', bg: 'rgba(248,113,113,0.14)', color: '#F87171' },
+const STATUS: Record<string, { label: string; tone: KTone }> = {
+  upcoming:  { label: 'Upcoming',  tone: 'blue' },
+  live:      { label: 'Now',       tone: 'green' },
+  completed: { label: 'Done',      tone: 'grey' },
+  cancelled: { label: 'Cancelled', tone: 'red' },
 }
 const when = (iso: string) => new Date(iso).toLocaleString('en-US', { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })
-const muted = 'rgba(255,255,255,0.45)'
+const via = (m: MentorMeetingRow) => (m.bookedVia === 'portal' ? 'CS Portal' : 'LMS')
 
 export function MeetingsView({ dateFrom, dateTo, isInstructor, mentors }: {
   dateFrom: string; dateTo: string; isInstructor: boolean
   mentors: Array<{ id: string; name: string }>
 }) {
   /* Filters in the address bar (lib/useQueryState.ts), m-prefixed so they never
-     clash with the class-bookings keys the page writes (?status, ?q, ?page…). */
+     clash with the class-bookings keys the page writes (?status, ?q…). */
   const [bucket] = useQueryState<MeetingBucket>('mbucket', 'all')
-  const [mentorId] = useQueryState('mentor', '')
-  const [search] = useQueryState('mq', '', { history: 'replace' })
-  const [page, setPage] = useQueryState('mpage', 1)
-  /* The server is asked once typing pauses; the box itself is the URL value. */
-  const [q, setQ] = useState(search.trim())
+  const [mentorId, setMentorId] = useQueryState('mentor', '')
+  const [search, setSearch] = useQueryState('mq', '', { history: 'replace' })
+  const q = useSettled(search.trim())
   const [open, setOpen] = useState<MentorMeetingRow | null>(null)
-  useEffect(() => { const t = setTimeout(() => setQ(search.trim()), 300); return () => clearTimeout(t) }, [search])
-  /* Every filter change goes back to page 1: bucket / mentor / search in their
-     handlers (one history entry), a date change here — but not on mount, so a
-     reload keeps ?mpage. */
-  const pickBucket = (b: MeetingBucket) => setQueryParams({ mbucket: b === 'all' ? null : b, mpage: null })
-  const dates = `${dateFrom}|${dateTo}`
-  const lastDates = useRef(dates)
-  useEffect(() => {
-    if (lastDates.current === dates) return
-    lastDates.current = dates
-    setQueryParams({ mpage: null }, 'replace')
-  }, [dates])
+  const asked = { dateFrom, dateTo, bucket, search: q || undefined, instructorId: isInstructor ? undefined : mentorId || undefined }
+  const server = useServerRows<MentorMeetingRow>({ id: 'meetings', queryKey: ['admin', 'meetings'], params: asked, read: readMeetings(asked), max: 200, pageKey: 'mpage' })
+  /* The cards count the whole filter, so they come apart from the page of rows. */
+  const { data } = useMentorMeetings({ ...asked, per_page: 1 })
+  const stats = data?.stats, showing = CARDS.find(([k]) => k === bucket)?.[1]
 
-  const { data, isLoading, isError, isFetching } = useMentorMeetings({
-    dateFrom, dateTo, bucket, search: q || undefined, page, per_page: 50,
-    instructorId: isInstructor ? undefined : mentorId || undefined,
-  })
-  const stats = data?.stats
-  const items = data?.items ?? []
-  const pages = data?.meta?.total_pages ?? 1
+  const columns = useMemo<GridColumn<MentorMeetingRow>[]>(() => [
+    { id: 'title', header: 'Meeting', main: true, width: 240, value: m => m.title },
+    { id: 'when', header: 'When', type: 'date', width: 200, value: m => isoToDatetimeLocal(m.scheduledStart, getActiveTimeZone()), text: m => when(m.scheduledStart) },
+    { id: 'status', header: 'Status', width: 125, value: m => STATUS[m.status]?.label, cell: m => <KStatus tone={STATUS[m.status]?.tone ?? 'grey'}>{STATUS[m.status]?.label ?? m.status}</KStatus> },
+    { id: 'people', header: 'Participants', width: 230, value: m => m.attendees.map(a => a.name).join(', ') },
+    ...(isInstructor ? [] : [{ id: 'mentor', header: 'Mentor', width: 170, value: m => m.mentor?.name } satisfies GridColumn<MentorMeetingRow>]),
+    { id: 'kind', header: 'Kind', width: 110, value: m => KIND[m.kind] ?? m.kind },
+    { id: 'length', header: 'Length', type: 'number', width: 105, value: m => m.durationMins, text: m => `${m.durationMins} min` },
+    { id: 'via', header: 'Booked in', width: 130, value: via },
+    { id: 'by', header: 'Booked by', width: 230, value: m => m.bookedByEmail },
+  ], [isInstructor])
 
   return (
-    <div>
-      {/* ── Stat cards: click one to see just those ── */}
-      <div className="mb-5 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
-        {CARDS.map(c => {
-          const on = bucket === c.key
-          const I = c.icon
-          return (
-            <motion.button key={c.key} type="button" whileHover={{ y: -2 }} whileTap={{ scale: 0.98 }}
-              onClick={() => pickBucket(on ? 'all' : c.key)} aria-pressed={on}
-              className="rounded-2xl p-4 text-left transition-colors"
-              style={{ background: on ? `${c.color}1f` : 'rgba(255,255,255,0.03)', border: `1px solid ${on ? `${c.color}66` : 'rgba(255,255,255,0.07)'}` }}>
-              <div className="flex items-center justify-between">
-                <span className="flex h-8 w-8 items-center justify-center rounded-xl" style={{ background: `${c.color}22` }}><I size={15} style={{ color: c.color }} /></span>
-                {on && <span className="text-[10px] font-semibold uppercase tracking-wide" style={{ color: c.color }}>Showing</span>}
-              </div>
-              <p className="mt-3 text-2xl font-bold text-white" style={{ fontFamily: 'Bricolage Grotesque, sans-serif' }}>{stats ? stats[c.key] : '—'}</p>
-              <p className="text-xs" style={{ color: muted }}>{c.label}</p>
-            </motion.button>
-          )
-        })}
+    <>
+      {/* Click one to see just those. */}
+      <StatTiles items={CARDS.map(([key, label]) => ({ label, value: stats?.[key], active: bucket === key, onClick: () => setQueryParams({ mbucket: bucket === key ? null : key }) }))} />
+      <div className="flex flex-wrap items-center gap-2.5">
+        <KSearch label="Search title, person, booker" value={search} onChange={setSearch} className="w-full sm:w-80" />
+        {!isInstructor && <KSelect aria-label="Mentor" value={mentorId} onChange={e => setMentorId(e.target.value)} className="w-auto max-w-[220px]"><option value="">All mentors</option>{mentors.map(m => <option key={m.id} value={m.id}>{m.name}</option>)}</KSelect>}
       </div>
+      <DataGrid id="meetings" label="Meetings" server={server} columns={columns} rowId={m => m.id} onOpen={setOpen} exportName="meetings"
+        empty={<KEmpty title={showing ? `No meetings in "${showing}" for these dates` : 'No meetings for these dates'} />} />
 
-      {/* ── Filters ── */}
-      <div className="mb-4 flex flex-wrap items-center gap-2">
-        <div className="relative">
-          <Search size={13} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2" style={{ color: muted }} />
-          <input value={search} onChange={e => setQueryParams({ mq: e.target.value, mpage: null }, 'replace')} placeholder="Search title, participant or who booked"
-            className="w-72 max-w-full rounded-xl py-2 pl-8 pr-3 text-sm text-white outline-none placeholder:text-white/30"
-            style={{ background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(255,255,255,0.09)' }} />
-        </div>
-        {!isInstructor && (
-          <select value={mentorId} onChange={e => setQueryParams({ mentor: e.target.value || null, mpage: null })} aria-label="Mentor"
-            className="rounded-xl px-3 py-2 text-sm text-white outline-none" style={{ background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(255,255,255,0.09)', colorScheme: 'dark' }}>
-            <option value="">All mentors</option>
-            {mentors.map(m => <option key={m.id} value={m.id}>{m.name}</option>)}
-          </select>
-        )}
-        {bucket !== 'all' && (
-          <button type="button" onClick={() => pickBucket('all')} className="inline-flex items-center gap-1 rounded-xl px-3 py-2 text-xs font-semibold"
-            style={{ background: 'rgba(255,255,255,0.06)', color: 'rgba(255,255,255,0.7)' }}>
-            <X size={12} />{CARDS.find(c => c.key === bucket)?.label} — show all
-          </button>
-        )}
-        {isFetching && !isLoading && <Spinner size={14} variant="muted" />}
-      </div>
-
-      {/* ── The list ── */}
-      <div className="overflow-hidden rounded-2xl" style={{ border: '1px solid rgba(255,255,255,0.07)', background: 'rgba(255,255,255,0.02)' }}>
-        {isLoading && <div className="flex justify-center py-16"><Spinner size={18} variant="muted" /></div>}
-        {isError && <p className="px-6 py-14 text-center text-sm" style={{ color: '#F87171' }}>Could not load the meetings.</p>}
-        {!isLoading && !isError && items.length === 0 && (
-          <p className="px-6 py-14 text-center text-sm" style={{ color: muted }}>No meetings{bucket !== 'all' ? ` in "${CARDS.find(c => c.key === bucket)?.label}"` : ''} for these dates.</p>
-        )}
-        {items.map((m, i) => {
-          const st = STATUS[m.status]!
-          return (
-            <button key={m.id} type="button" onClick={() => setOpen(m)}
-              className="flex w-full flex-col gap-2 px-4 py-3.5 text-left transition-colors hover:bg-white/[0.03] sm:flex-row sm:items-center sm:gap-4"
-              style={{ borderTop: i ? '1px solid rgba(255,255,255,0.05)' : 'none' }}>
-              <div className="w-40 shrink-0">
-                <p className="text-sm font-semibold text-white">{when(m.scheduledStart)}</p>
-                <p className="text-[11px]" style={{ color: muted }}>{m.durationMins} min · {KIND[m.kind] ?? m.kind}</p>
-              </div>
-              <div className="min-w-0 flex-1">
-                <p className="truncate text-sm font-semibold text-white">{m.title}</p>
-                <p className="flex items-center gap-1.5 truncate text-xs" style={{ color: 'rgba(255,255,255,0.65)' }}>
-                  <Users size={12} className="shrink-0" style={{ color: muted }} />
-                  {m.attendees.map(a => a.name).join(', ')}
-                </p>
-                {!isInstructor && m.mentor && <p className="truncate text-[11px]" style={{ color: muted }}>with {m.mentor.name}</p>}
-              </div>
-              <div className="flex shrink-0 flex-wrap items-center gap-2">
-                <span className="rounded-lg px-2 py-0.5 text-[10px] font-semibold"
-                  style={m.bookedVia === 'portal' ? { background: 'rgba(167,139,250,0.15)', color: '#A78BFA' } : { background: 'rgba(255,255,255,0.07)', color: 'rgba(255,255,255,0.6)' }}>
-                  {m.bookedVia === 'portal' ? 'From portal' : 'LMS'}
-                </span>
-                <span className="max-w-[180px] truncate text-[11px]" style={{ color: muted }} title={m.bookedByEmail}>by {m.bookedByEmail}</span>
-                <span className="rounded-lg px-2 py-0.5 text-[10px] font-semibold" style={{ background: st.bg, color: st.color }}>{st.label}</span>
-              </div>
-            </button>
-          )
-        })}
-      </div>
-      {pages > 1 && (
-        <div className="mt-4 flex items-center justify-end gap-2 text-xs" style={{ color: muted }}>
-          <button type="button" disabled={page <= 1} onClick={() => setPage(p => p - 1)} className="flex h-8 w-8 items-center justify-center rounded-xl disabled:opacity-30" style={{ background: 'rgba(255,255,255,0.05)' }}><ChevronLeft size={14} /></button>
-          Page {page} of {pages}
-          <button type="button" disabled={page >= pages} onClick={() => setPage(p => p + 1)} className="flex h-8 w-8 items-center justify-center rounded-xl disabled:opacity-30" style={{ background: 'rgba(255,255,255,0.05)' }}><ChevronRight size={14} /></button>
-        </div>
-      )}
-
-      {/* ── One meeting in full ── */}
-      <AnimatePresence>
+      <KDialog open={!!open} onClose={() => setOpen(null)} title={open?.title ?? 'Meeting'} side>
         {open && (
-          <motion.div className="fixed inset-0 z-[70] flex items-end justify-center sm:items-center sm:p-6" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
-            <div className="absolute inset-0 bg-black/60" onClick={() => setOpen(null)} />
-            <motion.div role="dialog" aria-label={open.title} initial={{ y: 30, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: 30, opacity: 0 }}
-              className="relative max-h-[90dvh] w-full max-w-lg overflow-y-auto rounded-t-3xl p-6 sm:rounded-3xl"
-              style={{ background: '#13162A', border: '1px solid rgba(255,255,255,0.08)' }}>
-              <button type="button" onClick={() => setOpen(null)} aria-label="Close" className="absolute right-4 top-4 rounded-lg p-1.5 text-white/50 hover:bg-white/5"><X size={16} /></button>
-              <p className="text-[11px] font-semibold uppercase tracking-wide" style={{ color: muted }}>{KIND[open.kind] ?? open.kind} meeting</p>
-              <h2 className="mt-1 pr-8 text-xl font-bold text-white" style={{ fontFamily: 'Bricolage Grotesque, sans-serif' }}>{open.title}</h2>
-              <div className="mt-4 space-y-2 text-sm" style={{ color: 'rgba(255,255,255,0.75)' }}>
-                <p className="flex items-center gap-2"><Clock size={14} style={{ color: muted }} />{when(open.scheduledStart)} · {open.durationMins} min</p>
-                {open.mentor && <p className="flex items-center gap-2"><Users size={14} style={{ color: muted }} />Mentor: <b className="text-white">{open.mentor.name}</b></p>}
-                {open.isOnline
-                  ? <p className="flex items-center gap-2"><Video size={14} style={{ color: muted }} />{open.meetingUrl
-                      ? <a href={open.meetingUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 font-semibold text-[#60A5FA] hover:underline">Join the meeting <ExternalLink size={12} /></a>
-                      : 'Online — no link yet'}</p>
-                  : <p className="flex items-center gap-2"><MapPin size={14} style={{ color: muted }} />{open.location || 'In person'}</p>}
-                {open.recordingUrl && (
-                  <p className="flex items-center gap-2"><Video size={14} style={{ color: muted }} />
-                    <a href={open.recordingUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 font-semibold text-[#34D399] hover:underline">Watch the recording <ExternalLink size={12} /></a>
-                  </p>
-                )}
-              </div>
-              <p className="mt-5 text-xs font-semibold uppercase tracking-wide" style={{ color: muted }}>Participants ({open.attendees.length})</p>
-              <ul className="mt-2 space-y-1.5">
-                {open.attendees.map((a, k) => (
-                  <li key={k} className="flex items-center justify-between gap-3 rounded-xl px-3 py-2 text-sm" style={{ background: 'rgba(255,255,255,0.04)' }}>
-                    <span className="font-semibold text-white">{a.name}</span>
-                    {a.email && <a href={`mailto:${a.email}`} className="truncate text-xs text-[#60A5FA] hover:underline">{a.email}</a>}
-                  </li>
-                ))}
-              </ul>
-              <p className="mt-5 text-xs" style={{ color: muted }}>
-                Booked by <b className="text-white/80">{open.bookedByEmail}</b> · {open.bookedVia === 'portal' ? 'from the CS Portal' : 'in LMS admin'}
-              </p>
-              {open.notes && <p className="mt-3 whitespace-pre-wrap rounded-xl p-3 text-sm" style={{ background: 'rgba(255,255,255,0.04)', color: 'rgba(255,255,255,0.75)' }}>{open.notes}</p>}
-            </motion.div>
-          </motion.div>
+          <div className="grid gap-5">
+            <dl className="divide-y divide-k-line">{([
+              ['Status', <KStatus key="s" tone={STATUS[open.status]?.tone ?? 'grey'}>{STATUS[open.status]?.label ?? open.status}</KStatus>],
+              ['Kind', `${KIND[open.kind] ?? open.kind} meeting`],
+              ['When', `${when(open.scheduledStart)}, ${open.durationMins} min`],
+              ['Mentor', open.mentor?.name],
+              [open.isOnline ? 'Online' : 'Place', !open.isOnline ? open.location || 'In person' : open.meetingUrl ? <Out key="m" href={open.meetingUrl}>Join the meeting</Out> : 'No link yet'],
+              ['Recording', open.recordingUrl && <Out key="r" href={open.recordingUrl}>Watch the recording</Out>],
+              ['Booked by', `${open.bookedByEmail}, in the ${via(open)}`],
+            ] as [string, React.ReactNode][]).filter(f => f[1]).map(([k, v]) => <div key={k} className="flex justify-between gap-4 py-2"><dt className="flex-none text-k-mute">{k}</dt><dd className="min-w-0 break-words text-right font-semibold">{v}</dd></div>)}</dl>
+            <section><h3 className="mb-2 font-bold">Participants ({open.attendees.length})</h3>
+              <ul className="grid gap-1.5">{open.attendees.map((a, k) => (
+                <li key={k} className="flex flex-wrap items-center justify-between gap-x-3 rounded-[10px] bg-k-raise px-3 py-2"><b>{a.name}</b>{a.email && <a href={`mailto:${a.email}`} className="break-all text-k-link hover:underline">{a.email}</a>}</li>
+              ))}</ul>
+            </section>
+            {open.notes && <section><h3 className="mb-2 font-bold">Notes</h3><p className="whitespace-pre-wrap rounded-[10px] bg-k-raise p-3">{open.notes}</p></section>}
+          </div>
         )}
-      </AnimatePresence>
-    </div>
+      </KDialog>
+    </>
   )
 }
+
+const Out = ({ href, children }: { href: string; children: string }) => <a href={href} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-k-link hover:underline">{children}<ExternalLink size={13} aria-hidden /></a>

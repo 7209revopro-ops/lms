@@ -1,7 +1,6 @@
 'use client'
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { api } from '@/lib/axios'
-import type { PaginationMeta } from '@/types/index'
 
 export interface AdminAnnouncement {
   id:              string
@@ -29,24 +28,6 @@ export interface AnnouncementDto {
       admin's request has this key stripped before it reaches the API;
       see AnnouncementFormModal. */
   organizationId?:  string | null
-}
-
-export const announcementKeys = {
-  list: (params: object) => ['admin', 'announcements', params] as const,
-}
-
-export function useAdminAnnouncements(params: { page?: number; per_page?: number } = {}) {
-  return useQuery({
-    queryKey: announcementKeys.list(params),
-    queryFn: async () => {
-      const res = await api.get<{ success: true; data: AdminAnnouncement[]; meta: PaginationMeta }>(
-        '/admin/announcements',
-        { params },
-      )
-      return { docs: res.data.data, meta: res.data.meta }
-    },
-    staleTime: 30_000,
-  })
 }
 
 export function useCreateAnnouncement() {

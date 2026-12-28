@@ -28,7 +28,7 @@ function SelectField<T extends string>({
 
   return (
     <div>
-      <label className="mb-1.5 block text-xs font-medium" style={{ color: 'rgba(255,255,255,0.45)' }}>
+      <label className="mb-1.5 block text-xs font-medium" style={{ color: 'var(--k-mute)' }}>
         {label}
       </label>
       <div className="relative">
@@ -38,16 +38,16 @@ function SelectField<T extends string>({
           onClick={() => setOpen(v => !v)}
           className="flex w-full items-center justify-between rounded-xl px-3 py-2.5 text-sm transition-all"
           style={{
-            background: disabled ? 'rgba(255,255,255,0.03)' : 'rgba(255,255,255,0.06)',
-            border: `1px solid ${error ? '#ef4444' : open ? 'rgba(0,87,184,0.5)' : 'rgba(255,255,255,0.09)'}`,
-            boxShadow: open ? '0 0 0 3px rgba(0,87,184,0.08)' : 'none',
-            color: disabled ? 'rgba(255,255,255,0.3)' : value ? 'white' : 'rgba(255,255,255,0.35)',
+            background: disabled ? 'var(--k-card)' : 'var(--k-raise)',
+            border: `1px solid ${error ? 'var(--k-red)' : open ? 'var(--k-blue-line)' : 'var(--k-line)'}`,
+            boxShadow: open ? '0 0 0 3px var(--k-blue-line)' : 'none',
+            color: disabled ? 'var(--k-mute)' : value ? 'var(--k-ink)' : 'var(--k-mute)',
           }}
         >
           <span>{current?.label ?? `Select ${label.toLowerCase()}…`}</span>
           {!disabled && (
             <ChevronDown size={13} style={{
-              color: 'rgba(255,255,255,0.35)',
+              color: 'var(--k-mute)',
               transform: open ? 'rotate(180deg)' : 'none',
               transition: 'transform 0.15s',
               flexShrink: 0,
@@ -67,11 +67,11 @@ function SelectField<T extends string>({
               animate={{ opacity: 1, y: 0, scale: 1 }}
               exit={{ opacity: 0, y: -4, scale: 0.97 }}
               transition={{ duration: 0.1 }}
-              className="absolute left-0 bottom-full z-[61] mb-1 w-full overflow-hidden rounded-xl py-1"
+              className="k-menu absolute left-0 bottom-full z-[61] mb-1 w-full overflow-hidden rounded-xl py-1"
               style={{
-                background: '#131525',
-                border: '1px solid rgba(255,255,255,0.12)',
-                boxShadow: '0 20px 50px rgba(0,0,0,0.7)',
+                background: 'var(--k-card)',
+                border: '1px solid var(--k-line)',
+                boxShadow: 'var(--k-shadow)',
               }}
             >
               {options.map(o => (
@@ -79,8 +79,8 @@ function SelectField<T extends string>({
                   key={o.value}
                   type="button"
                   onClick={() => { onChange(o.value); setOpen(false) }}
-                  className="flex w-full items-center gap-2.5 px-3 py-2 text-left text-sm transition-colors hover:bg-white/[0.06]"
-                  style={{ color: o.value === value ? '#0057b8' : 'rgba(255,255,255,0.8)' }}
+                  className="flex w-full items-center gap-2.5 px-3 py-2 text-left text-sm transition-colors hover:bg-k-raise"
+                  style={{ color: o.value === value ? 'var(--k-link)' : 'var(--k-ink)' }}
                 >
                   <span className="flex h-4 w-4 flex-shrink-0 items-center justify-center">
                     {o.value === value && <Check size={12} />}
@@ -92,7 +92,7 @@ function SelectField<T extends string>({
           )}
         </AnimatePresence>
       </div>
-      {error && <p className="mt-1 text-[11px]" style={{ color: '#ef4444' }}>{error}</p>}
+      {error && <p className="mt-1 text-xs" style={{ color: 'var(--k-red)' }}>{error}</p>}
     </div>
   )
 }
@@ -105,23 +105,12 @@ function Toggle({ label, checked, onChange, color }: {
   color:    string
 }) {
   return (
-    <button
-      type="button"
-      onClick={() => onChange(!checked)}
-      className="flex items-center gap-2.5 rounded-xl p-2 transition-colors hover:bg-white/[0.04]"
-    >
-      <div
-        className="relative h-5 w-9 flex-shrink-0 rounded-full transition-colors duration-200"
-        style={{ background: checked ? color : 'rgba(255,255,255,0.12)' }}
-      >
-        <span
-          className="absolute top-0.5 h-4 w-4 rounded-full bg-white shadow transition-transform duration-200"
-          style={{ transform: checked ? 'translateX(16px)' : 'translateX(2px)' }}
-        />
-      </div>
-      <span className="text-xs font-medium" style={{ color: checked ? 'rgba(255,255,255,0.75)' : 'rgba(255,255,255,0.4)' }}>
-        {label}
+    <button type="button" role="switch" aria-checked={checked} onClick={() => onChange(!checked)}
+      className="flex min-h-10 flex-1 items-center gap-2.5 px-3 py-2 text-left hover:bg-k-raise">
+      <span className="relative h-6 w-[42px] flex-none rounded-full transition-colors" style={{ background: checked ? color : 'var(--k-strong)' }}>
+        <span className="absolute left-0.5 top-0.5 h-5 w-5 rounded-full bg-white shadow transition-transform" style={{ transform: checked ? 'translateX(18px)' : 'none' }} />
       </span>
+      <span className="text-sm font-medium">{label}</span>
     </button>
   )
 }
@@ -279,25 +268,25 @@ export function EditUserModal({ user, me, onClose, onSuccess }: Props) {
   }
 
   const inputStyle: React.CSSProperties = {
-    background: 'rgba(255,255,255,0.06)',
-    border: '1px solid rgba(255,255,255,0.09)',
+    background: 'var(--k-raise)',
+    border: '1px solid var(--k-line)',
     outline: 'none',
   }
 
   const focusStyle = {
     onFocus: (e: React.FocusEvent<HTMLInputElement>) => {
-      e.currentTarget.style.border = '1px solid rgba(0,87,184,0.5)'
-      e.currentTarget.style.boxShadow = '0 0 0 3px rgba(0,87,184,0.08)'
+      e.currentTarget.style.border = '1px solid var(--k-blue-line)'
+      e.currentTarget.style.boxShadow = '0 0 0 3px var(--k-blue-line)'
     },
     onBlur: (e: React.FocusEvent<HTMLInputElement>) => {
-      e.currentTarget.style.border = '1px solid rgba(255,255,255,0.09)'
+      e.currentTarget.style.border = '1px solid var(--k-line)'
       e.currentTarget.style.boxShadow = 'none'
     },
   }
 
   return (
     <AnimatePresence>
-      <div className="fixed inset-0 z-50 flex items-end justify-center p-4 sm:items-center">
+      <div className="k-sheet k-pop fixed inset-0 z-50 flex items-end justify-center p-4 sm:items-center" role="dialog" aria-modal="true">
         <motion.div
           initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
           className="absolute inset-0"
@@ -314,24 +303,24 @@ export function EditUserModal({ user, me, onClose, onSuccess }: Props) {
              overflowed a laptop viewport even before the phone case. */
           className="relative w-full max-w-md overflow-y-auto rounded-2xl"
           style={{
-            background: 'linear-gradient(145deg, #0e1022 0%, #0a0c18 100%)',
-            border: '1px solid rgba(255,255,255,0.1)',
-            boxShadow: '0 40px 80px rgba(0,0,0,0.8)',
+            background: 'var(--k-card)',
+            border: '1px solid var(--k-line)',
+            boxShadow: 'var(--k-shadow)',
             zIndex: 1,
             maxHeight: '90vh',
           }}
         >
           {/* Header */}
           <div className="flex items-center justify-between px-5 py-4"
-            style={{ borderBottom: '1px solid rgba(255,255,255,0.07)' }}>
+            style={{ borderBottom: '1px solid var(--k-line)' }}>
             <div>
-              <p className="text-[10px] font-semibold uppercase tracking-widest" style={{ color: '#0057b8' }}>Edit User</p>
-              <h2 className="mt-0.5 text-base font-bold text-white">{user.name}</h2>
-              <p className="text-xs" style={{ color: 'rgba(255,255,255,0.4)' }}>{user.email}</p>
+              <p className="text-xs font-semibold uppercase tracking-widest" style={{ color: 'var(--k-link)' }}>Edit user</p>
+              <h2 className="mt-0.5 text-base font-bold text-k-ink">{user.name}</h2>
+              <p className="text-xs" style={{ color: 'var(--k-mute)' }}>{user.email}</p>
             </div>
             <button onClick={onClose}
-              className="flex h-8 w-8 items-center justify-center rounded-xl transition-colors hover:bg-white/[0.08]"
-              style={{ color: 'rgba(255,255,255,0.4)' }}>
+              className="flex h-8 w-8 items-center justify-center rounded-xl transition-colors hover:bg-k-raise"
+              style={{ color: 'var(--k-mute)' }}>
               <X size={15} />
             </button>
           </div>
@@ -358,14 +347,14 @@ export function EditUserModal({ user, me, onClose, onSuccess }: Props) {
                   onClick={() => fileRef.current?.click()}
                   className="group relative h-16 w-16 flex-shrink-0 overflow-hidden rounded-full transition-all"
                   style={{
-                    border: avatarPreview ? '2px solid rgba(0,87,184,0.5)' : '2px dashed rgba(255,255,255,0.2)',
-                    background: 'rgba(255,255,255,0.05)',
+                    border: avatarPreview ? '2px solid var(--k-blue-line)' : '2px dashed var(--k-line)',
+                    background: 'var(--k-raise)',
                   }}
                 >
                   <AvatarImg src={avatarPreview} className="h-full w-full object-cover"
                     fallback={
                       <div className="flex h-full w-full items-center justify-center">
-                        <Camera size={18} style={{ color: 'rgba(255,255,255,0.3)' }} />
+                        <Camera size={18} style={{ color: 'var(--k-mute)' }} />
                       </div>
                     } />
                   <div className="absolute inset-0 flex items-center justify-center rounded-full bg-black/40 opacity-0 transition-opacity group-hover:opacity-100">
@@ -373,12 +362,12 @@ export function EditUserModal({ user, me, onClose, onSuccess }: Props) {
                   </div>
                 </button>
                 <div>
-                  <p className="text-xs font-medium" style={{ color: 'rgba(255,255,255,0.7)' }}>Profile photo</p>
+                  <p className="text-xs font-medium" style={{ color: 'var(--k-ink2)' }}>Profile photo</p>
                   <button
                     type="button"
                     onClick={() => fileRef.current?.click()}
-                    className="mt-1 text-[11px] transition-colors hover:opacity-80"
-                    style={{ color: '#0057b8' }}
+                    className="mt-1 text-xs transition-colors hover:opacity-80"
+                    style={{ color: 'var(--k-link)' }}
                   >
                     {avatarPreview ? 'Change photo' : 'Upload photo'}
                   </button>
@@ -387,33 +376,33 @@ export function EditUserModal({ user, me, onClose, onSuccess }: Props) {
 
               {/* Name */}
               <div>
-                <label className="mb-1.5 block text-xs font-medium" style={{ color: 'rgba(255,255,255,0.45)' }}>Name</label>
+                <label className="mb-1.5 block text-xs font-medium" style={{ color: 'var(--k-mute)' }}>Name</label>
                 <input
                   value={name} onChange={e => setName(e.target.value)} required
-                  className="w-full rounded-xl px-3 py-2.5 text-sm text-white transition-all"
+                  className="w-full rounded-xl px-3 py-2.5 text-sm text-k-ink transition-all"
                   style={inputStyle} {...focusStyle}
                 />
               </div>
 
               {/* Email */}
               <div>
-                <label className="mb-1.5 block text-xs font-medium" style={{ color: 'rgba(255,255,255,0.45)' }}>Email</label>
+                <label className="mb-1.5 block text-xs font-medium" style={{ color: 'var(--k-mute)' }}>Email</label>
                 <input
                   type="email" value={email} onChange={e => setEmail(e.target.value)} required
-                  className="w-full rounded-xl px-3 py-2.5 text-sm text-white transition-all"
+                  className="w-full rounded-xl px-3 py-2.5 text-sm text-k-ink transition-all"
                   style={inputStyle} {...focusStyle}
                 />
               </div>
 
               {/* Phone / WhatsApp — optional, same number doubles as WhatsApp */}
               <div>
-                <label className="mb-1.5 block text-xs font-medium" style={{ color: 'rgba(255,255,255,0.45)' }}>
-                  Phone / WhatsApp number <span style={{ color: 'rgba(255,255,255,0.3)' }}>(optional)</span>
+                <label className="mb-1.5 block text-xs font-medium" style={{ color: 'var(--k-mute)' }}>
+                  Phone / WhatsApp number <span style={{ color: 'var(--k-mute)' }}>(optional)</span>
                 </label>
                 <input
                   type="tel" value={phone} onChange={e => setPhone(e.target.value)}
                   placeholder="e.g. +971 50 123 4567"
-                  className="w-full rounded-xl px-3 py-2.5 text-sm text-white transition-all placeholder:text-white/20"
+                  className="w-full rounded-xl px-3 py-2.5 text-sm text-k-ink transition-all placeholder:text-k-mute"
                   style={inputStyle} {...focusStyle}
                 />
               </div>
@@ -428,9 +417,9 @@ export function EditUserModal({ user, me, onClose, onSuccess }: Props) {
                 />
               ) : (
                 <div>
-                  <label className="mb-1.5 block text-xs font-medium" style={{ color: 'rgba(255,255,255,0.45)' }}>Role</label>
+                  <label className="mb-1.5 block text-xs font-medium" style={{ color: 'var(--k-mute)' }}>Role</label>
                   <div className="rounded-xl px-3 py-2.5 text-sm"
-                    style={{ background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.07)', color: 'rgba(255,255,255,0.4)' }}>
+                    style={{ background: 'var(--k-card)', border: '1px solid var(--k-line)', color: 'var(--k-mute)' }}>
                     {ALL_ROLE_LABELS[user.role] ?? user.role}
                   </div>
                 </div>
@@ -449,9 +438,9 @@ export function EditUserModal({ user, me, onClose, onSuccess }: Props) {
 
               {/* Also teaches — a sub admin who takes classes too */}
               {activeRole === 'sub_admin' && (
-                <div className="rounded-xl px-3 py-2.5" style={{ background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.08)' }}>
-                  <Toggle label="Also teaches classes" checked={alsoTeaches} onChange={setAlsoTeaches} color="#8b5cf6" />
-                  <p className="mt-1 text-[11px]" style={{ color: 'rgba(255,255,255,0.45)' }}>
+                <div className="rounded-xl px-3 py-2.5" style={{ background: 'var(--k-raise)', border: '1px solid var(--k-line)' }}>
+                  <Toggle label="Also teaches classes" checked={alsoTeaches} onChange={setAlsoTeaches} color="var(--k-violet)" />
+                  <p className="mt-1 text-xs" style={{ color: 'var(--k-mute)' }}>
                     Counts as a mentor too: can be given classes, gets the class-end questions, mentor chat and schedule emails.
                   </p>
                 </div>
@@ -469,23 +458,23 @@ export function EditUserModal({ user, me, onClose, onSuccess }: Props) {
               )}
 
               {/* Toggles */}
-              <div className="flex gap-2 rounded-xl p-0.5" style={{ background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.06)' }}>
-                <Toggle label="Active"   checked={isActive}   onChange={setIsActive}   color="#22c55e" />
-                <div className="w-px self-stretch" style={{ background: 'rgba(255,255,255,0.07)' }} />
-                <Toggle label="Verified" checked={isVerified} onChange={setIsVerified} color="#3b82f6" />
+              <div className="flex gap-2 rounded-xl p-0.5" style={{ background: 'var(--k-card)', border: '1px solid var(--k-line)' }}>
+                <Toggle label="Active"   checked={isActive}   onChange={setIsActive}   color="var(--k-green)" />
+                <div className="w-px self-stretch" style={{ background: 'var(--k-raise)' }} />
+                <Toggle label="Verified" checked={isVerified} onChange={setIsVerified} color="var(--k-link)" />
               </div>
             </div>
 
             {/* Actions */}
             <div className="mt-5 flex justify-end gap-2">
               <button type="button" onClick={onClose}
-                className="rounded-xl px-4 py-2 text-sm font-medium transition-colors hover:bg-white/[0.07]"
-                style={{ color: 'rgba(255,255,255,0.5)' }}>
+                className="rounded-xl px-4 py-2 text-sm font-medium transition-colors hover:bg-k-raise"
+                style={{ color: 'var(--k-mute)' }}>
                 Cancel
               </button>
               <button type="submit" disabled={updateUser.isPending || uploading}
                 className="flex items-center gap-1.5 rounded-xl px-5 py-2 text-sm font-semibold text-white transition-all hover:opacity-90 disabled:opacity-50"
-                style={{ background: 'linear-gradient(135deg,#0057b8,#003d80)', boxShadow: '0 4px 14px rgba(0,87,184,0.3)' }}>
+                style={{ background: 'var(--k-blue)', boxShadow: 'none' }}>
                 {(updateUser.isPending || uploading) && <Spinner size={13} />}
                 {uploading ? 'Uploading…' : 'Save changes'}
               </button>

@@ -5,6 +5,8 @@ import {
 } from '@/models/schema.ts'
 import { NotificationService } from '@/services/notification.service.ts'
 import { logger } from '@/utils/logger.ts'
+import type { PageAsked } from '@/utils/response.ts'
+import { escapeRegex } from '@/utils/outboxLog.ts'
 
 export class ClassAssignmentError extends Error {
   constructor(
@@ -250,22 +252,36 @@ export class ClassAssignmentService {
     return { ...reach, instructorId: asked }
   }
 
-  async listForReview(caller: Caller, status?: string, instructorId?: string): Promise<unknown[]> {
+  async listForReview(caller: Caller, status?: string, instructorId?: string, paged?: PageAsked, search?: string): Promise<{ docs: unknown[]; total?: number }> {
     const scoped = this.#narrowToInstructor(this.#reach(caller), instructorId)
-    if (!scoped) return []
+    if (!scoped) return { docs: [], total: 0 }
 
     const filter: Record<string, unknown> = { ...scoped }
     if (status && ['pending', 'approved', 'rejected'].includes(status)) filter['status'] = status
+    if (search) {
+      const rx = new RegExp(escapeRegex(search.slice(0, 100)), 'i')
+      const { CourseModel, LiveClassModel, UserModel } = await import('@/models/schema.ts')
+      const [people, classes, courses] = await Promise.all([
+        UserModel.distinct('_id', { $or: [{ name: rx }, { email: rx }] }), LiveClassModel.distinct('_id', { title: rx }), CourseModel.distinct('_id', { title: rx }),
+      ])
+      /* Under $and: the caller's own reach may already be an $or. */
+      filter['$and'] = [...((filter['$and'] as unknown[]) ?? []), { $or: [{ title: rx }, { studentId: { $in: people } }, { instructorId: { $in: people } }, { liveClassId: { $in: classes } }, { courseId: { $in: courses } }] }]
+    }
 
-    return ClassAssignmentModel.find(filter)
-      .populate('studentId', 'name email avatarUrl tetraCs')
-      .populate('instructorId', 'name email avatarUrl')
-      .populate('liveClassId', 'title scheduledStart')
-      .populate('courseId', 'title slug')
-      .populate('sectionId', 'title')
-      .sort({ status: 1, submittedAt: -1 })
-      .limit(200)
-      .lean()
+    const [docs, total] = await Promise.all([
+      ClassAssignmentModel.find(filter)
+        .populate('studentId', 'name email avatarUrl tetraCs')
+        .populate('instructorId', 'name email avatarUrl')
+        .populate('liveClassId', 'title scheduledStart')
+        .populate('courseId', 'title slug')
+        .populate('sectionId', 'title')
+        .sort({ status: 1, submittedAt: -1, _id: -1 })
+        .skip(paged?.offset ?? 0)
+        .limit(paged?.per_page ?? 200)
+        .lean(),
+      paged ? ClassAssignmentModel.countDocuments(filter) : undefined,
+    ])
+    return { docs, total }
   }
 
   /* ── The review dashboard ───────────────────────────────────────────────

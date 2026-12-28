@@ -1,15 +1,11 @@
 'use client'
 
-import { useState, useEffect, useRef } from 'react'
+import { useState, useEffect } from 'react'
 import { useForm, Controller } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
-import { motion, AnimatePresence } from 'framer-motion'
 import { useRouter } from 'next/navigation'
-import {
-  BookOpen, DollarSign, Settings, Tag, Image, Link as LinkIcon,
-  ArrowLeft, Check, AlertCircle, ChevronDown, Layers,
-} from 'lucide-react'
+import { Check } from 'lucide-react'
 import dynamic from 'next/dynamic'
 import { useCreateCourse, useUpdateCourse } from '@/lib/api/courses'
 import { useCategories } from '@/lib/api/categories'
@@ -20,7 +16,8 @@ import { useToast } from '@/store/ui.store'
 import { MediaUploadField } from '@/components/ui/MediaUploadField'
 import { courseLanguageOptions } from '@/lib/languages'
 import type { Course, CourseFormValues } from '@/types/index'
-import Spinner from '@/components/ui/Spinner'
+import { cn } from '@/lib/utils'
+import { KButton, KField, KInput, KNotice, KSelect, KSwitch, KTabs } from '@/components/kit'
 
 /* Lazy-loaded so it gets its own webpack chunk and doesn't bloat the form chunk */
 const ModulesSection = dynamic(
@@ -54,111 +51,29 @@ const schema = z.object({
 type Values = z.infer<typeof schema>
 
 /* ── Tab config ─────────────────────────────────────────────── */
-const TABS_BASE = [
-  { id: 'basics',  label: 'Basics',   icon: BookOpen },
-  { id: 'media',   label: 'Media',    icon: Image },
-  { id: 'pricing', label: 'Pricing',  icon: DollarSign },
-  { id: 'meta',    label: 'Meta',     icon: Tag },
-  { id: 'publish', label: 'Publish',  icon: Settings },
-] as const
+type TabId = 'basics' | 'media' | 'pricing' | 'meta' | 'publish' | 'modules'
+const TABS: [TabId, string][] = [['basics', 'Basics'], ['media', 'Media'], ['pricing', 'Pricing'], ['meta', 'Details'], ['publish', 'Publish']]
 
-const TABS_EDIT = [
-  ...TABS_BASE,
-  { id: 'modules', label: 'Modules',  icon: Layers },
-] as const
-
-type TabId = typeof TABS_EDIT[number]['id']
-
-/* ── Field wrapper ───────────────────────────────────────────── */
-function Field({ label, error, children, hint }: { label: string; error?: string; children: React.ReactNode; hint?: string }) {
+/* ── Pieces ─────────────────────────────────────────────────── */
+/** The error under a field, or, without one, its hint. */
+function Field({ label, error, children, hint }: { label: string; error?: string; children: React.ComponentProps<typeof KField>['children']; hint?: string }) {
+  return <KField label={label} hint={error ? undefined : hint} error={error}>{children}</KField>
+}
+function Choice({ value, onChange, options, placeholder, ...p }: { value: string; onChange: (v: string) => void; options: readonly { value: string; label: string }[]; placeholder?: string } & Omit<React.ComponentProps<typeof KSelect>, 'onChange' | 'value'>) {
   return (
-    <div>
-      <label className="mb-1.5 block text-sm font-semibold" style={{ color: 'rgba(255,255,255,0.7)' }}>
-        {label}
-      </label>
-      {children}
-      <AnimatePresence>
-        {error && (
-          <motion.p initial={{ opacity: 0, y: -4 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}
-            className="mt-1.5 flex items-center gap-1 text-xs" style={{ color: '#F87171' }}>
-            <AlertCircle size={11} />{error}
-          </motion.p>
-        )}
-      </AnimatePresence>
-      {hint && !error && <p className="mt-1 text-[11px]" style={{ color: 'rgba(255,255,255,0.25)' }}>{hint}</p>}
-    </div>
+    <KSelect {...p} value={value} onChange={e => onChange(e.target.value)}>
+      {placeholder && <option value="">{placeholder}</option>}
+      {options.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
+    </KSelect>
   )
 }
-
-/* ── Input styles ────────────────────────────────────────────── */
-const inputBase = "w-full rounded-xl px-4 py-2.5 text-sm text-white outline-none transition-all placeholder:text-white/25"
-const inputStyle = { background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(255,255,255,0.09)' }
-const inputFocus = (el: HTMLElement) => {
-  el.style.border = '1px solid rgba(0,87,184,0.55)'
-  el.style.boxShadow = '0 0 0 3px rgba(0,87,184,0.10)'
+/** Usual prices, one click each. */
+function Presets({ sign, amounts, onPick }: { sign: string; amounts: number[]; onPick: (n: number) => void }) {
+  return <div className="flex flex-wrap gap-2">{amounts.map(n => <KButton key={n} small onClick={() => onPick(n)} className="max-md:min-h-11">{sign}{n}</KButton>)}</div>
 }
-const inputBlur = (el: HTMLElement) => {
-  el.style.border = '1px solid rgba(255,255,255,0.09)'
-  el.style.boxShadow = 'none'
-}
-
-/* ── Custom dark dropdown (replaces native <select> to avoid OS-white dropdown) ── */
-function Select({ value, onChange, options, placeholder }: {
-  value: string; onChange: (v: string) => void
-  options: { value: string; label: string }[]; placeholder?: string
-}) {
-  const [open, setOpen] = useState(false)
-  const ref = useRef<HTMLDivElement>(null)
-
-  useEffect(() => {
-    function onOutside(e: MouseEvent) {
-      if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false)
-    }
-    document.addEventListener('mousedown', onOutside)
-    return () => document.removeEventListener('mousedown', onOutside)
-  }, [])
-
-  const selected = options.find(o => o.value === value)
-  const displayLabel = selected?.label ?? placeholder ?? 'Select…'
-
-  return (
-    <div ref={ref} className="relative">
-      <button type="button" onClick={() => setOpen(v => !v)}
-        className={`${inputBase} flex cursor-pointer items-center justify-between pr-10`}
-        style={inputStyle}>
-        <span style={{ color: value ? '#fff' : 'rgba(255,255,255,0.3)' }}>{displayLabel}</span>
-        <ChevronDown size={13} className="pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 transition-transform"
-          style={{ color: 'rgba(255,255,255,0.3)', transform: open ? 'translateY(-50%) rotate(180deg)' : 'translateY(-50%)' }} />
-      </button>
-      <AnimatePresence>
-        {open && (
-          <motion.div
-            initial={{ opacity: 0, y: -6, scale: 0.97 }} animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: -6, scale: 0.97 }} transition={{ duration: 0.12 }}
-            className="absolute left-0 right-0 top-full z-50 mt-1 overflow-hidden rounded-xl py-1"
-            style={{ background: '#13141C', border: '1px solid rgba(255,255,255,0.12)', boxShadow: '0 16px 40px rgba(0,0,0,0.5)' }}>
-            {placeholder && (
-              <button type="button" onClick={() => { onChange(''); setOpen(false) }}
-                className="w-full px-3 py-2 text-left text-sm transition-colors hover:bg-white/[0.05]"
-                style={{ color: 'rgba(255,255,255,0.3)' }}>
-                {placeholder}
-              </button>
-            )}
-            {options.map(o => (
-              <button key={o.value} type="button"
-                onClick={() => { onChange(o.value); setOpen(false) }}
-                className="flex w-full items-center justify-between px-3 py-2 text-left text-sm transition-colors hover:bg-white/[0.05]"
-                style={{ color: o.value === value ? '#0057b8' : 'rgba(255,255,255,0.8)' }}>
-                {o.label}
-                {o.value === value && <Check size={12} style={{ color: '#0057b8' }} />}
-              </button>
-            ))}
-          </motion.div>
-        )}
-      </AnimatePresence>
-    </div>
-  )
-}
+const Row = ({ title, note, children }: { title: string; note: string; children: React.ReactNode }) => (
+  <div className="flex items-center justify-between gap-4 rounded-[14px] border border-k-line p-4"><div><p className="font-semibold">{title}</p><p className="text-[13px] text-k-mute">{note}</p></div>{children}</div>
+)
 
 /* ── Main component ──────────────────────────────────────────── */
 interface CourseFormProps { course?: Course }
@@ -183,7 +98,7 @@ export function CourseForm({ course }: CourseFormProps) {
   const toast = useToast()
   const isEditing = !!course
 
-  const { register, handleSubmit, control, watch, setValue, formState: { errors, isSubmitting } } = useForm<Values>({
+  const { register, handleSubmit, control, watch, setValue, formState: { errors, isSubmitting, submitCount } } = useForm<Values>({
     resolver: zodResolver(schema),
     defaultValues: {
       title:        course?.title        ?? '',
@@ -235,7 +150,7 @@ export function CourseForm({ course }: CourseFormProps) {
         setTimeout(() => { router.push('/courses') }, 800)
       } else {
         const created = await createMutation.mutateAsync(data as CourseFormValues)
-        toast.success('Course created — now add your modules!')
+        toast.success('Course created', 'Now add its modules.')
         setSavedSuccess(true)
         setTimeout(() => {
           router.push(created?.id ? `/courses/${created.id}/edit` : '/courses')
@@ -251,407 +166,128 @@ export function CourseForm({ course }: CourseFormProps) {
   const tabErrors: Partial<Record<TabId, boolean>> = {
     basics:  !!(errors.title || errors.slug || errors.description),
     media:   !!(errors.thumbnailUrl || errors.previewUrl),
-    pricing: !!(errors.price),
-    meta:    !!(errors.language),
+    pricing: !!(errors.price || errors.priceAED || errors.priceINR),
+    meta:    !!(errors.language || errors.programOrder),
     publish: !!(errors.status),
   }
+  /* A refused save opens the first tab with something to fix: the field may not be on the one in front. */
+  const firstError = TABS.find(([id]) => tabErrors[id])?.[0]
+  useEffect(() => { if (submitCount && firstError) setActiveTab(firstError) }, [submitCount]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  /* ── Shared tab nav (outside any form) ──────────── */
-  const tabNav = (
-    <div className="mb-6 flex items-center gap-1 overflow-x-auto rounded-2xl p-1"
-      style={{ background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.07)' }}>
-      {(isEditing ? TABS_EDIT : TABS_BASE).map(tab => {
-        const Icon   = tab.icon
-        const active = activeTab === tab.id
-        const hasErr = tabErrors[tab.id as TabId]
-        return (
-          <button key={tab.id} type="button" onClick={() => setActiveTab(tab.id)}
-            className="relative flex flex-shrink-0 items-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold transition-all"
-            style={active
-              ? { background: 'rgba(0,87,184,0.16)', color: '#0057b8' }
-              : { color: 'rgba(255,255,255,0.45)' }}>
-            <Icon size={14} />
-            {tab.label}
-            {hasErr && (
-              <span className="ml-0.5 h-1.5 w-1.5 rounded-full" style={{ background: '#EF4444' }} />
-            )}
-            {active && (
-              <motion.div layoutId="tab-indicator" className="absolute inset-0 rounded-xl"
-                style={{ background: 'rgba(0,87,184,0.14)' }}
-                transition={{ type: 'spring', stiffness: 400, damping: 30 }} />
-            )}
-          </button>
-        )
-      })}
-    </div>
-  )
+  const tabs = [...TABS, ...(isEditing ? [['modules', 'Modules'] as [TabId, string]] : [])]
+  const tabNav = <KTabs label="Parts of the course" value={activeTab} onChange={setActiveTab} tabs={tabs.map(([id, l]) => [id, tabErrors[id] ? `${l} (to fix)` : l] as [TabId, string])} />
 
   /* ── Modules panel — completely outside any form ─ */
-  if (activeTab === 'modules' && course) {
-    return (
-      <>
-        {tabNav}
-        <ModulesSection courseId={course.id} />
-      </>
-    )
-  }
+  if (activeTab === 'modules' && course) return <div className="grid grid-cols-[minmax(0,1fr)] gap-5">{tabNav}<ModulesSection courseId={course.id} /></div>
 
   return (
-    <>
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-5">
       {tabNav}
-      <form onSubmit={handleSubmit(onSubmit)}>
-      {/* ── Tab panels ───────────────────────────────── */}
-      <div className="rounded-2xl p-6" style={{ background: 'rgba(255,255,255,0.025)', border: '1px solid rgba(255,255,255,0.07)' }}>
-        <AnimatePresence mode="wait">
-          {/* BASICS */}
-          {activeTab === 'basics' && (
-            <motion.div key="basics" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -10 }} transition={{ duration: 0.18 }} className="space-y-5">
-              <Field label="Course title *" error={errors.title?.message}>
-                <input {...register('title')} placeholder="e.g. Complete Web Development Bootcamp"
-                  className={inputBase} style={inputStyle}
-                  onFocus={e => inputFocus(e.currentTarget)} onBlur={e => inputBlur(e.currentTarget)} />
-              </Field>
+      <form onSubmit={handleSubmit(onSubmit)} className="grid gap-4">
+        <div className="grid gap-5 rounded-[14px] border border-k-line bg-k-card p-5 sm:p-6">
+          {activeTab === 'basics' && <>
+            <Field label="Course title" error={errors.title?.message}><KInput {...register('title')} placeholder="Complete Web Development Bootcamp" /></Field>
+            <Field label="Address" error={errors.slug?.message} hint="Made from the title. Lowercase letters, numbers and hyphens only. Shown after deltagroups.ae/"><KInput {...register('slug')} placeholder="course-address" /></Field>
+            <Field label="Description" error={errors.description?.message} hint="At least 20 characters. Shown to students on the course page.">
+              <textarea {...register('description')} rows={5} placeholder="Describe what students will learn" className="w-full rounded-[10px] border border-k-line bg-k-card px-3 py-2 placeholder:text-k-mute" />
+            </Field>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Controller name="level" control={control} render={({ field }) => (
+                <Field label="Level"><Choice value={field.value} onChange={field.onChange} placeholder="Select level" options={[{ value: 'beginner', label: 'Beginner' }, { value: 'intermediate', label: 'Intermediate' }, { value: 'advanced', label: 'Advanced' }]} /></Field>
+)} />
+              <Controller name="language" control={control} render={({ field }) => (
+                <Field label="Language" error={errors.language?.message}><Choice value={field.value} onChange={field.onChange} options={courseLanguageOptions(field.value)} /></Field>
+)} />
+            </div>
+          </>}
 
-              <Field label="Slug *" error={errors.slug?.message} hint="Auto-generated from title. Only lowercase letters, numbers, hyphens.">
-                <div className="relative">
-                  <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-xs font-mono select-none"
-                    style={{ color: 'rgba(255,255,255,0.25)' }}>deltagroups.ae/</span>
-                  <input {...register('slug')} placeholder="course-slug"
-                    className={`${inputBase} pl-24`} style={inputStyle}
-                    onFocus={e => inputFocus(e.currentTarget)} onBlur={e => inputBlur(e.currentTarget)} />
-                </div>
-              </Field>
+          {activeTab === 'media' && <>
+            <Controller name="thumbnailUrl" control={control} render={({ field }) => (
+              <MediaUploadField type="image" label="Course thumbnail" hint="Best at 1280×720 px (16:9). JPG, PNG or WebP, 5 MB at most." value={field.value ?? ''} onChange={field.onChange} error={errors.thumbnailUrl?.message} />
+            )} />
+            <Controller name="previewUrl" control={control} render={({ field }) => (
+              <MediaUploadField type="video" label="Preview video" hint="Optional free clip shown to visitors who are not enrolled" value={field.value ?? ''} onChange={field.onChange} error={errors.previewUrl?.message} />
+            )} />
+          </>}
 
-              <Field label="Description *" error={errors.description?.message} hint="Min 20 characters. Shown to students on the course page.">
-                <textarea {...register('description')} rows={5} placeholder="Describe what students will learn…"
-                  className={`${inputBase} resize-none`} style={inputStyle}
-                  onFocus={e => inputFocus(e.currentTarget)} onBlur={e => inputBlur(e.currentTarget)} />
-              </Field>
-
-              <div className="grid grid-cols-2 gap-4">
-                <Field label="Level">
-                  <Controller name="level" control={control} render={({ field }) => (
-                    <Select value={field.value} onChange={field.onChange} placeholder="Select level"
-                      options={[
-                        { value: 'beginner', label: 'Beginner' },
-                        { value: 'intermediate', label: 'Intermediate' },
-                        { value: 'advanced', label: 'Advanced' },
-                      ]} />
-                  )} />
-                </Field>
-                <Field label="Language *" error={errors.language?.message}>
-                  <Controller name="language" control={control} render={({ field }) => (
-                    <Select value={field.value} onChange={field.onChange}
-                      options={courseLanguageOptions(field.value)} />
-                  )} />
-                </Field>
+          {activeTab === 'pricing' && <>
+            <Row title="Free course" note="Make this course available at no cost"><Controller name="isFree" control={control} render={({ field }) => <KSwitch label="Free course" checked={field.value} onChange={field.onChange} />} /></Row>
+            {!isFree && <>
+              <div className="grid gap-2.5">
+                <Field label="Price (USD)" error={errors.price?.message}><KInput {...register('price')} type="number" step="0.01" min="0" placeholder="49.99" /></Field>
+                <Presets sign="$" amounts={[9.99, 19.99, 29.99, 49.99, 79.99, 99.99]} onPick={n => setValue('price', n)} />
               </div>
-            </motion.div>
-          )}
-
-          {/* MEDIA */}
-          {activeTab === 'media' && (
-            <motion.div key="media" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -10 }} transition={{ duration: 0.18 }} className="space-y-6">
-
-              {/* Thumbnail — URL or file upload */}
-              <Controller
-                name="thumbnailUrl"
-                control={control}
-                render={({ field }) => (
-                  <MediaUploadField
-                    type="image"
-                    label="Course thumbnail"
-                    hint="Recommended: 1280×720px (16:9) · JPG, PNG, WebP · max 5 MB"
-                    value={field.value ?? ''}
-                    onChange={field.onChange}
-                    error={errors.thumbnailUrl?.message}
-                  />
-                )}
-              />
-
-              {/* Preview video — URL or file upload */}
-              <Controller
-                name="previewUrl"
-                control={control}
-                render={({ field }) => (
-                  <MediaUploadField
-                    type="video"
-                    label="Preview video"
-                    hint="Optional free-preview clip shown to non-enrolled visitors"
-                    value={field.value ?? ''}
-                    onChange={field.onChange}
-                    error={errors.previewUrl?.message}
-                  />
-                )}
-              />
-            </motion.div>
-          )}
-
-          {/* PRICING */}
-          {activeTab === 'pricing' && (
-            <motion.div key="pricing" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -10 }} transition={{ duration: 0.18 }} className="space-y-5">
-              {/* Free toggle */}
-              <div className="flex items-center justify-between rounded-2xl p-4"
-                style={{ background: isFree ? 'rgba(74,222,128,0.07)' : 'rgba(255,255,255,0.03)', border: `1px solid ${isFree ? 'rgba(74,222,128,0.2)' : 'rgba(255,255,255,0.08)'}`, transition: 'all 0.3s' }}>
-                <div>
-                  <p className="text-sm font-semibold text-white">Free course</p>
-                  <p className="mt-0.5 text-xs" style={{ color: 'rgba(255,255,255,0.4)' }}>Make this course available at no cost</p>
-                </div>
-                <Controller name="isFree" control={control} render={({ field }) => (
-                  <button type="button" onClick={() => field.onChange(!field.value)}
-                    className="relative h-6 w-11 rounded-full transition-all"
-                    style={{ background: field.value ? '#4ADE80' : 'rgba(255,255,255,0.12)' }}>
-                    <motion.div animate={{ x: field.value ? 22 : 2 }} transition={{ type: 'spring', stiffness: 500, damping: 30 }}
-                      className="absolute top-0.5 h-5 w-5 rounded-full bg-white" />
-                  </button>
-                )} />
+              {/* AED price — Abzer, Tabby, Tamara.
+                  Blank falls back to the configured conversion rate; it does
+                  NOT turn a gateway off. The INR hint used to claim it did
+                  (B-01), which was untrue in two ways: the value was never
+                  stored at all, and the gateway is chosen by the academy's
+                  currency rather than by this field. */}
+              <div className="grid gap-2.5">
+                <Field label="Price (AED), for Abzer, Tabby and Tamara" hint="Leave blank to convert from the USD price at the configured rate" error={errors.priceAED?.message}><KInput {...register('priceAED')} type="number" step="1" min="0" placeholder="367" /></Field>
+                <Presets sign="AED " amounts={[199, 367, 499, 999, 1499, 1999]} onPick={n => setValue('priceAED', n)} />
               </div>
+              {/* INR price for Razorpay */}
+              <div className="grid gap-2.5">
+                <Field label="Price (INR), for Razorpay" hint="Leave blank to convert from the USD price at the configured rate" error={errors.priceINR?.message}><KInput {...register('priceINR')} type="number" step="1" min="0" placeholder="999" /></Field>
+                <Presets sign="₹" amounts={[499, 999, 1499, 1999, 2999, 4999]} onPick={n => setValue('priceINR', n)} />
+              </div>
+            </>}
+          </>}
 
-              <AnimatePresence>
-                {!isFree && (
-                  <motion.div initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }}
-                    exit={{ opacity: 0, height: 0 }} transition={{ duration: 0.2 }}>
-                    <Field label="Price (USD) *" error={errors.price?.message}>
-                      <div className="relative">
-                        <DollarSign size={14} className="absolute left-3.5 top-1/2 -translate-y-1/2" style={{ color: 'rgba(255,255,255,0.3)' }} />
-                        <input {...register('price')} type="number" step="0.01" min="0" placeholder="49.99"
-                          className={`${inputBase} pl-10`} style={inputStyle}
-                          onFocus={e => inputFocus(e.currentTarget)} onBlur={e => inputBlur(e.currentTarget)} />
-                      </div>
-                    </Field>
+          {activeTab === 'meta' && <>
+            <div className="grid gap-2">
+              <Field label="Tags" hint="Separate them with commas"><KInput {...register('tags')} placeholder="react, hooks, typescript" /></Field>
+              {watch('tags') && <div className="flex flex-wrap gap-1.5">{watch('tags').split(',').map(t => t.trim()).filter(Boolean).map((t, i) => <span key={`${t}-${i}`} className="rounded-[8px] bg-k-tint px-2.5 py-1 text-[13px] font-semibold text-k-link">{t}</span>)}</div>}
+            </div>
+            <Controller name="categoryId" control={control} render={({ field }) => (
+              <Field label="Category"><Choice value={field.value} onChange={field.onChange} placeholder="Select category" options={(categories ?? []).map(c => ({ value: c.id, label: c.name }))} /></Field>
+)} />
+            {/* Academy - super admins only; everyone else inherits their own. */}
+            {isSuper && <Controller name="organizationId" control={control} render={({ field }) => (
+              <Field label="Academy"><Choice value={field.value ?? ''} onChange={field.onChange} placeholder="Select academy" options={(orgs ?? []).map(o => ({ value: o.id, label: o.name }))} /></Field>
+)} />}
+            {/* Both academies — one course instead of a copy per academy. The
+                academy above stays its home: it edits the course; the other
+                academy sees it in its catalogue and enrols its own students. */}
+            {isSuper && <Row title="Both academies" note="Show this course to Dubai and Bangalore. The academy above edits it; the other academy can enrol its students.">
+              <Controller name="sharedAcademies" control={control} render={({ field }) => <KSwitch label="Both academies" checked={!!field.value} onChange={field.onChange} />} />
+            </Row>}
+            <Field label="Level in programme" hint="Its place in the student's journey: 1, 2, 3 and so on" error={errors.programOrder?.message}><KInput type="number" min={1} max={999} {...register('programOrder')} /></Field>
+            <Controller name="program" control={control} render={({ field }) => (
+              <Field label="Programme"><Choice value={field.value} onChange={field.onChange} placeholder="Select programme" options={[
+                { value: '4x-trading',        label: 'FOREX Trading' },
+                { value: 'jura',              label: 'JURA' },
+                { value: 'cma',               label: 'CMA' },
+                { value: 'digital-marketing', label: 'Digital Marketing' },
+                { value: 'ai',                label: 'AI' },
+              ]} /></Field>
+)} />
+          </>}
 
-                    {/* Quick price presets */}
-                    <div className="mt-3 flex gap-2 flex-wrap">
-                      {[9.99, 19.99, 29.99, 49.99, 79.99, 99.99].map(p => (
-                        <button key={p} type="button" onClick={() => setValue('price', p)}
-                          className="rounded-lg px-3 py-1 text-xs font-semibold transition-colors hover:bg-white/10"
-                          style={{ background: 'rgba(255,255,255,0.05)', color: 'rgba(255,255,255,0.5)', border: '1px solid rgba(255,255,255,0.08)' }}>
-                          ${p}
-                        </button>
-                      ))}
-                    </div>
-
-                    {/* AED price — Abzer, Tabby, Tamara.
-                        Blank falls back to the configured conversion rate; it does
-                        NOT turn a gateway off. The INR hint used to claim it did
-                        (B-01), which was untrue in two ways: the value was never
-                        stored at all, and the gateway is chosen by the academy's
-                        currency rather than by this field. */}
-                    <div className="mt-5">
-                      <Field label="Price (AED) — Abzer / Tabby / Tamara" hint="Leave blank to convert from the USD price at the configured rate" error={(errors as any).priceAED?.message}>
-                        <div className="relative">
-                          <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-sm font-semibold" style={{ color: 'rgba(255,255,255,0.3)' }}>د.إ</span>
-                          <input {...register('priceAED')} type="number" step="1" min="0" placeholder="367"
-                            className={`${inputBase} pl-12`} style={inputStyle}
-                            onFocus={e => inputFocus(e.currentTarget)} onBlur={e => inputBlur(e.currentTarget)} />
-                        </div>
-                        <div className="mt-3 flex gap-2 flex-wrap">
-                          {[199, 367, 499, 999, 1499, 1999].map(p => (
-                            <button key={p} type="button" onClick={() => setValue('priceAED' as any, p)}
-                              className="rounded-lg px-3 py-1 text-xs font-semibold transition-colors hover:bg-white/10"
-                              style={{ background: 'rgba(255,255,255,0.05)', color: 'rgba(255,255,255,0.5)', border: '1px solid rgba(255,255,255,0.08)' }}>
-                              د.إ{p}
-                            </button>
-                          ))}
-                        </div>
-                      </Field>
-                    </div>
-
-                    {/* INR price for Razorpay */}
-                    <div className="mt-5">
-                      <Field label="Price (INR) — Razorpay" hint="Leave blank to convert from the USD price at the configured rate" error={(errors as any).priceINR?.message}>
-                        <div className="relative">
-                          <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-sm font-semibold" style={{ color: 'rgba(255,255,255,0.3)' }}>₹</span>
-                          <input {...register('priceINR')} type="number" step="1" min="0" placeholder="999"
-                            className={`${inputBase} pl-10`} style={inputStyle}
-                            onFocus={e => inputFocus(e.currentTarget)} onBlur={e => inputBlur(e.currentTarget)} />
-                        </div>
-                        <div className="mt-3 flex gap-2 flex-wrap">
-                          {[499, 999, 1499, 1999, 2999, 4999].map(p => (
-                            <button key={p} type="button" onClick={() => setValue('priceINR' as any, p)}
-                              className="rounded-lg px-3 py-1 text-xs font-semibold transition-colors hover:bg-white/10"
-                              style={{ background: 'rgba(255,255,255,0.05)', color: 'rgba(255,255,255,0.5)', border: '1px solid rgba(255,255,255,0.08)' }}>
-                              ₹{p}
-                            </button>
-                          ))}
-                        </div>
-                      </Field>
-                    </div>
-                  </motion.div>
-                )}
-              </AnimatePresence>
-            </motion.div>
-          )}
-
-          {/* META */}
-          {activeTab === 'meta' && (
-            <motion.div key="meta" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -10 }} transition={{ duration: 0.18 }} className="space-y-5">
-              <Field label="Tags" hint="Comma-separated: react, typescript, advanced">
-                <div className="relative">
-                  <Tag size={14} className="absolute left-3.5 top-1/2 -translate-y-1/2" style={{ color: 'rgba(255,255,255,0.3)' }} />
-                  <input {...register('tags')} placeholder="react, hooks, typescript"
-                    className={`${inputBase} pl-10`} style={inputStyle}
-                    onFocus={e => inputFocus(e.currentTarget)} onBlur={e => inputBlur(e.currentTarget)} />
-                </div>
-                {/* Tag pills preview */}
-                {watch('tags') && (
-                  <div className="mt-2 flex flex-wrap gap-1.5">
-                    {watch('tags').split(',').map(t => t.trim()).filter(Boolean).map(t => (
-                      <span key={t} className="rounded-lg px-2.5 py-1 text-[11px] font-medium"
-                        style={{ background: 'rgba(0,87,184,0.12)', color: '#0057b8', border: '1px solid rgba(0,87,184,0.2)' }}>
-                        {t}
-                      </span>
-                    ))}
-                  </div>
-                )}
-              </Field>
-
-              <Field label="Category">
-                <Controller name="categoryId" control={control} render={({ field }) => (
-                  <Select value={field.value} onChange={field.onChange} placeholder="Select category…"
-                    options={(categories ?? []).map(c => ({ value: c.id, label: c.name }))} />
-                )} />
-              </Field>
-
-              {/* Academy - super admins only; everyone else inherits their own. */}
-              {isSuper && (
-                <Field label="Academy *">
-                  <Controller name="organizationId" control={control} render={({ field }) => (
-                    <Select value={field.value ?? ''} onChange={field.onChange} placeholder="Select academy…"
-                      options={(orgs ?? []).map(o => ({ value: o.id, label: o.name }))} />
-                  )} />
-                </Field>
-              )}
-
-              {/* Both academies — one course instead of a copy per academy. The
-                  academy above stays its home: it edits the course; the other
-                  academy sees it in its catalogue and enrols its own students. */}
-              {isSuper && (
-                <div className="flex items-center justify-between rounded-2xl p-4"
-                  style={{ background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.08)' }}>
-                  <div className="pr-4">
-                    <p className="text-sm font-semibold text-white">Both academies</p>
-                    <p className="mt-0.5 text-xs" style={{ color: 'rgba(255,255,255,0.4)' }}>
-                      Show this course to Dubai and Bangalore. The academy above edits it; the other academy can enrol its students.
-                    </p>
-                  </div>
-                  <Controller name="sharedAcademies" control={control} render={({ field }) => (
-                    <button type="button" onClick={() => field.onChange(!field.value)}
-                      className="relative h-6 w-11 flex-shrink-0 rounded-full transition-all"
-                      style={{ background: field.value ? '#4ADE80' : 'rgba(255,255,255,0.12)' }}>
-                      <motion.div animate={{ x: field.value ? 22 : 2 }} transition={{ type: 'spring', stiffness: 500, damping: 30 }}
-                        className="absolute top-0.5 h-5 w-5 rounded-full bg-white" />
-                    </button>
-                  )} />
-                </div>
-              )}
-
-              <Field label="Level in programme">
-                <input type="number" min={1} max={999} {...register('programOrder')} placeholder="1, 2, 3 … (order of the student's journey)"
-                  className="w-full rounded-xl px-3 py-2.5 text-sm text-white outline-none placeholder:text-white/30"
-                  style={{ background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(255,255,255,0.09)' }} />
-              </Field>
-
-              <Field label="Program *">
-                <Controller name="program" control={control} render={({ field }) => (
-                  <Select value={field.value} onChange={field.onChange} placeholder="Select program…"
-                    options={[
-                      { value: '4x-trading',        label: 'FOREX Trading' },
-                      { value: 'jura',              label: 'JURA' },
-                      { value: 'cma',               label: 'CMA' },
-                      { value: 'digital-marketing', label: 'Digital Marketing' },
-                      { value: 'ai',                label: 'AI' },
-                    ]} />
-                )} />
-              </Field>
-            </motion.div>
-          )}
-
-          {/* PUBLISH */}
-          {activeTab === 'publish' && (
-            <motion.div key="publish" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -10 }} transition={{ duration: 0.18 }} className="space-y-4">
-              <p className="text-sm font-semibold text-white mb-3">Publication status</p>
-              {(['draft', 'published', 'archived'] as const).map(s => {
-                const configs = {
-                  draft:     { label: 'Draft',     desc: 'Only visible to you. Students cannot enroll.',        color: '#FACC15', bg: 'rgba(234,179,8,0.10)' },
-                  published: { label: 'Published', desc: 'Live and visible to all students. Enrollment open.',   color: '#4ADE80', bg: 'rgba(34,197,94,0.10)' },
-                  archived:  { label: 'Archived',  desc: 'Hidden from students. No new enrollments accepted.',  color: 'rgba(255,255,255,0.35)', bg: 'rgba(255,255,255,0.05)' },
-                }
-                const c = configs[s]
-                const isSelected = watch('status') === s
-                return (
-                  <Controller key={s} name="status" control={control} render={({ field }) => (
-                    <motion.button type="button" onClick={() => field.onChange(s)} whileTap={{ scale: 0.99 }}
-                      className="flex w-full items-start gap-4 rounded-2xl p-4 transition-all text-left"
-                      style={{
-                        background: isSelected ? c.bg : 'rgba(255,255,255,0.02)',
-                        border: `1.5px solid ${isSelected ? c.color + '50' : 'rgba(255,255,255,0.07)'}`,
-                      }}>
-                      <div className="mt-0.5 flex h-4 w-4 flex-shrink-0 items-center justify-center rounded-full border-2"
-                        style={{ borderColor: isSelected ? c.color : 'rgba(255,255,255,0.2)', background: isSelected ? c.color : 'transparent' }}>
-                        {isSelected && <Check size={9} color="#000" strokeWidth={3} />}
-                      </div>
-                      <div>
-                        <p className="text-sm font-semibold" style={{ color: isSelected ? c.color : 'rgba(255,255,255,0.7)' }}>{c.label}</p>
-                        <p className="mt-0.5 text-xs" style={{ color: 'rgba(255,255,255,0.35)' }}>{c.desc}</p>
-                      </div>
-                    </motion.button>
-                  )} />
-                )
-              })}
-            </motion.div>
-          )}
-
-        </AnimatePresence>
-      </div>
-
-      <AnimatePresence>
-        {submitError && (
-          <motion.div initial={{ opacity: 0, y: -4 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}
-            className="mt-4 flex items-center gap-2 rounded-xl px-4 py-3 text-sm"
-            style={{ background: 'rgba(239,68,68,0.10)', border: '1px solid rgba(239,68,68,0.20)', color: '#FCA5A5' }}>
-            <AlertCircle size={14} />{submitError}
-          </motion.div>
-        )}
-      </AnimatePresence>
-
-      {/* ── Footer actions ───────────────────────────── */}
-      <div className="mt-5 flex items-center justify-between">
-        <button type="button" onClick={() => router.push('/courses')}
-          className="flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition-colors hover:bg-white/[0.06]"
-          style={{ color: 'rgba(255,255,255,0.5)', border: '1px solid rgba(255,255,255,0.09)' }}>
-          <ArrowLeft size={14} />Discard
-        </button>
-
-        <div className="flex items-center gap-3">
-          {/* Tab nav dot shortcuts */}
-          <div className="hidden items-center gap-1 sm:flex">
-            {(isEditing ? TABS_EDIT : TABS_BASE).map((tab) => (
-              <button key={tab.id} type="button" onClick={() => setActiveTab(tab.id)}
-                className="flex h-1.5 rounded-full transition-all"
-                style={{ width: activeTab === tab.id ? 16 : 6, background: activeTab === tab.id ? '#0057b8' : 'rgba(255,255,255,0.15)' }} />
-            ))}
-          </div>
-
-          <motion.button type="submit" disabled={isSubmitting || savedSuccess}
-            whileHover={{ y: -1, boxShadow: '0 10px 28px rgba(0,87,184,0.4)' }}
-            whileTap={{ scale: 0.97 }}
-            className="flex items-center gap-2 rounded-xl px-5 py-2.5 text-sm font-semibold text-white transition-all disabled:opacity-70"
-            style={{ background: savedSuccess ? 'linear-gradient(135deg, #22C55E, #16A34A)' : 'linear-gradient(135deg, #0057b8, #003d80)', boxShadow: '0 4px 20px rgba(0,87,184,0.28)' }}>
-            {isSubmitting
-              ? <><Spinner size={14} />{isEditing ? 'Saving…' : 'Creating…'}</>
-              : savedSuccess
-              ? <><Check size={14} />Saved!</>
-              : isEditing ? 'Save changes' : 'Create course'}
-          </motion.button>
+          {activeTab === 'publish' && <Controller name="status" control={control} render={({ field }) => (
+            <fieldset className="grid gap-3"><legend className="mb-3 font-semibold">Who can see it</legend>
+              {([
+                ['draft', 'Draft', 'Only visible to staff. Students cannot enrol.'],
+                ['published', 'Published', 'Visible to all students. Enrolment is open.'],
+                ['archived', 'Archived', 'Hidden from students. No new enrolments.'],
+              ] as const).map(([v, l, note]) => (
+                <label key={v} className={cn('flex cursor-pointer items-start gap-3 rounded-[14px] border p-4', field.value === v ? 'border-k-link bg-k-tint' : 'border-k-line hover:bg-k-raise')}>
+                  <input type="radio" name="course-status" className="mt-1 h-4 w-4" checked={field.value === v} onChange={() => field.onChange(v)} />
+                  <span><b className="block">{l}</b><span className="text-[13px] text-k-mute">{note}</span></span>
+                </label>
+              ))}
+            </fieldset>
+          )} />}
         </div>
-      </div>
+
+        {submitError && <KNotice tone="red">{submitError}</KNotice>}
+
+        <div className="flex items-center justify-between gap-3">
+          <KButton onClick={() => router.push('/courses')}>Discard</KButton>
+          <KButton tone="main" type="submit" busy={isSubmitting} disabled={savedSuccess} icon={savedSuccess ? <Check size={16} /> : undefined}>{savedSuccess ? 'Saved' : isEditing ? 'Save changes' : 'Create course'}</KButton>
+        </div>
       </form>
-    </>
+    </div>
   )
 }

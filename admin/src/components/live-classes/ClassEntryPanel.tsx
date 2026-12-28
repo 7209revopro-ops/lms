@@ -56,22 +56,22 @@ export function ClassEntryPanel({ liveClassId, title, instructorId }: {
 
   return (
     <div className="flex flex-col items-center justify-center gap-4 rounded-2xl px-6 py-16 text-center"
-      style={{ background: 'rgba(255,255,255,0.02)', border: '1px solid rgba(255,255,255,0.07)' }}>
+      style={{ background: 'var(--k-card)', border: '1px solid var(--k-line)' }}>
       <div className="flex h-14 w-14 items-center justify-center rounded-2xl"
-        style={{ background: 'rgba(139,92,246,0.15)' }}>
-        <Radio size={22} style={{ color: '#A78BFA' }} />
+        style={{ background: 'var(--k-tint)' }}>
+        <Radio size={22} style={{ color: 'var(--k-link)' }} />
       </div>
 
       <div>
-        <h2 className="text-base font-bold text-white">{title}</h2>
-        <p className="mt-1 text-xs" style={{ color: 'rgba(255,255,255,0.45)' }}>
+        <h2 className="text-base font-bold text-k-ink">{title}</h2>
+        <p className="mt-1 text-xs" style={{ color: 'var(--k-mute)' }}>
           Interactive room · opens on the meeting platform
         </p>
       </div>
 
       {error && (
         <div className="flex max-w-md items-start gap-2 rounded-xl px-3 py-2 text-left text-xs"
-          style={{ background: 'rgba(248,113,113,0.10)', border: '1px solid rgba(248,113,113,0.25)', color: '#FCA5A5' }}>
+          style={{ background: 'var(--k-red-bg)', border: '1px solid var(--k-red-line)', color: 'var(--k-red)' }}>
           <AlertTriangle size={14} className="mt-0.5 flex-shrink-0" />
           <span>{error}</span>
         </div>
@@ -82,7 +82,7 @@ export function ClassEntryPanel({ liveClassId, title, instructorId }: {
           onClick={() => enter(true)}
           disabled={busy}
           className="flex items-center gap-2 rounded-2xl px-6 py-3 text-sm font-bold text-white transition-all disabled:opacity-50"
-          style={{ background: 'linear-gradient(135deg, #7C3AED, #A78BFA)' }}>
+          style={{ background: 'var(--k-blue)' }}>
           {busy ? <><Loader2 size={15} className="animate-spin" />Opening…</>
                 : <><Radio size={15} />Start the room</>}
         </button>
@@ -93,7 +93,7 @@ export function ClassEntryPanel({ liveClassId, title, instructorId }: {
               onClick={() => enter(false)}
               disabled={busy}
               className="flex items-center gap-2 rounded-2xl px-6 py-3 text-sm font-bold text-white transition-all disabled:opacity-50"
-              style={{ background: 'linear-gradient(135deg, #7C3AED, #A78BFA)' }}>
+              style={{ background: 'var(--k-blue)' }}>
               {pending === 'hidden'
                 ? <><Loader2 size={15} className="animate-spin" />Opening…</>
                 : <><EyeOff size={15} />Watch hidden</>}
@@ -103,25 +103,25 @@ export function ClassEntryPanel({ liveClassId, title, instructorId }: {
               onClick={() => enter(true)}
               disabled={busy}
               className="flex items-center gap-2 rounded-2xl px-5 py-3 text-sm font-bold transition-all disabled:opacity-50"
-              style={{ background: 'rgba(251,191,36,0.12)', color: '#FBBF24', border: '1px solid rgba(251,191,36,0.32)' }}>
+              style={{ background: 'var(--k-amber-bg)', color: 'var(--k-amber)', border: '1px solid var(--k-amber-line)' }}>
               {pending === 'visible'
                 ? <><Loader2 size={15} className="animate-spin" />Opening…</>
                 : <><Eye size={15} />Join visibly</>}
             </button>
           </div>
 
-          <p className="max-w-sm text-[11px] leading-relaxed" style={{ color: 'rgba(255,255,255,0.30)' }}>
-            <strong style={{ color: 'rgba(255,255,255,0.45)' }}>Hidden</strong> — you see and hear the class,
+          <p className="max-w-sm text-xs leading-relaxed" style={{ color: 'var(--k-mute)' }}>
+            <strong style={{ color: 'var(--k-mute)' }}>Hidden</strong> — you see and hear the class,
             but you are absent from the participant list and cannot speak.
             <br />
-            <strong style={{ color: 'rgba(255,255,255,0.45)' }}>Visible</strong> — you appear by name and can speak or
+            <strong style={{ color: 'var(--k-mute)' }}>Visible</strong> — you appear by name and can speak or
             share. You can switch either way once inside.
           </p>
         </>
       )}
 
       {isAssignedInstructor && (
-        <p className="max-w-sm text-[11px]" style={{ color: 'rgba(255,255,255,0.25)' }}>
+        <p className="max-w-sm text-xs" style={{ color: 'var(--k-mute)' }}>
           Students who have booked this class can join once you start.
         </p>
       )}

@@ -1,26 +1,20 @@
 'use client'
 
-import { useState, useRef } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import {
-  Clock, CheckCircle2, XCircle, AlertCircle, Search,
-  TrendingUp, Megaphone, Cpu, LayoutGrid, ChevronDown, Check,
-  ShieldCheck, Mail, X, Plus, Eye, RotateCcw, ShieldOff,
-  FileText, User, Phone, MapPin, BookOpen, CreditCard, ExternalLink,
-  ImageIcon, ZoomIn, AlertTriangle, Upload, Trash2, Zap, Globe, Users,
+  AlertCircle, AlertTriangle, BookOpen, Check, CheckCircle2, ChevronDown, Cpu, CreditCard, ExternalLink, FileText, ImageIcon,
+  MapPin, Megaphone, Plus, RotateCcw, ShieldCheck, ShieldOff, Trash2, TrendingUp, Upload, User, X, XCircle, ZoomIn,
 } from 'lucide-react'
+import { useExpressMembersCount, useExpressMembersStats } from '@/lib/api/expressMembers'
 import {
-  useExpressMembers, useExpressMembersStats, useExpressMembersCount,
-  useToggleExpressMember, useDeleteExpressMember,
-  type ExpressMember,
-} from '@/lib/api/expressMembers'
-import {
-  useEnrollmentRequests, useApproveEnrollment, useRejectEnrollment, useRemoveEnrollmentCategory,
+  useEnrollmentRequestCount, useSalesStatuses, SALES_WHOLE, useApproveEnrollment, useRejectEnrollment, useRemoveEnrollmentCategory,
   useRevokeToViewer, useToggleBlock, useFinanceCheck, useFinanceCheckSetting, useSetFinanceCheck,
-  type EnrollmentRequest, type EnrollmentRequestStatus, type ProgramCategory,
+  type EnrollmentRequest, type EnrollmentRequestStatus, type ProgramCategory, type SalesAnswer,
 } from '@/lib/api/enrollmentRequests'
 import { useCurrentUser } from '@/lib/api/user'
 import { useQueryState, setQueryParams } from '@/lib/useQueryState'
+import { useSettled } from '@/hooks/useSettled'
 import { useToast } from '@/store/ui.store'
 import { api } from '@/lib/axios'
 import { useQueryClient } from '@tanstack/react-query'
@@ -28,18 +22,24 @@ import { useDeleteUser } from '@/lib/api/users'
 import { useDocumentUrl, type ResolvedDocument } from '@/lib/api/documents'
 import Spinner from '@/components/ui/Spinner'
 import { programLabel } from '@/lib/programs'
+// Scope now has ONE source for every staff role — see lib/programScope.ts.
+import { categoryScopeOf } from '@/lib/programScope'
 import { useBackdropClose } from '@/hooks/useBackdropClose'
-import { useSalesStatus, type FinanceRequestFilter } from '@/lib/api/salesStatus'
+import { useSalesStatus, type FinanceRequestFilter, type SalesStatus } from '@/lib/api/salesStatus'
 import { SalesStatusTags } from '@/components/ui/SalesStatusTags'
-import { OnboardedTag } from '@/components/ui/OnboardedTag'
+import { OnboardedTag, onboardedLabel } from '@/components/ui/OnboardedTag'
+import { CsTag } from '@/components/ui/CsTag'
+import { KFilters, DataGrid, KButton, KEmpty, KIconButton, KMenu, KPageHeader, KSearch, KSegment, KSelect, KStatus, KSwitch, ask, useServerRows, type GridColumn } from '@/components/kit'
+import { ExpressTable } from '@/components/viewers/ExpressTable'
+import { PersonCell, Tiles, csColumn, dayText, errorText, stamp } from '@/components/viewers/parts'
 
 /* ── Constants ─────────────────────────────────────── */
 const CATEGORY_META: Record<ProgramCategory, { label: string; color: string; bg: string; Icon: React.ComponentType<{ size?: number }> }> = {
-  '4x-trading':        { label: 'FOREX Trading',     color: '#10B981', bg: 'rgba(16,185,129,0.14)',  Icon: TrendingUp },
-  'jura':              { label: 'JURA',              color: '#8B5CF6', bg: 'rgba(139,92,246,0.14)', Icon: TrendingUp },
-  'cma':               { label: 'CMA',              color: '#14B8A6', bg: 'rgba(20,184,166,0.14)', Icon: TrendingUp },
-  'digital-marketing': { label: 'Digital Marketing', color: '#0057b8', bg: 'rgba(0,87,184,0.14)', Icon: Megaphone  },
-  'ai':                { label: 'AI',                 color: '#8B5CF6', bg: 'rgba(139,92,246,0.14)', Icon: Cpu        },
+  '4x-trading':        { label: 'FOREX Trading',     color: 'var(--k-green)', bg: 'var(--k-green-bg)',  Icon: TrendingUp },
+  'jura':              { label: 'JURA',              color: 'var(--k-violet)', bg: 'var(--k-violet-bg)', Icon: TrendingUp },
+  'cma':               { label: 'CMA',              color: 'var(--k-teal)', bg: 'var(--k-teal-bg)', Icon: TrendingUp },
+  'digital-marketing': { label: 'Digital Marketing', color: 'var(--k-link)', bg: 'var(--k-tint)', Icon: Megaphone  },
+  'ai':                { label: 'AI',                 color: 'var(--k-violet)', bg: 'var(--k-violet-bg)', Icon: Cpu        },
 }
 
 const ALL_CATEGORIES: ProgramCategory[] = ['4x-trading', 'digital-marketing', 'ai', 'jura', 'cma']
@@ -50,102 +50,14 @@ const ROLE_LABEL: Record<string, string> = {
   sub_admin:               'Sub Admin',
 }
 
-// Scope now has ONE source for every staff role — see lib/programScope.ts.
-import { categoryScopeOf } from '@/lib/programScope'
-import { CsTag } from '@/components/ui/CsTag'
-
 /* ── Category badge (plain) ─────────────────────────── */
 function CategoryBadge({ cat }: { cat: ProgramCategory }) {
   const m = CATEGORY_META[cat]
   return (
-    <span className="inline-flex items-center gap-1 rounded-lg px-2 py-0.5 text-[11px] font-semibold"
+    <span className="inline-flex items-center gap-1 rounded-lg px-2 py-0.5 text-xs font-semibold"
       style={{ background: m.bg, color: m.color }}>
       <m.Icon size={10} />{m.label}
     </span>
-  )
-}
-
-/* ── Removable category badge ───────────────────────── */
-function RemovableCategoryBadge({ cat, canRemove, removing, onRemove }: {
-  cat:       ProgramCategory
-  canRemove: boolean
-  removing:  boolean
-  onRemove:  () => void
-}) {
-  const m = CATEGORY_META[cat]
-  return (
-    <span className="inline-flex items-center gap-1 rounded-lg px-2 py-0.5 text-[11px] font-semibold"
-      style={{ background: m.bg, color: m.color }}>
-      <m.Icon size={10} />{m.label}
-      {canRemove && (
-        <button
-          type="button"
-          onClick={e => { e.stopPropagation(); onRemove() }}
-          disabled={removing}
-          title={`Remove from ${m.label}`}
-          className="ml-0.5 flex h-3.5 w-3.5 items-center justify-center rounded-full transition-all hover:bg-black/20 disabled:opacity-30"
-        >
-          {removing ? <Spinner size={8} /> : <X size={8} />}
-        </button>
-      )}
-    </span>
-  )
-}
-
-/* ── Add-category dropdown (for admin/super_admin) ───── */
-function AddCategoryDropdown({ existingCats, loading, onAdd }: {
-  existingCats: ProgramCategory[]
-  loading:      boolean
-  onAdd:        (cat: ProgramCategory) => void
-}) {
-  const [open, setOpen] = useState(false)
-  const missing = ALL_CATEGORIES.filter(c => !existingCats.includes(c))
-  if (missing.length === 0) return null
-
-  return (
-    <div className="relative">
-      <button
-        type="button"
-        disabled={loading}
-        onClick={() => setOpen(v => !v)}
-        className="flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-semibold transition-all hover:bg-white/[0.08] disabled:opacity-40"
-        style={{ color: 'rgba(255,255,255,0.55)', border: '1px solid rgba(255,255,255,0.12)' }}
-        title="Add to another program"
-      >
-        {loading ? <Spinner size={10} /> : <Plus size={10} />}
-        Add Program
-      </button>
-      <AnimatePresence>
-        {open && (
-          <>
-            <div className="fixed inset-0 z-40" onClick={() => setOpen(false)} />
-            <motion.div
-              initial={{ opacity: 0, y: -4, scale: 0.97 }}
-              animate={{ opacity: 1, y: 0, scale: 1 }}
-              exit={{ opacity: 0, y: -4, scale: 0.97 }}
-              transition={{ duration: 0.1 }}
-              className="absolute right-0 top-full z-50 mt-1 w-44 overflow-hidden rounded-xl py-1"
-              style={{ background: '#131525', border: '1px solid rgba(255,255,255,0.12)', boxShadow: '0 20px 50px rgba(0,0,0,0.7)' }}
-            >
-              {missing.map(cat => {
-                const m = CATEGORY_META[cat]
-                return (
-                  <button
-                    key={cat}
-                    type="button"
-                    onClick={() => { onAdd(cat); setOpen(false) }}
-                    className="flex w-full items-center gap-2 px-3 py-2 text-left text-xs transition-colors hover:bg-white/[0.06]"
-                    style={{ color: m.color }}
-                  >
-                    <m.Icon size={10} /><span>{m.label}</span>
-                  </button>
-                )
-              })}
-            </motion.div>
-          </>
-        )}
-      </AnimatePresence>
-    </div>
   )
 }
 
@@ -167,18 +79,18 @@ function CategorySelect({ value, onChange, disabled }: {
         onClick={() => setOpen(v => !v)}
         className="flex w-full items-center justify-between rounded-xl px-3 py-2.5 text-sm transition-all"
         style={{
-          background: 'rgba(255,255,255,0.06)',
-          border: `1px solid ${open ? 'rgba(74,222,128,0.5)' : 'rgba(255,255,255,0.09)'}`,
-          boxShadow: open ? '0 0 0 3px rgba(74,222,128,0.08)' : 'none',
-          color: 'white',
+          background: 'var(--k-raise)',
+          border: `1px solid ${open ? 'var(--k-green-line)' : 'var(--k-line)'}`,
+          boxShadow: open ? '0 0 0 3px var(--k-green-line)' : 'none',
+          color: 'var(--k-ink)',
         }}
       >
         <span className="flex flex-wrap gap-1">
           {value.length === 0
-            ? <span style={{ color: 'rgba(255,255,255,0.35)' }}>Select categories…</span>
+            ? <span style={{ color: 'var(--k-mute)' }}>Select categories…</span>
             : value.map(c => <CategoryBadge key={c} cat={c} />)}
         </span>
-        <ChevronDown size={13} style={{ color: 'rgba(255,255,255,0.35)', transform: open ? 'rotate(180deg)' : 'none', transition: 'transform 0.15s', flexShrink: 0 }} />
+        <ChevronDown size={13} style={{ color: 'var(--k-mute)', transform: open ? 'rotate(180deg)' : 'none', transition: 'transform 0.15s', flexShrink: 0 }} />
       </button>
       <AnimatePresence>
         {open && (
@@ -189,8 +101,8 @@ function CategorySelect({ value, onChange, disabled }: {
               animate={{ opacity: 1, y: 0, scale: 1 }}
               exit={{ opacity: 0, y: -4, scale: 0.97 }}
               transition={{ duration: 0.1 }}
-              className="absolute left-0 bottom-full z-[71] mb-1 w-full overflow-hidden rounded-xl py-1"
-              style={{ background: '#131525', border: '1px solid rgba(255,255,255,0.12)', boxShadow: '0 20px 50px rgba(0,0,0,0.7)' }}
+              className="k-menu absolute left-0 bottom-full z-[71] mb-1 w-full overflow-hidden rounded-xl py-1"
+              style={{ background: 'var(--k-card)', border: '1px solid var(--k-line)', boxShadow: 'var(--k-shadow)' }}
             >
               {ALL_CATEGORIES.map(cat => {
                 const m = CATEGORY_META[cat]
@@ -200,13 +112,13 @@ function CategorySelect({ value, onChange, disabled }: {
                     key={cat}
                     type="button"
                     onClick={() => toggle(cat)}
-                    className="flex w-full items-center gap-2.5 px-3 py-2.5 text-left text-sm transition-colors hover:bg-white/[0.06]"
+                    className="flex w-full items-center gap-2.5 px-3 py-2.5 text-left text-sm transition-colors hover:bg-k-raise"
                   >
                     <div className="flex h-4 w-4 flex-shrink-0 items-center justify-center rounded"
-                      style={{ background: selected ? m.bg : 'rgba(255,255,255,0.06)', border: `1px solid ${selected ? m.color : 'rgba(255,255,255,0.15)'}` }}>
+                      style={{ background: selected ? m.bg : 'var(--k-raise)', border: `1px solid ${selected ? m.color : 'var(--k-line)'}` }}>
                       {selected && <Check size={10} style={{ color: m.color }} />}
                     </div>
-                    <span className="flex items-center gap-1.5" style={{ color: selected ? m.color : 'rgba(255,255,255,0.75)' }}>
+                    <span className="flex items-center gap-1.5" style={{ color: selected ? m.color : 'var(--k-ink2)' }}>
                       <m.Icon size={10} />{m.label}
                     </span>
                   </button>
@@ -228,32 +140,32 @@ function FinanceStatus({ email, check }: { email: string; check: ReturnType<type
   // The check is switched off: finance wasn't asked, and approving won't ask it.
   if (check.data?.enforced === false) return null
   const box = (color: string, bg: string, Icon: React.ComponentType<{ size?: number; style?: React.CSSProperties }>, children: React.ReactNode) => (
-    <div className="flex items-start gap-2 rounded-xl px-3 py-2.5 text-xs" style={{ background: bg, border: `1px solid ${color}33`, color }}>
+    <div className="flex items-start gap-2 rounded-xl px-3 py-2.5 text-xs" style={{ background: bg, border: `1px solid color-mix(in srgb, ${color} 20%, transparent)`, color }}>
       <Icon size={14} style={{ marginTop: 1, flexShrink: 0 }} />
       <div>{children}</div>
     </div>
   )
   if (check.isLoading) {
     return (
-      <div className="flex items-center gap-2 text-xs" style={{ color: 'rgba(255,255,255,0.45)' }}>
+      <div className="flex items-center gap-2 text-xs" style={{ color: 'var(--k-mute)' }}>
         <Spinner size={12} />Checking finance…
       </div>
     )
   }
   if (check.data?.exists) {
-    return box('#4ADE80', 'rgba(74,222,128,0.08)', ShieldCheck, <>
+    return box('var(--k-green)', 'var(--k-green-bg)', ShieldCheck, <>
       <span className="font-semibold">In finance</span>
       {check.data.organizations.length > 0 && <> — {check.data.organizations.join(', ')}</>}
     </>)
   }
   if (check.data && !check.data.exists) {
-    return box('#F87171', 'rgba(248,113,113,0.08)', XCircle, <>
+    return box('var(--k-red)', 'var(--k-red-bg)', XCircle, <>
       <span className="font-semibold">Not in finance</span> — {email} has no customer in finance, so they can&apos;t be approved.
       Check the email, or enrol them through the sales CRM so the sale reaches finance first.
     </>)
   }
   const message = (check.error as { response?: { data?: { error?: { message?: string } } } } | null)?.response?.data?.error?.message
-  return box('#FBBF24', 'rgba(251,191,36,0.08)', AlertTriangle, <>
+  return box('var(--k-amber)', 'var(--k-amber-bg)', AlertTriangle, <>
     <span className="font-semibold">Couldn&apos;t check finance</span> — {message || 'approving will ask finance again.'}
   </>)
 }
@@ -278,8 +190,8 @@ function FinanceCheckSwitch() {
     try {
       const next = await setCheck.mutateAsync(!on)
       toast.success(next.enabled
-        ? 'Finance check is on — a student is approved only when finance knows their email'
-        : 'Finance check is off — approving no longer asks finance')
+        ? 'Finance check is on: a student is approved only when finance knows their email'
+        : 'Finance check is off: approving no longer asks finance')
     } catch (err: unknown) {
       const msg = (err as { response?: { data?: { error?: { message?: string } } } })?.response?.data?.error?.message
       toast.error(msg ?? 'Could not change the setting.')
@@ -287,39 +199,21 @@ function FinanceCheckSwitch() {
   }
 
   return (
-    <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl px-4 py-3"
-      style={on
-        ? { background: 'rgba(74,222,128,0.06)', border: '1px solid rgba(74,222,128,0.20)' }
-        : { background: 'rgba(251,191,36,0.06)', border: '1px solid rgba(251,191,36,0.22)' }}>
-      <div className="flex min-w-0 items-start gap-2.5">
-        {on
-          ? <ShieldCheck size={15} style={{ color: '#4ADE80', marginTop: 2, flexShrink: 0 }} />
-          : <ShieldOff   size={15} style={{ color: '#FBBF24', marginTop: 2, flexShrink: 0 }} />}
-        <div className="min-w-0">
-          <p className="text-sm font-semibold text-white">Finance check is {on ? 'on' : 'off'}</p>
-          <p className="mt-0.5 text-xs" style={{ color: 'rgba(255,255,255,0.45)' }}>
-            {on
-              ? 'A student is approved only when finance has a customer with their email.'
-              : 'Approving doesn’t ask finance — students are approved without it.'}
-            {state.updatedByName && <> · Changed by {state.updatedByName}
-              {state.updatedAt && ` on ${new Date(state.updatedAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}`}</>}
-            {!isSuper && <> · Only a super admin can change this.</>}
-          </p>
-        </div>
+    <section aria-label="Finance check" className="flex items-start justify-between gap-4 rounded-[14px] border border-k-line bg-k-card p-4">
+      <div className="min-w-0">
+        <p className="flex flex-wrap items-center gap-2 font-semibold">Finance check <KStatus tone={on ? 'green' : 'amber'}>{on ? 'On' : 'Off'}</KStatus></p>
+        <p className="mt-1 text-[13px] text-k-mute">
+          {on
+            ? 'A student is approved only when finance has a customer with their email.'
+            : 'Approving does not ask finance. Students are approved without it.'}
+          {state.updatedByName && ` Changed by ${state.updatedByName}${state.updatedAt ? ` on ${dayText(state.updatedAt)}` : ''}.`}
+          {!isSuper && ' Only a super admin can change this.'}
+        </p>
       </div>
-      <button
-        type="button"
-        onClick={flip}
-        disabled={!isSuper || setCheck.isPending}
-        title={isSuper ? (on ? 'Turn the finance check off' : 'Turn the finance check on') : 'Only a super admin can change this'}
-        aria-pressed={on}
-        aria-label="Finance check on approval"
-        className="relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors disabled:cursor-not-allowed disabled:opacity-50"
-        style={{ background: on ? '#22c55e' : 'rgba(255,255,255,0.18)' }}>
-        <span className="inline-block h-[18px] w-[18px] rounded-full bg-white shadow transition-transform"
-          style={{ transform: on ? 'translateX(23px)' : 'translateX(3px)' }} />
-      </button>
-    </div>
+      <span title={isSuper ? (on ? 'Turn the finance check off' : 'Turn the finance check on') : 'Only a super admin can change this'} className="flex min-h-11 flex-none items-center">
+        <KSwitch label="Finance check on approval" checked={on} disabled={!isSuper || setCheck.isPending} onChange={() => void flip()} />
+      </span>
+    </section>
   )
 }
 
@@ -343,7 +237,7 @@ function ApproveDialog({ user, scopeCategory, onClose, onConfirm, loading }: {
   const notInFinance = !financeOff && finance.data?.exists === false
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+    <div className="k-sheet k-pop fixed inset-0 z-50 flex items-center justify-center p-4" role="dialog" aria-modal="true">
       <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
         className="absolute inset-0"
         style={{ background: 'rgba(0,0,0,0.65)', backdropFilter: 'blur(4px)' }}
@@ -354,25 +248,25 @@ function ApproveDialog({ user, scopeCategory, onClose, onConfirm, loading }: {
         exit={{ opacity: 0, scale: 0.96, y: 8 }}
         transition={{ type: 'spring', stiffness: 400, damping: 30 }}
         className="relative w-full max-w-md rounded-2xl"
-        style={{ background: 'linear-gradient(145deg,#0e1022,#0a0c18)', border: '1px solid rgba(255,255,255,0.1)', boxShadow: '0 40px 80px rgba(0,0,0,0.8)', zIndex: 1 }}
+        style={{ background: 'var(--k-card)', border: '1px solid var(--k-line)', boxShadow: 'var(--k-shadow)', zIndex: 1 }}
       >
-        <div className="px-5 py-4" style={{ borderBottom: '1px solid rgba(255,255,255,0.07)' }}>
-          <p className="text-[10px] font-semibold uppercase tracking-widest" style={{ color: '#4ADE80' }}>Approve Student</p>
-          <h2 className="mt-0.5 text-base font-bold text-white">{user.name}</h2>
-          <p className="text-xs" style={{ color: 'rgba(255,255,255,0.4)' }}>{user.email}</p>
+        <div className="px-5 py-4" style={{ borderBottom: '1px solid var(--k-line)' }}>
+          <p className="text-xs font-semibold" style={{ color: 'var(--k-green)' }}>Approve student</p>
+          <h2 className="mt-0.5 text-base font-bold text-k-ink">{user.name}</h2>
+          <p className="text-xs" style={{ color: 'var(--k-mute)' }}>{user.email}</p>
           <CsTag cs={user.tetraCs} />
         </div>
         <div className="p-5 space-y-4">
           {!financeOff && <FinanceStatus email={user.email} check={finance} />}
           <div>
-            <label className="mb-1.5 block text-xs font-medium" style={{ color: 'rgba(255,255,255,0.45)' }}>
+            <label className="mb-1.5 block text-xs font-medium" style={{ color: 'var(--k-mute)' }}>
               Assign program category {scopeCategory ? '(auto-set for your role)' : '(select one or more)'}
             </label>
             {scopeCategory ? (
               <div className="flex items-center gap-2 rounded-xl px-3 py-2.5"
-                style={{ background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.07)' }}>
+                style={{ background: 'var(--k-card)', border: '1px solid var(--k-line)' }}>
                 <CategoryBadge cat={scopeCategory} />
-                <span className="text-xs" style={{ color: 'rgba(255,255,255,0.35)' }}>— locked to your program</span>
+                <span className="text-xs" style={{ color: 'var(--k-mute)' }}>locked to your program</span>
               </div>
             ) : (
               <CategorySelect value={cats} onChange={setCats} />
@@ -380,14 +274,14 @@ function ApproveDialog({ user, scopeCategory, onClose, onConfirm, loading }: {
           </div>
           <div className="flex justify-end gap-2 pt-1">
             <button onClick={onClose}
-              className="rounded-xl px-4 py-2 text-sm font-medium transition-colors hover:bg-white/[0.07]"
-              style={{ color: 'rgba(255,255,255,0.5)' }}>Cancel</button>
+              className="rounded-xl px-4 py-2 text-sm font-medium transition-colors hover:bg-k-raise"
+              style={{ color: 'var(--k-mute)' }}>Cancel</button>
             <button
               onClick={() => cats.length > 0 && !notInFinance && onConfirm(cats)}
               disabled={loading || cats.length === 0 || notInFinance}
               title={notInFinance ? 'Not in finance — this student cannot be approved' : undefined}
               className="flex items-center gap-1.5 rounded-xl px-5 py-2 text-sm font-semibold text-white transition-all hover:opacity-90 disabled:opacity-40"
-              style={{ background: 'linear-gradient(135deg,#4ADE80,#22c55e)', boxShadow: '0 4px 14px rgba(74,222,128,0.3)' }}>
+              style={{ background: 'var(--k-green-fill)', boxShadow: 'none' }}>
               {loading && <Spinner size={13} />}
               <CheckCircle2 size={13} />
               Approve
@@ -411,7 +305,7 @@ function RejectDialog({ user, isRevoke, onClose, onConfirm, loading }: {
   const [reason, setReason] = useState('')
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+    <div className="k-sheet k-pop fixed inset-0 z-50 flex items-center justify-center p-4" role="dialog" aria-modal="true">
       <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
         className="absolute inset-0"
         style={{ background: 'rgba(0,0,0,0.65)', backdropFilter: 'blur(4px)' }}
@@ -422,48 +316,48 @@ function RejectDialog({ user, isRevoke, onClose, onConfirm, loading }: {
         exit={{ opacity: 0, scale: 0.96, y: 8 }}
         transition={{ type: 'spring', stiffness: 400, damping: 30 }}
         className="relative w-full max-w-md rounded-2xl"
-        style={{ background: 'linear-gradient(145deg,#0e1022,#0a0c18)', border: '1px solid rgba(255,255,255,0.1)', boxShadow: '0 40px 80px rgba(0,0,0,0.8)', zIndex: 1 }}
+        style={{ background: 'var(--k-card)', border: '1px solid var(--k-line)', boxShadow: 'var(--k-shadow)', zIndex: 1 }}
       >
-        <div className="px-5 py-4" style={{ borderBottom: '1px solid rgba(255,255,255,0.07)' }}>
-          <p className="text-[10px] font-semibold uppercase tracking-widest" style={{ color: '#EF4444' }}>
+        <div className="px-5 py-4" style={{ borderBottom: '1px solid var(--k-line)' }}>
+          <p className="text-xs font-semibold" style={{ color: 'var(--k-red)' }}>
             {isRevoke ? 'Revoke All Access' : 'Reject Request'}
           </p>
-          <h2 className="mt-0.5 text-base font-bold text-white">{user.name}</h2>
-          <p className="text-xs" style={{ color: 'rgba(255,255,255,0.4)' }}>{user.email}</p>
+          <h2 className="mt-0.5 text-base font-bold text-k-ink">{user.name}</h2>
+          <p className="text-xs" style={{ color: 'var(--k-mute)' }}>{user.email}</p>
           <CsTag cs={user.tetraCs} />
         </div>
         <div className="p-5">
           <div className="mb-4 flex items-center gap-2 rounded-xl p-3"
-            style={{ background: 'rgba(239,68,68,0.08)', border: '1px solid rgba(239,68,68,0.2)' }}>
-            <AlertCircle size={14} style={{ color: '#EF4444', flexShrink: 0 }} />
-            <p className="text-xs" style={{ color: 'rgba(255,255,255,0.7)' }}>
+            style={{ background: 'var(--k-red-bg)', border: '1px solid var(--k-red-line)' }}>
+            <AlertCircle size={14} style={{ color: 'var(--k-red)', flexShrink: 0 }} />
+            <p className="text-xs" style={{ color: 'var(--k-ink2)' }}>
               {isRevoke
                 ? 'This will remove all program assignments and unenroll this student from every course. They will become a viewer with no access. This cannot be undone without re-approving.'
                 : 'The student will be notified by email. They can be re-approved later.'}
             </p>
           </div>
-          <label className="mb-1.5 block text-xs font-medium" style={{ color: 'rgba(255,255,255,0.45)' }}>
+          <label className="mb-1.5 block text-xs font-medium" style={{ color: 'var(--k-mute)' }}>
             {isRevoke ? 'Reason for revoking access' : 'Reason for rejection'}
           </label>
           <textarea
             value={reason} onChange={e => setReason(e.target.value)}
             placeholder={isRevoke ? 'e.g. Account policy violation…' : 'e.g. Incomplete information — please resubmit with valid details…'}
             rows={4}
-            className="w-full resize-none rounded-xl px-3 py-2.5 text-sm text-white outline-none transition-all placeholder:text-white/20"
-            style={{ background: 'rgba(255,255,255,0.06)', border: '1px solid rgba(255,255,255,0.09)' }}
-            onFocus={e => { e.currentTarget.style.border = '1px solid rgba(239,68,68,0.4)'; e.currentTarget.style.boxShadow = '0 0 0 3px rgba(239,68,68,0.08)' }}
-            onBlur={e => { e.currentTarget.style.border = '1px solid rgba(255,255,255,0.09)'; e.currentTarget.style.boxShadow = 'none' }}
+            className="w-full resize-none rounded-xl px-3 py-2.5 text-sm text-k-ink outline-none transition-all placeholder:text-k-mute"
+            style={{ background: 'var(--k-card)', border: '1px solid var(--k-line)' }}
+            onFocus={e => { e.currentTarget.style.border = '1px solid var(--k-red-line)'; e.currentTarget.style.boxShadow = '0 0 0 3px var(--k-red-line)' }}
+            onBlur={e => { e.currentTarget.style.border = '1px solid var(--k-line)'; e.currentTarget.style.boxShadow = 'none' }}
           />
-          <p className="mt-1 text-xs" style={{ color: 'rgba(255,255,255,0.25)' }}>{reason.length}/1000</p>
+          <p className="mt-1 text-xs" style={{ color: 'var(--k-mute)' }}>{reason.length}/1000</p>
           <div className="mt-5 flex justify-end gap-2">
             <button onClick={onClose}
-              className="rounded-xl px-4 py-2 text-sm font-medium transition-colors hover:bg-white/[0.07]"
-              style={{ color: 'rgba(255,255,255,0.5)' }}>Cancel</button>
+              className="rounded-xl px-4 py-2 text-sm font-medium transition-colors hover:bg-k-raise"
+              style={{ color: 'var(--k-mute)' }}>Cancel</button>
             <button
               onClick={() => reason.trim().length >= 5 && onConfirm(reason.trim())}
               disabled={loading || reason.trim().length < 5}
               className="flex items-center gap-1.5 rounded-xl px-5 py-2 text-sm font-semibold text-white transition-all hover:opacity-90 disabled:opacity-40"
-              style={{ background: 'linear-gradient(135deg,#EF4444,#DC2626)' }}>
+              style={{ background: 'var(--k-red-fill)' }}>
               {loading && <Spinner size={13} />}
               {isRevoke ? 'Revoke All Access' : 'Confirm rejection'}
             </button>
@@ -550,28 +444,28 @@ function DocumentsSection({ passportUrl: rawPassportUrl, idDocUrl: rawIdDocUrl, 
       const failed = doc.state === 'error'
       return (
         <div className="flex flex-col gap-2">
-          <p className="text-[10px] font-semibold uppercase tracking-wide" style={{ color: 'rgba(255,255,255,0.3)' }}>{label}</p>
+          <p className="text-xs font-semibold" style={{ color: 'var(--k-mute)' }}>{label}</p>
           <div className="flex h-36 flex-col items-center justify-center gap-2 rounded-xl px-3 text-center"
             style={{
-              background: failed ? 'rgba(248,113,113,0.06)' : 'rgba(255,255,255,0.02)',
-              border: `1px solid ${failed ? 'rgba(248,113,113,0.30)' : 'rgba(255,255,255,0.10)'}`,
+              background: failed ? 'var(--k-red-bg)' : 'var(--k-card)',
+              border: `1px solid ${failed ? 'var(--k-red-line)' : 'var(--k-line)'}`,
             }}>
             {failed ? (
               <>
-                <AlertCircle size={18} style={{ color: '#F87171' }} />
-                <span className="text-[11px]" style={{ color: '#F87171' }}>
+                <AlertCircle size={18} style={{ color: 'var(--k-red)' }} />
+                <span className="text-xs" style={{ color: 'var(--k-red)' }}>
                   Submitted, but the link would not load
                 </span>
                 <button type="button" onClick={doc.retry}
-                  className="text-[11px] underline transition-opacity hover:opacity-80"
-                  style={{ color: '#60A5FA' }}>
+                  className="text-xs underline transition-opacity hover:opacity-80"
+                  style={{ color: 'var(--k-link)' }}>
                   Try again
                 </button>
               </>
             ) : (
               <>
                 <Spinner size={18} variant="muted" />
-                <span className="text-[11px]" style={{ color: 'rgba(255,255,255,0.35)' }}>
+                <span className="text-xs" style={{ color: 'var(--k-mute)' }}>
                   Loading document…
                 </span>
               </>
@@ -584,19 +478,19 @@ function DocumentsSection({ passportUrl: rawPassportUrl, idDocUrl: rawIdDocUrl, 
     if (!url) {
       return (
         <div className="flex flex-col gap-2">
-          <p className="text-[10px] font-semibold uppercase tracking-wide" style={{ color: 'rgba(255,255,255,0.3)' }}>{label}</p>
+          <p className="text-xs font-semibold" style={{ color: 'var(--k-mute)' }}>{label}</p>
           <button
             type="button"
             onClick={() => inputRef.current?.click()}
             disabled={isLoading}
             className="flex h-36 flex-col items-center justify-center gap-2 rounded-xl transition-all hover:brightness-110 disabled:opacity-50"
-            style={{ background: 'rgba(255,255,255,0.02)', border: '1px dashed rgba(255,255,255,0.15)', cursor: 'pointer' }}>
+            style={{ background: 'var(--k-card)', border: '1px dashed var(--k-line)', cursor: 'pointer' }}>
             {isLoading ? (
               <Spinner size={18} variant="muted" />
             ) : (
-              <Upload size={18} style={{ color: 'rgba(255,255,255,0.3)' }} />
+              <Upload size={18} style={{ color: 'var(--k-mute)' }} />
             )}
-            <span className="text-[11px]" style={{ color: 'rgba(255,255,255,0.25)' }}>
+            <span className="text-xs" style={{ color: 'var(--k-mute)' }}>
               {isLoading ? 'Uploading…' : 'Not submitted — click to upload'}
             </span>
           </button>
@@ -614,9 +508,9 @@ function DocumentsSection({ passportUrl: rawPassportUrl, idDocUrl: rawIdDocUrl, 
     if (isImage(url)) {
       return (
         <div className="flex flex-col gap-2">
-          <p className="text-[10px] font-semibold uppercase tracking-wide" style={{ color: 'rgba(255,255,255,0.3)' }}>{label}</p>
+          <p className="text-xs font-semibold" style={{ color: 'var(--k-mute)' }}>{label}</p>
           <div className="group relative h-36 cursor-zoom-in overflow-hidden rounded-xl"
-            style={{ border: '1px solid rgba(255,255,255,0.1)' }}
+            style={{ border: '1px solid var(--k-line)' }}
             onClick={() => setLightbox(url)}>
             <img src={url} alt={label} className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105" />
             <div className="absolute inset-0 flex items-center justify-center opacity-0 transition-opacity group-hover:opacity-100"
@@ -626,16 +520,16 @@ function DocumentsSection({ passportUrl: rawPassportUrl, idDocUrl: rawIdDocUrl, 
           </div>
           <div className="flex items-center justify-between">
             <a href={url} target="_blank" rel="noopener noreferrer"
-              className="flex items-center gap-1.5 text-[11px] transition-colors hover:opacity-80"
-              style={{ color: '#60A5FA' }}>
+              className="flex items-center gap-1.5 text-xs transition-colors hover:opacity-80"
+              style={{ color: 'var(--k-link)' }}>
               <ExternalLink size={10} />Open full size
             </a>
             <button
               type="button"
               onClick={() => inputRef.current?.click()}
               disabled={isLoading}
-              className="flex items-center gap-1 text-[11px] transition-colors hover:opacity-80 disabled:opacity-40"
-              style={{ color: 'rgba(255,255,255,0.35)' }}>
+              className="flex items-center gap-1 text-xs transition-colors hover:opacity-80 disabled:opacity-40"
+              style={{ color: 'var(--k-mute)' }}>
               {isLoading ? <Spinner size={9} /> : <Upload size={9} />}
               Replace
             </button>
@@ -654,25 +548,25 @@ function DocumentsSection({ passportUrl: rawPassportUrl, idDocUrl: rawIdDocUrl, 
     /* PDF */
     return (
       <div className="flex flex-col gap-2">
-        <p className="text-[10px] font-semibold uppercase tracking-wide" style={{ color: 'rgba(255,255,255,0.3)' }}>{label}</p>
+        <p className="text-xs font-semibold" style={{ color: 'var(--k-mute)' }}>{label}</p>
         {pdfView === field ? (
           <div className="flex flex-col gap-1">
-            <iframe src={url} className="h-48 w-full rounded-xl" style={{ border: '1px solid rgba(255,255,255,0.1)', background: '#fff' }} />
-            <button onClick={() => setPdfView(null)} className="text-[11px]" style={{ color: 'rgba(255,255,255,0.35)' }}>Close preview</button>
+            <iframe src={url} className="h-48 w-full rounded-xl" style={{ border: '1px solid var(--k-line)', background: '#fff' }} />
+            <button onClick={() => setPdfView(null)} className="text-xs" style={{ color: 'var(--k-mute)' }}>Close preview</button>
           </div>
         ) : (
           <div className="flex h-36 flex-col items-center justify-center gap-3 rounded-xl"
-            style={{ background: 'rgba(96,165,250,0.06)', border: '1px solid rgba(96,165,250,0.2)' }}>
-            <FileText size={24} style={{ color: '#60A5FA' }} />
+            style={{ background: 'var(--k-tint)', border: '1px solid var(--k-blue-line)' }}>
+            <FileText size={24} style={{ color: 'var(--k-link)' }} />
             <div className="flex flex-col items-center gap-1.5">
               <button onClick={() => setPdfView(field)}
                 className="rounded-lg px-3 py-1.5 text-xs font-medium transition-colors hover:opacity-80"
-                style={{ background: 'rgba(96,165,250,0.15)', color: '#60A5FA', border: '1px solid rgba(96,165,250,0.3)' }}>
+                style={{ background: 'var(--k-tint)', color: 'var(--k-link)', border: '1px solid var(--k-blue-line)' }}>
                 Preview PDF
               </button>
               <a href={url} target="_blank" rel="noopener noreferrer"
-                className="flex items-center gap-1 text-[11px] transition-colors hover:opacity-80"
-                style={{ color: 'rgba(255,255,255,0.35)' }}>
+                className="flex items-center gap-1 text-xs transition-colors hover:opacity-80"
+                style={{ color: 'var(--k-mute)' }}>
                 <ExternalLink size={9} />Open in new tab
               </a>
             </div>
@@ -683,8 +577,8 @@ function DocumentsSection({ passportUrl: rawPassportUrl, idDocUrl: rawIdDocUrl, 
             type="button"
             onClick={() => inputRef.current?.click()}
             disabled={isLoading}
-            className="flex items-center gap-1 text-[11px] transition-colors hover:opacity-80 disabled:opacity-40"
-            style={{ color: 'rgba(255,255,255,0.35)' }}>
+            className="flex items-center gap-1 text-xs transition-colors hover:opacity-80 disabled:opacity-40"
+            style={{ color: 'var(--k-mute)' }}>
             {isLoading ? <Spinner size={9} /> : <Upload size={9} />}
             Replace
           </button>
@@ -702,12 +596,12 @@ function DocumentsSection({ passportUrl: rawPassportUrl, idDocUrl: rawIdDocUrl, 
 
   return (
     <>
-      <div className="rounded-xl p-4" style={{ background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.07)' }}>
+      <div className="rounded-xl p-4" style={{ background: 'var(--k-card)', border: '1px solid var(--k-line)' }}>
         <div className="mb-3 flex items-center gap-2">
-          <ImageIcon size={13} style={{ color: 'rgba(255,255,255,0.4)' }} />
-          <span className="text-[11px] font-bold uppercase tracking-widest" style={{ color: 'rgba(255,255,255,0.4)' }}>Submitted Documents</span>
+          <ImageIcon size={13} style={{ color: 'var(--k-mute)' }} />
+          <span className="text-xs font-semibold" style={{ color: 'var(--k-mute)' }}>Submitted Documents</span>
         </div>
-        <div className="grid grid-cols-3 gap-4">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
           <DocCard label="Passport Copy"                                doc={passportDoc} field="passport" />
           <DocCard label={ID_DOC_LABEL[idType ?? ''] ?? 'ID Document'} doc={idDocDoc}    field="idDoc"    />
           {/* The photo is public and never signed, so it is always resolved. */}
@@ -719,20 +613,20 @@ function DocumentsSection({ passportUrl: rawPassportUrl, idDocUrl: rawIdDocUrl, 
 
       {/* Lightbox */}
       {lightbox && (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center p-4"
+        <div className="k-sheet k-pop fixed inset-0 z-[100] flex items-center justify-center p-4" role="dialog" aria-modal="true"
           onClick={() => setLightbox(null)}>
           <div className="absolute inset-0" style={{ background: 'rgba(0,0,0,0.92)' }} />
           <div className="relative z-10 max-h-[90vh] max-w-4xl" onClick={e => e.stopPropagation()}>
             <img src={lightbox} alt="Document" className="max-h-[85vh] max-w-full rounded-xl object-contain"
-              style={{ boxShadow: '0 40px 80px rgba(0,0,0,0.8)' }} />
+              style={{ boxShadow: 'var(--k-shadow)' }} />
             <button onClick={() => setLightbox(null)}
-              className="absolute -right-3 -top-3 flex h-8 w-8 items-center justify-center rounded-full text-white transition-colors hover:bg-white/20"
-              style={{ background: 'rgba(255,255,255,0.1)', border: '1px solid rgba(255,255,255,0.2)' }}>
+              className="absolute -right-3 -top-3 flex h-8 w-8 items-center justify-center rounded-full text-k-ink transition-colors hover:bg-k-raise"
+              style={{ background: 'var(--k-raise)', border: '1px solid var(--k-line)' }}>
               <X size={14} />
             </button>
             <a href={lightbox} target="_blank" rel="noopener noreferrer"
               className="absolute -bottom-8 left-1/2 -translate-x-1/2 flex items-center gap-1.5 text-xs"
-              style={{ color: 'rgba(255,255,255,0.5)' }}>
+              style={{ color: 'var(--k-mute)' }}>
               <ExternalLink size={11} />Open original
             </a>
           </div>
@@ -754,6 +648,7 @@ function ApplicationDetailModal({ user, scopeCategory, onClose, onApprove, onRej
 }) {
   const backdrop = useBackdropClose(onClose)
   const app = user.enrollmentApplication
+  const sales = useSalesStatus([user.id])
   const isPending  = user.enrollmentStatus === 'pending'
   const isApproved = user.enrollmentStatus === 'approved'
   const isRejected = user.enrollmentStatus === 'rejected' || user.enrollmentStatus === 'cancelled'
@@ -762,18 +657,18 @@ function ApplicationDetailModal({ user, scopeCategory, onClose, onApprove, onRej
     if (!value) return null
     return (
       <div className="flex flex-col gap-0.5">
-        <span className="text-[10px] font-semibold uppercase tracking-wide" style={{ color: 'rgba(255,255,255,0.3)' }}>{label}</span>
-        <span className="text-sm" style={{ color: 'rgba(255,255,255,0.85)' }}>{value}</span>
+        <span className="text-xs font-semibold" style={{ color: 'var(--k-mute)' }}>{label}</span>
+        <span className="text-sm" style={{ color: 'var(--k-ink)' }}>{value}</span>
       </div>
     )
   }
 
   function Section({ icon: Icon, title, children }: { icon: React.ComponentType<{ size?: number; style?: React.CSSProperties; className?: string }>; title: string; children: React.ReactNode }) {
     return (
-      <div className="rounded-xl p-4" style={{ background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.07)' }}>
+      <div className="rounded-xl p-4" style={{ background: 'var(--k-card)', border: '1px solid var(--k-line)' }}>
         <div className="mb-3 flex items-center gap-2">
-          <Icon size={13} style={{ color: 'rgba(255,255,255,0.4)' }} />
-          <span className="text-[11px] font-bold uppercase tracking-widest" style={{ color: 'rgba(255,255,255,0.4)' }}>{title}</span>
+          <Icon size={13} style={{ color: 'var(--k-mute)' }} />
+          <span className="text-xs font-semibold" style={{ color: 'var(--k-mute)' }}>{title}</span>
         </div>
         <div className="grid grid-cols-2 gap-3">{children}</div>
       </div>
@@ -781,7 +676,7 @@ function ApplicationDetailModal({ user, scopeCategory, onClose, onApprove, onRej
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+    <div className="k-sheet k-pop fixed inset-0 z-50 flex items-center justify-center p-4" role="dialog" aria-modal="true">
       <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
         className="absolute inset-0"
         style={{ background: 'rgba(0,0,0,0.75)', backdropFilter: 'blur(6px)' }}
@@ -792,28 +687,31 @@ function ApplicationDetailModal({ user, scopeCategory, onClose, onApprove, onRej
         exit={{ opacity: 0, scale: 0.96, y: 12 }}
         transition={{ type: 'spring', stiffness: 380, damping: 30 }}
         className="relative flex w-full max-w-2xl flex-col rounded-2xl overflow-hidden"
-        style={{ background: 'linear-gradient(145deg,#0e1022,#0a0c18)', border: '1px solid rgba(255,255,255,0.1)', boxShadow: '0 40px 80px rgba(0,0,0,0.85)', zIndex: 1, maxHeight: '90vh' }}
+        style={{ background: 'var(--k-card)', border: '1px solid var(--k-line)', boxShadow: 'var(--k-shadow)', zIndex: 1, maxHeight: '90vh' }}
       >
         {/* Header */}
-        <div className="flex items-start justify-between px-6 py-4 flex-shrink-0" style={{ borderBottom: '1px solid rgba(255,255,255,0.07)' }}>
+        <div className="flex items-start justify-between px-6 py-4 flex-shrink-0" style={{ borderBottom: '1px solid var(--k-line)' }}>
           <div className="flex items-center gap-3">
             <div className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-full"
-              style={{ background: 'rgba(0,87,184,0.15)', border: '1px solid rgba(0,87,184,0.3)' }}>
-              <span className="text-sm font-bold" style={{ color: '#0057b8' }}>{user.name[0]?.toUpperCase() ?? '?'}</span>
+              style={{ background: 'var(--k-tint)', border: '1px solid var(--k-blue-line)' }}>
+              <span className="text-sm font-bold" style={{ color: 'var(--k-link)' }}>{user.name[0]?.toUpperCase() ?? '?'}</span>
             </div>
             <div>
-              <h2 className="text-base font-bold text-white">{user.name}</h2>
-              <p className="text-xs" style={{ color: 'rgba(255,255,255,0.4)' }}>{user.email}</p>
+              <h2 className="text-base font-bold text-k-ink">{user.name}</h2>
+              <p className="text-xs" style={{ color: 'var(--k-mute)' }}>{user.email}</p>
               <CsTag cs={user.tetraCs} />
             </div>
           </div>
-          <button onClick={onClose} className="rounded-lg p-1.5 transition-colors hover:bg-white/[0.08]" style={{ color: 'rgba(255,255,255,0.5)' }}>
-            <X size={15} />
-          </button>
+          <KIconButton label="Close" onClick={onClose}><X size={18} /></KIconButton>
         </div>
 
         {/* Scrollable body */}
         <div className="flex-1 overflow-y-auto px-6 py-5 space-y-4">
+          {/* Which sales CRM has them, and their enrolment in finance (2026-10-13): in full here, a line each in the table. */}
+          <div className="rounded-xl p-4" style={{ background: 'var(--k-card)', border: '1px solid var(--k-line)' }}>
+            <p className="mb-2 text-xs font-semibold" style={{ color: 'var(--k-mute)' }}>Sales CRM and finance</p>
+            <SalesStatusTags status={sales.data?.[user.id]} loading={sales.isLoading} />
+          </div>
           {/* Why this student was rejected.
 
               The reason was already stored and already shown as a truncated
@@ -822,20 +720,20 @@ function ApplicationDetailModal({ user, scopeCategory, onClose, onApprove, onRej
               exactly the moment you want to read why somebody said no. */}
           {isRejected && (
             <div className="rounded-xl p-4"
-              style={{ background: 'rgba(248,113,113,0.06)', border: '1px solid rgba(248,113,113,0.22)' }}>
+              style={{ background: 'var(--k-red-bg)', border: '1px solid var(--k-red-line)' }}>
               <div className="mb-2 flex items-center gap-2">
-                <XCircle size={13} style={{ color: '#F87171' }} />
-                <span className="text-[11px] font-bold uppercase tracking-widest" style={{ color: '#F87171' }}>
+                <XCircle size={13} style={{ color: 'var(--k-red)' }} />
+                <span className="text-xs font-semibold" style={{ color: 'var(--k-red)' }}>
                   {user.enrollmentStatus === 'cancelled' ? 'Enrollment cancelled' : 'Request rejected'}
                 </span>
               </div>
-              <p className="text-sm" style={{ color: 'rgba(255,255,255,0.85)' }}>
+              <p className="text-sm" style={{ color: 'var(--k-ink)' }}>
                 {user.rejectionReason || 'No reason was recorded.'}
               </p>
               {(user.rejectedByName || user.rejectedByEmail || user.rejectedAt) && (
-                <p className="mt-2 text-[11px]" style={{ color: 'rgba(255,255,255,0.4)' }}>
+                <p className="mt-2 text-xs" style={{ color: 'var(--k-mute)' }}>
                   {(user.rejectedByName || user.rejectedByEmail) && `by ${user.rejectedByName ?? user.rejectedByEmail}`}
-                  {user.rejectedAt && ` · ${new Date(user.rejectedAt).toLocaleDateString('en-US', {
+                  {user.rejectedAt && ` on ${new Date(user.rejectedAt).toLocaleDateString('en-US', {
                     year: 'numeric', month: 'short', day: 'numeric',
                   })}`}
                 </p>
@@ -844,7 +742,7 @@ function ApplicationDetailModal({ user, scopeCategory, onClose, onApprove, onRej
                   course counters. Re-approving restores the account, not the
                   seats — say so before the button is pressed rather than
                   leaving an admin to discover it from a confused student. */}
-              <p className="mt-3 text-[11px]" style={{ color: 'rgba(255,255,255,0.45)' }}>
+              <p className="mt-3 text-xs" style={{ color: 'var(--k-mute)' }}>
                 Re-approving restores access to the portal. Course enrollments were
                 removed when the student was rejected and are not restored — they
                 need to be assigned again.
@@ -853,25 +751,25 @@ function ApplicationDetailModal({ user, scopeCategory, onClose, onApprove, onRej
           )}
 
           {!app ? (
-            <div className="flex flex-col items-center gap-2 py-8 text-center" style={{ color: 'rgba(255,255,255,0.3)' }}>
+            <div className="flex flex-col items-center gap-2 py-8 text-center" style={{ color: 'var(--k-mute)' }}>
               <FileText size={28} className="opacity-40" />
               <p className="text-sm">No enrollment form data submitted</p>
-              <p className="text-xs" style={{ color: 'rgba(255,255,255,0.2)' }}>This account was created before the enrollment form was introduced.</p>
+              <p className="text-xs" style={{ color: 'var(--k-mute)' }}>This account was created before the enrollment form was introduced.</p>
             </div>
           ) : (
             <>
               <Section icon={User} title="Personal Information">
                 <Row label="Phone / WhatsApp" value={app.phone} />
-                <Row label="Emergency Contact" value={app.emergencyContact} />
+                <Row label="Emergency contact" value={app.emergencyContact} />
                 <Row label="Gender" value={app.gender} />
-                <Row label="Date of Birth" value={app.dateOfBirth} />
+                <Row label="Date of birth" value={app.dateOfBirth} />
                 <Row label="Nationality" value={app.nationality} />
-                <Row label="Home Country" value={app.homeCountry} />
+                <Row label="Home country" value={app.homeCountry} />
                 <Row label="Occupation" value={app.occupation} />
                 {(app.idType || app.idNumber) ? (
                   <>
-                    <Row label="ID Type"   value={app.idType} />
-                    <Row label="ID Number" value={app.idNumber} />
+                    <Row label="ID type"   value={app.idType} />
+                    <Row label="ID number" value={app.idNumber} />
                   </>
                 ) : (
                   <Row label="Emirates ID" value={app.emiratesId} />
@@ -879,24 +777,24 @@ function ApplicationDetailModal({ user, scopeCategory, onClose, onApprove, onRej
               </Section>
 
               <Section icon={MapPin} title="Address">
-                <Row label="Country of Attendance" value={app.countryAttendance} />
-                <Row label="Villa / Apartment" value={app.villa} />
+                <Row label="Country of attendance" value={app.countryAttendance} />
+                <Row label="Villa / apartment" value={app.villa} />
                 <Row label="City" value={app.city} />
                 <Row label="Country" value={app.addressCountry} />
               </Section>
 
               <Section icon={BookOpen} title="Program Preferences">
-                <Row label="Experience Level" value={app.experienceLevel} />
-                <Row label="Preferred Start Date" value={app.preferredStartDate} />
-                <Row label="How Did You Hear" value={app.hearAboutUs} />
-                {app.referralName && <Row label="Referral Name" value={app.referralName} />}
+                <Row label="Experience level" value={app.experienceLevel} />
+                <Row label="Preferred start date" value={app.preferredStartDate} />
+                <Row label="How did you hear" value={app.hearAboutUs} />
+                {app.referralName && <Row label="Referral name" value={app.referralName} />}
                 {app.programs && app.programs.length > 0 && (
                   <div className="col-span-2 flex flex-col gap-0.5">
-                    <span className="text-[10px] font-semibold uppercase tracking-wide" style={{ color: 'rgba(255,255,255,0.3)' }}>Selected Programs</span>
+                    <span className="text-xs font-semibold" style={{ color: 'var(--k-mute)' }}>Selected Programs</span>
                     <div className="flex flex-wrap gap-1.5 mt-1">
                       {app.programs.map(p => (
                         <span key={p} className="rounded-lg px-2.5 py-1 text-xs font-medium"
-                          style={{ background: 'rgba(0,87,184,0.12)', color: '#0057b8', border: '1px solid rgba(0,87,184,0.25)' }}>
+                          style={{ background: 'var(--k-tint)', color: 'var(--k-link)', border: '1px solid var(--k-blue-line)' }}>
                           {programLabel(p)}
                         </span>
                       ))}
@@ -906,7 +804,7 @@ function ApplicationDetailModal({ user, scopeCategory, onClose, onApprove, onRej
               </Section>
 
               <Section icon={CreditCard} title="Payment">
-                <Row label="Payment Method" value={app.paymentMethod} />
+                <Row label="Payment method" value={app.paymentMethod} />
               </Section>
 
               {/* Documents — always shown */}
@@ -917,18 +815,18 @@ function ApplicationDetailModal({ user, scopeCategory, onClose, onApprove, onRej
 
         {/* Footer actions */}
         {(isPending || isRejected) && (
-          <div className="flex items-center justify-end gap-2 px-6 py-4 flex-shrink-0" style={{ borderTop: '1px solid rgba(255,255,255,0.07)' }}>
+          <div className="flex items-center justify-end gap-2 px-6 py-4 flex-shrink-0" style={{ borderTop: '1px solid var(--k-line)' }}>
             {isPending && (
               <>
                 <button onClick={onReject} disabled={rejectLoading}
                   className="flex items-center gap-1.5 rounded-xl px-4 py-2 text-sm font-semibold text-white transition-all hover:opacity-90 disabled:opacity-40"
-                  style={{ background: 'rgba(239,68,68,0.85)' }}>
+                  style={{ background: 'var(--k-red-fill)' }}>
                   {rejectLoading && <Spinner size={13} />}
                   <XCircle size={13} />Reject
                 </button>
                 <button onClick={onApprove} disabled={approveLoading}
                   className="flex items-center gap-1.5 rounded-xl px-5 py-2 text-sm font-semibold text-white transition-all hover:opacity-90 disabled:opacity-40"
-                  style={{ background: 'linear-gradient(135deg,#4ADE80,#22c55e)', boxShadow: '0 4px 14px rgba(74,222,128,0.3)' }}>
+                  style={{ background: 'var(--k-green-fill)', boxShadow: 'none' }}>
                   {approveLoading && <Spinner size={13} />}
                   <CheckCircle2 size={13} />Approve
                 </button>
@@ -937,7 +835,7 @@ function ApplicationDetailModal({ user, scopeCategory, onClose, onApprove, onRej
             {isRejected && (
               <button onClick={onApprove} disabled={approveLoading}
                 className="flex items-center gap-1.5 rounded-xl px-5 py-2 text-sm font-semibold text-white transition-all hover:opacity-90 disabled:opacity-40"
-                style={{ background: 'linear-gradient(135deg,#4ADE80,#22c55e)', boxShadow: '0 4px 14px rgba(74,222,128,0.3)' }}>
+                style={{ background: 'var(--k-green-fill)', boxShadow: 'none' }}>
                 {approveLoading && <Spinner size={13} />}
                 <CheckCircle2 size={13} />Re-approve
               </button>
@@ -945,13 +843,13 @@ function ApplicationDetailModal({ user, scopeCategory, onClose, onApprove, onRej
           </div>
         )}
         {isApproved && (
-          <div className="flex items-center justify-between px-6 py-3 flex-shrink-0" style={{ borderTop: '1px solid rgba(255,255,255,0.07)' }}>
-            <span className="flex items-center gap-1.5 text-xs font-semibold" style={{ color: '#4ADE80' }}>
+          <div className="flex items-center justify-between px-6 py-3 flex-shrink-0" style={{ borderTop: '1px solid var(--k-line)' }}>
+            <span className="flex items-center gap-1.5 text-xs font-semibold" style={{ color: 'var(--k-green)' }}>
               <CheckCircle2 size={13} />Student is approved
             </span>
             <button onClick={onReject} disabled={rejectLoading}
               className="flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-semibold text-white transition-all hover:opacity-90 disabled:opacity-40"
-              style={{ background: 'rgba(239,68,68,0.85)' }}>
+              style={{ background: 'var(--k-red-fill)' }}>
               {rejectLoading && <Spinner size={12} />}
               <XCircle size={11} />Reject Student
             </button>
@@ -962,30 +860,44 @@ function ApplicationDetailModal({ user, scopeCategory, onClose, onApprove, onRej
   )
 }
 
-/* ── Delete confirmation inline ────────────────────── */
-function DeleteConfirm({ onConfirm, onCancel, loading }: {
-  onConfirm: () => void
-  onCancel:  () => void
-  loading:   boolean
-}) {
-  return (
-    <div className="flex items-center gap-1.5">
-      <span className="text-[10px]" style={{ color: 'rgba(248,113,113,0.8)' }}>Delete?</span>
-      <button
-        onClick={onConfirm}
-        disabled={loading}
-        className="flex items-center gap-1 rounded-lg px-2 py-1 text-[10px] font-semibold transition-all disabled:opacity-50"
-        style={{ background: 'rgba(239,68,68,0.15)', color: '#F87171', border: '1px solid rgba(239,68,68,0.3)' }}>
-        {loading ? <Spinner size={8} /> : 'Yes'}
-      </button>
-      <button
-        onClick={onCancel}
-        className="rounded-lg px-2 py-1 text-[10px] font-medium transition-all"
-        style={{ color: 'rgba(255,255,255,0.4)', border: '1px solid rgba(255,255,255,0.1)' }}>
-        No
-      </button>
-    </div>
-  )
+/* ── The table's words ─────────────────────────────── */
+const programmesOf = (r: EnrollmentRequest): ProgramCategory[] => r.categories?.length ? r.categories : r.category ? [r.category] : []
+const isTurnedAway = (r: EnrollmentRequest) => r.enrollmentStatus === 'rejected' || r.enrollmentStatus === 'cancelled'
+const STATUS = { pending: ['amber', 'Pending'], approved: ['green', 'Approved'], rejected: ['red', 'Rejected'], cancelled: ['red', 'Rejected'] } as const
+/** A pending student signs in as a viewer until they are approved. */
+const accessOf = (r: EnrollmentRequest) => !r.isActive ? 'Blocked' : r.enrollmentStatus === 'pending' ? 'Viewer mode' : 'Allowed'
+const deciderOf = (r: EnrollmentRequest) => r.enrollmentStatus === 'approved'
+  ? [r.approvedByName ?? r.approvedByEmail, r.approvedByName && r.approvedByEmail, r.approvedByRole && (ROLE_LABEL[r.approvedByRole] ?? r.approvedByRole)]
+  : isTurnedAway(r) ? [r.rejectedByName ?? r.rejectedByEmail] : []
+const decidedAt = (r: EnrollmentRequest) => r.enrollmentStatus === 'approved' ? r.approvedAt : isTurnedAway(r) ? r.rejectedAt : undefined
+
+/** One line for the sales CRMs or finance, with the rest of it on hover; the student's panel has it in full. */
+interface Line { text: string; color: string; more?: string }
+const WAITING: Record<Exclude<SalesAnswer, SalesStatus>, Line> = {
+  unasked: { text: 'Not checked yet', color: 'text-k-mute' }, checking: { text: 'Checking', color: 'text-k-mute' }, failed: { text: 'Could not check', color: 'text-k-amber' }, none: { text: '', color: '' },
+}
+function crmLine(a: SalesAnswer): Line {
+  if (typeof a === 'string') return WAITING[a]
+  if (a.crm.state !== 'ok') return { text: 'Could not check', color: 'text-k-amber', more: a.crm.message }
+  const [m, ...rest] = a.crm.matches
+  if (!m) return { text: 'Not in any sales CRM', color: 'text-k-mute' }
+  return { text: [m.crmName, m.assignedTo || 'unassigned', m.statusLabel].join(', ') + (m.matchedBy === 'phone' ? ' (by phone)' : '') + (rest.length ? ` and ${rest.length} more` : ''), color: 'text-k-link',
+    more: a.crm.matches.map(x => `${x.crmName}: lead "${x.leadName}", ${x.statusLabel}, ${x.assignedTo ? `with ${x.assignedTo}` : 'unassigned'}, matched by ${x.matchedBy}`).join('\n') }
+}
+function financeLine(a: SalesAnswer): Line {
+  if (typeof a === 'string') return WAITING[a]
+  if (a.finance.state !== 'ok') return { text: 'Could not check', color: 'text-k-amber', more: a.finance.message }
+  const r = a.finance.requests[0]
+  if (!r) return { text: a.finance.inFinance ? 'Not raised, a customer there' : 'Not raised', color: 'text-k-mute' }
+  const more = `${r.course}, closed in ${r.crm ? `${r.crm[0]!.toUpperCase()}${r.crm.slice(1)} CRM` : 'a CRM'}${r.closedBy ? ` by ${r.closedBy}` : ''}`
+  if (r.approval === 'approved') return { text: `Approved, ${r.invoiceNumber}`, color: 'text-k-green', more }
+  if (r.approval === 'returned') return { text: `Sent back${r.returnedReason ? `: ${r.returnedReason}` : ''}`, color: 'text-k-red', more }
+  return { text: `Waiting for approval, ${r.invoiceNumber}`, color: 'text-k-amber', more }
+}
+/** Drawn only for the rows on screen, which is what asks about them where the list is long. */
+function SalesLine({ id, line, need }: { id: string; line: Line; need: (id: string) => void }) {
+  useEffect(() => need(id), [need, id])
+  return <span className={line.color || 'text-k-mute'} title={[line.text, line.more].filter(Boolean).join('\n')}>{line.text || '—'}</span>
 }
 
 /* ── Main page ─────────────────────────────────────── */
@@ -998,95 +910,25 @@ export default function EnrollmentRequestsPage() {
   const [search,         setSearch]         = useQueryState('q', '', { history: 'replace' })
   const [approveTarget,  setApproveTarget]  = useState<EnrollmentRequest | null>(null)
   const [rejectTarget,   setRejectTarget]   = useState<EnrollmentRequest | null>(null)
-  const [removingCat,    setRemovingCat]    = useState<{ userId: string; cat: ProgramCategory } | null>(null)
   const [detailTarget,   setDetailTarget]   = useState<EnrollmentRequest | null>(null)
-  const [deleteTarget,   setDeleteTarget]   = useState<string | null>(null)
   const [blockFilter,    setBlockFilter]    = useQueryState<'all' | 'blocked' | 'unblocked'>('block', 'all')
   const [accountType]                       = useQueryState<'full' | 'express'>('type', 'full')
-  const [expressDelete,  setExpressDelete]  = useState<ExpressMember | null>(null)
   /* Where the enrolment stands in finance (2026-10-13) — the backend asks finance. */
   const [financeFilter,  setFinanceFilter]  = useQueryState<FinanceRequestFilter | ''>('finance', '')
+  const full = accountType === 'full'
 
-  const approve         = useApproveEnrollment()
-  const reject          = useRejectEnrollment()
-  const revokeToViewer  = useRevokeToViewer()
-  const removeCategory  = useRemoveEnrollmentCategory()
-  const toggleBlock     = useToggleBlock()
-  const deleteUser      = useDeleteUser()
+  const approve = useApproveEnrollment()
+  const reject  = useRejectEnrollment()
 
   // Scope lives on `program` for every scoped admin now — one source, shared.
   const scopeCategory: ProgramCategory | null = categoryScopeOf(me) ?? null
 
-  // Full admins (admin/super_admin) have no scope restriction
-  const isFullAdmin = me?.role === 'super_admin' || me?.role === 'admin'
+  const pending = useEnrollmentRequestCount('pending').data, approved = useEnrollmentRequestCount('approved').data
+  const rejected = useEnrollmentRequestCount('rejected').data, all = useEnrollmentRequestCount('all').data
+  const { data: expressStats } = useExpressMembersStats(!full)
+  const { data: expressTotal = 0 } = useExpressMembersCount()
 
-  // super_admin/admin: always yes
-  // category admin: only if student has exactly 1 category matching their scope
-  // (multi-category students are protected — remove other categories first)
-  const canRevokeStudent = (displayCats: ProgramCategory[]) =>
-    isFullAdmin || (!!scopeCategory && displayCats.length === 1 && displayCats[0] === scopeCategory)
-
-  const { data, isLoading, error: listError } = useEnrollmentRequests(statusFilter, undefined, financeFilter || undefined)
-
-  // Dashboard stat counts for Full Registration
-  const { data: pendingCountData  } = useEnrollmentRequests('pending')
-  const { data: approvedCountData } = useEnrollmentRequests('approved')
-  const { data: rejectedCountData } = useEnrollmentRequests('rejected')
-  const { data: allCountData      } = useEnrollmentRequests('all')
-
-  // Express members — only fetched when that tab is active (avoids stale-cache misses)
-  const expressStatus = blockFilter === 'blocked' ? 'blocked' : blockFilter === 'unblocked' ? 'active' : 'all'
-  const { data: expressData, isLoading: expressLoading } = useExpressMembers(
-    expressStatus, search, 1, 200, accountType === 'express',
-  )
-  const expressMembers = expressData?.data ?? []
-  const { data: expressStats } = useExpressMembersStats(accountType === 'express')
-  const { data: expressTotalCount = 0 } = useExpressMembersCount()
-  const toggleExpressMember = useToggleExpressMember()
-  const deleteExpressMember = useDeleteExpressMember()
-
-  const handleToggleExpress = async (m: ExpressMember) => {
-    try {
-      await toggleExpressMember.mutateAsync(m.id)
-      toast.success(m.isActive ? `${m.name} blocked` : `${m.name} unblocked`, '')
-    } catch (err: any) {
-      toast.error('Action failed', err?.response?.data?.error?.message)
-    }
-  }
-
-  const handleDeleteExpress = async () => {
-    if (!expressDelete) return
-    try {
-      await deleteExpressMember.mutateAsync(expressDelete.id)
-      toast.success('Member deleted', `${expressDelete.name}'s account has been removed.`)
-      setExpressDelete(null)
-    } catch (err: any) {
-      toast.error('Delete failed', err?.response?.data?.error?.message)
-    }
-  }
-
-  /* What the server holds for this status, against what it actually sent.
-     The search below filters only what was sent, so if these ever differ the
-     admin must be told - otherwise a search for someone past the cut reads
-     as "this person never signed up". */
-  const loadedCount = (data?.data ?? []).length
-  const serverCount = data?.meta?.total_count ?? loadedCount
-  const truncated   = serverCount > loadedCount
-
-  const requests = (data?.data ?? []).filter(r => {
-    if (search) {
-      const q = search.toLowerCase()
-      if (!r.name.toLowerCase().includes(q) && !r.email.toLowerCase().includes(q)) return false
-    }
-    if ((statusFilter === 'pending' || statusFilter === 'rejected') && blockFilter !== 'all') {
-      if (blockFilter === 'blocked'   &&  r.isActive) return false
-      if (blockFilter === 'unblocked' && !r.isActive) return false
-    }
-    return true
-  })
-  /* Which sales CRM has each of them, and their enrolment in finance — one ask for the rows on screen. */
-  const sales = useSalesStatus(accountType === 'full' ? requests.map(r => r.id) : [])
-  const listMessage = (listError as { response?: { data?: { error?: { message?: string } } } } | null)?.response?.data?.error?.message
+  const canBlockFilter = statusFilter === 'pending' || statusFilter === 'rejected'
 
   const handleApprove = async (cats: ProgramCategory[]) => {
     if (!approveTarget) return
@@ -1094,8 +936,8 @@ export default function EnrollmentRequestsPage() {
       await approve.mutateAsync({ userId: approveTarget.id, categories: cats })
       toast.success(`${approveTarget.name} approved`, `Assigned to: ${cats.map(c => CATEGORY_META[c].label).join(', ')}`)
       setApproveTarget(null)
-    } catch (err: any) {
-      toast.error('Approval failed', err?.response?.data?.error?.message)
+    } catch (err) {
+      toast.error('Approval failed', errorText(err))
     }
   }
 
@@ -1110,806 +952,47 @@ export default function EnrollmentRequestsPage() {
           : `${rejectTarget.name} has been notified.`,
       )
       setRejectTarget(null)
-    } catch (err: any) {
-      toast.error('Action failed', err?.response?.data?.error?.message)
+    } catch (err) {
+      toast.error('Action failed', errorText(err))
     }
-  }
-
-  const handleToggleBlock = async (r: EnrollmentRequest) => {
-    try {
-      await toggleBlock.mutateAsync({ userId: r.id, isActive: !r.isActive })
-      toast.success(
-        r.isActive ? `${r.name} blocked` : `${r.name} unblocked`,
-        r.isActive ? 'User can no longer log in.' : 'User can now log in again.',
-      )
-    } catch (err: any) {
-      toast.error('Action failed', err?.response?.data?.error?.message)
-    }
-  }
-
-  const handleRevokeToViewer = async (r: EnrollmentRequest) => {
-    try {
-      await revokeToViewer.mutateAsync({ userId: r.id })
-      toast.success('Reverted to viewer', `${r.name} is now in viewer mode and pending re-approval.`)
-    } catch (err: any) {
-      toast.error('Action failed', err?.response?.data?.error?.message)
-    }
-  }
-
-  const handleDelete = async (userId: string) => {
-    try {
-      await deleteUser.mutateAsync(userId)
-      toast.success('User deleted', 'The account has been permanently removed.')
-      setDeleteTarget(null)
-    } catch (err: any) {
-      toast.error('Delete failed', err?.response?.data?.error?.message)
-    }
-  }
-
-  const handleAddCategory = async (r: EnrollmentRequest, cat: ProgramCategory) => {
-    try {
-      await approve.mutateAsync({ userId: r.id, categories: [cat] })
-      toast.success(`Added to ${CATEGORY_META[cat].label}`, `${r.name} now has access to this program.`)
-    } catch (err: any) {
-      toast.error('Failed to add program', err?.response?.data?.error?.message)
-    }
-  }
-
-  const handleRemoveCategory = async (r: EnrollmentRequest, cat: ProgramCategory) => {
-    setRemovingCat({ userId: r.id, cat })
-    try {
-      const result = await removeCategory.mutateAsync({ userId: r.id, category: cat })
-      if (result.enrollmentStatus === 'rejected') {
-        toast.success('Category removed', `${r.name} had no remaining programs and has been moved to rejected.`)
-      } else {
-        toast.success(`Removed from ${CATEGORY_META[cat].label}`, `${r.name} still has access to other programs.`)
-      }
-    } catch (err: any) {
-      toast.error('Remove failed', err?.response?.data?.error?.message)
-    } finally {
-      setRemovingCat(null)
-    }
-  }
-
-  // Can current admin remove a specific category from a student?
-  const canRemoveCategory = (cat: ProgramCategory): boolean => {
-    if (isFullAdmin) return true
-    if (scopeCategory) return cat === scopeCategory
-    return false
-  }
-
-  const STATUS_TABS: { value: EnrollmentRequestStatus | 'all'; label: string; color: string }[] = [
-    { value: 'pending',  label: 'Pending',  color: '#FBBF24' },
-    { value: 'approved', label: 'Approved', color: '#4ADE80' },
-    { value: 'rejected', label: 'Rejected', color: '#F87171' },
-    { value: 'all',      label: 'All',      color: 'rgba(255,255,255,0.4)' },
-  ]
-
-  const pendingCount = pendingCountData?.meta?.total_count ?? 0
-
-  // Stat values
-  const fullStats = {
-    pending:  pendingCountData?.meta?.total_count  ?? 0,
-    approved: approvedCountData?.meta?.total_count ?? 0,
-    rejected: rejectedCountData?.meta?.total_count ?? 0,
-    total:    allCountData?.meta?.total_count      ?? 0,
   }
 
   return (
-    <div className="space-y-6">
-      {/* Header row — title on left, account-type switcher on right */}
-      <div className="flex items-start justify-between gap-4 flex-wrap">
-        <div>
-          <h1 className="text-2xl font-bold text-white" style={{ fontFamily: 'Bricolage Grotesque, sans-serif' }}>
-            Student Requests
-          </h1>
-          <p className="mt-1 text-sm" style={{ color: 'rgba(255,255,255,0.4)' }}>
-            {scopeCategory
-              ? `Review student signup requests — your approvals assign them to ${CATEGORY_META[scopeCategory].label}.`
-              : 'Review and approve student signup requests across all programs.'}
-          </p>
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-5">
+      <KPageHeader title="Student requests" note={scopeCategory
+        ? `Review sign-up requests. Your approvals assign students to ${CATEGORY_META[scopeCategory].label}.`
+        : 'Review and approve sign-up requests across all programmes.'}>
+        <div className="scrollbar-none max-w-full overflow-x-auto">
+          <KSegment label="Kind of account" value={accountType} onChange={t => setQueryParams({ type: t === 'full' ? null : t, block: null, page: null })}
+            options={[['full', `Full registration${pending ? ` (${pending})` : ''}`], ['express', `Express${expressTotal ? ` (${expressTotal})` : ''}`]]} />
         </div>
+      </KPageHeader>
 
-        {/* Account-type switcher — TOP RIGHT */}
-        <div className="flex overflow-hidden rounded-xl flex-shrink-0" style={{ border: '1px solid rgba(255,255,255,0.10)', background: 'rgba(255,255,255,0.03)' }}>
-          <button
-            onClick={() => setQueryParams({ type: null, block: null })}
-            className="flex items-center gap-2 px-4 py-2 text-sm font-medium transition-all"
-            style={{
-              color:      accountType === 'full' ? 'rgba(255,255,255,0.9)' : 'rgba(255,255,255,0.35)',
-              background: accountType === 'full' ? 'rgba(255,255,255,0.09)' : 'transparent',
-              borderRight: '1px solid rgba(255,255,255,0.07)',
-            }}
-          >
-            Full Registration
-            {pendingCount > 0 && (
-              <span className="flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-[9px] font-bold text-white"
-                style={{ background: '#F59E0B' }}>
-                {pendingCount > 99 ? '99+' : pendingCount}
-              </span>
-            )}
-          </button>
-          <button
-            onClick={() => setQueryParams({ type: 'express', block: null })}
-            className="flex items-center gap-2 px-4 py-2 text-sm font-medium transition-all"
-            style={{
-              color:      accountType === 'express' ? '#A78BFA' : 'rgba(255,255,255,0.35)',
-              background: accountType === 'express' ? 'rgba(139,92,246,0.12)' : 'transparent',
-            }}
-          >
-            <Zap size={12} />Express Account
-            {expressTotalCount > 0 && (
-              <span className="flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-[9px] font-bold text-white"
-                style={{ background: '#7C3AED' }}>
-                {expressTotalCount > 99 ? '99+' : expressTotalCount}
-              </span>
-            )}
-          </button>
-        </div>
-      </div>
+      {full && <FinanceCheckSwitch />}
+      <Tiles items={full ? [['Pending', pending], ['Approved', approved], ['Rejected', rejected], ['Total', all]] : [['Total', expressStats?.total], ['Active', expressStats?.active], ['Blocked', expressStats?.blocked]]} />
 
-      {accountType === 'full' && <FinanceCheckSwitch />}
-
-      {/* ── Dashboard stat cards ── */}
-      {accountType === 'full' && (
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-          {[
-            { label: 'Pending',  value: fullStats.pending,  icon: Clock,         color: '#FBBF24', bg: 'rgba(251,191,36,0.10)',  border: 'rgba(251,191,36,0.18)' },
-            { label: 'Approved', value: fullStats.approved, icon: CheckCircle2,  color: '#4ADE80', bg: 'rgba(74,222,128,0.10)',  border: 'rgba(74,222,128,0.18)' },
-            { label: 'Rejected', value: fullStats.rejected, icon: XCircle,       color: '#F87171', bg: 'rgba(248,113,113,0.10)', border: 'rgba(248,113,113,0.18)' },
-            { label: 'Total',    value: fullStats.total,    icon: LayoutGrid,    color: 'rgba(255,255,255,0.6)', bg: 'rgba(255,255,255,0.04)', border: 'rgba(255,255,255,0.1)' },
-          ].map(s => {
-            const Icon = s.icon
-            return (
-              <motion.div
-                key={s.label}
-                initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.2 }}
-                className="rounded-2xl p-4"
-                style={{ background: s.bg, border: `1px solid ${s.border}` }}
-              >
-                <div className="flex items-center justify-between mb-2">
-                  <span className="text-[11px] font-semibold uppercase tracking-widest" style={{ color: s.color }}>{s.label}</span>
-                  <Icon size={14} style={{ color: s.color, opacity: 0.7 }} />
-                </div>
-                <p className="text-2xl font-bold text-white tabular-nums">{s.value}</p>
-              </motion.div>
-            )
-          })}
-        </div>
-      )}
-
-      {accountType === 'express' && (
-        <div className="grid grid-cols-3 gap-3">
-          {[
-            { label: 'Total',   value: expressStats?.total   ?? 0, icon: Users,      color: '#A78BFA', bg: 'rgba(139,92,246,0.10)', border: 'rgba(139,92,246,0.18)' },
-            { label: 'Active',  value: expressStats?.active  ?? 0, icon: ShieldCheck, color: '#4ADE80', bg: 'rgba(74,222,128,0.10)',  border: 'rgba(74,222,128,0.18)' },
-            { label: 'Blocked', value: expressStats?.blocked ?? 0, icon: ShieldOff,   color: '#F87171', bg: 'rgba(248,113,113,0.10)', border: 'rgba(248,113,113,0.18)' },
-          ].map(s => {
-            const Icon = s.icon
-            return (
-              <motion.div
-                key={s.label}
-                initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.2 }}
-                className="rounded-2xl p-4"
-                style={{ background: s.bg, border: `1px solid ${s.border}` }}
-              >
-                <div className="flex items-center justify-between mb-2">
-                  <span className="text-[11px] font-semibold uppercase tracking-widest" style={{ color: s.color }}>{s.label}</span>
-                  <Icon size={14} style={{ color: s.color, opacity: 0.7 }} />
-                </div>
-                <p className="text-2xl font-bold text-white tabular-nums">{s.value}</p>
-              </motion.div>
-            )
-          })}
-        </div>
-      )}
-
-      {/* Filters */}
-      <div className="flex flex-wrap items-center gap-3">
-        {/* Status tabs — only for full-registration view */}
-        {accountType === 'full' && (
-          <div className="flex overflow-hidden rounded-xl" style={{ border: '1px solid rgba(255,255,255,0.08)', background: 'rgba(255,255,255,0.03)' }}>
-            {STATUS_TABS.map(t => (
-              <button
-                key={t.value}
-                onClick={() => setQueryParams({ status: t.value === 'pending' ? null : t.value, block: null })}
-                className="relative px-4 py-2 text-sm font-medium transition-all"
-                style={{
-                  color:      statusFilter === t.value ? t.color : 'rgba(255,255,255,0.45)',
-                  background: statusFilter === t.value ? `${t.color}18` : 'transparent',
-                  borderRight: '1px solid rgba(255,255,255,0.06)',
-                }}
-              >
-                {t.label}
-                {t.value === 'pending' && statusFilter !== 'pending' && pendingCount > 0 && (
-                  <span className="ml-1.5 rounded-full px-1.5 py-0.5 text-[10px] font-bold"
-                    style={{ background: 'rgba(251,191,36,0.2)', color: '#FBBF24' }}>
-                    {pendingCount}
-                  </span>
-                )}
-              </button>
-            ))}
-          </div>
-        )}
-
+      <div className="flex flex-wrap items-center gap-2.5">
+        {full && <KSegment label="Status" value={statusFilter} onChange={v => setQueryParams({ status: v === 'pending' ? null : v, block: null })} options={[['pending', 'Pending'], ['approved', 'Approved'], ['rejected', 'Rejected'], ['all', 'All']]} />}
+        <KSearch label="Search name or email" value={search} onChange={setSearch} className="max-sm:min-w-[150px] max-sm:flex-1 sm:w-64" />
+        <KFilters on={[financeFilter, blockFilter !== 'all'].filter(Boolean).length}>
         {/* Where the enrolment stands in finance (2026-10-13) */}
-        {accountType === 'full' && (
-          <div className="flex overflow-hidden rounded-xl" style={{ border: '1px solid rgba(255,255,255,0.08)', background: 'rgba(255,255,255,0.03)' }}>
-            {([['', 'Any finance', 'rgba(255,255,255,0.7)'], ['none', 'Not raised', 'rgba(255,255,255,0.7)'], ['pending', 'Finance pending', '#FBBF24'],
-               ['returned', 'Sent back', '#F87171'], ['approved', 'Finance approved', '#4ADE80']] as const).map(([v, text, color]) => (
-              <button
-                key={v || 'any'}
-                onClick={() => setFinanceFilter(v)}
-                className="px-3 py-2 text-xs font-medium transition-all"
-                style={{
-                  color:      financeFilter === v ? color : 'rgba(255,255,255,0.35)',
-                  background: financeFilter === v ? (v ? `${color}1f` : 'rgba(255,255,255,0.06)') : 'transparent',
-                  borderRight: '1px solid rgba(255,255,255,0.06)',
-                }}
-              >
-                {text}
-              </button>
-            ))}
-          </div>
+        {full && (
+          <KSelect aria-label="Finance request" value={financeFilter} onChange={e => setFinanceFilter(e.target.value as FinanceRequestFilter | '')} className="w-auto">
+            <option value="">Any finance</option><option value="none">Not raised</option><option value="pending">Finance pending</option><option value="returned">Sent back</option><option value="approved">Finance approved</option>
+          </KSelect>
         )}
-
-        {/* Block filter — shown for pending/rejected (full) or always for express */}
-        {(accountType === 'express' || statusFilter === 'pending' || statusFilter === 'rejected') && (
-          <div className="flex overflow-hidden rounded-xl" style={{ border: '1px solid rgba(255,255,255,0.08)', background: 'rgba(255,255,255,0.03)' }}>
-            {(['all', 'unblocked', 'blocked'] as const).map(f => (
-              <button
-                key={f}
-                onClick={() => setBlockFilter(f)}
-                className="flex items-center gap-1.5 px-3 py-2 text-xs font-medium transition-all"
-                style={{
-                  color:      blockFilter === f
-                    ? f === 'blocked' ? '#F87171' : f === 'unblocked' ? '#4ADE80' : 'rgba(255,255,255,0.7)'
-                    : 'rgba(255,255,255,0.35)',
-                  background: blockFilter === f
-                    ? f === 'blocked' ? 'rgba(248,113,113,0.12)' : f === 'unblocked' ? 'rgba(74,222,128,0.12)' : 'rgba(255,255,255,0.06)'
-                    : 'transparent',
-                  borderRight: '1px solid rgba(255,255,255,0.06)',
-                }}
-              >
-                {f === 'blocked'   && <ShieldOff size={10} />}
-                {f === 'unblocked' && <ShieldCheck size={10} />}
-                {f === 'all' ? 'All' : f.charAt(0).toUpperCase() + f.slice(1)}
-              </button>
-            ))}
-          </div>
+        {(!full || canBlockFilter) && (
+          <KSelect aria-label="Blocked or not" value={blockFilter} onChange={e => setBlockFilter(e.target.value as typeof blockFilter)} className="w-auto">
+            <option value="all">Blocked or not</option><option value="unblocked">Not blocked</option><option value="blocked">Blocked</option>
+          </KSelect>
         )}
-
-        <div className="relative flex-1" style={{ minWidth: 180, maxWidth: 320 }}>
-          <Search size={13} className="absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
-            style={{ color: 'rgba(255,255,255,0.3)' }} />
-          <input
-            value={search} onChange={e => setSearch(e.target.value)}
-            placeholder="Search by name or email…"
-            className="w-full rounded-xl py-2 pl-9 pr-4 text-sm text-white outline-none transition-all placeholder:text-white/25"
-            style={{ background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(255,255,255,0.08)' }}
-          />
-        </div>
+        </KFilters>
       </div>
 
-      {/* ── Express Account delete confirm dialog ── */}
-      <AnimatePresence>
-        {expressDelete && (
-          <motion.div
-            initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
-            className="fixed inset-0 z-50 flex items-center justify-center p-4"
-          >
-            <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={() => setExpressDelete(null)} />
-            <motion.div
-              initial={{ opacity: 0, scale: 0.95, y: 8 }} animate={{ opacity: 1, scale: 1, y: 0 }}
-              exit={{ opacity: 0, scale: 0.95 }}
-              className="relative w-full max-w-sm rounded-2xl p-6 text-center"
-              style={{ background: '#131525', border: '1px solid rgba(255,255,255,0.1)' }}
-            >
-              <AlertTriangle size={28} className="mx-auto mb-3" style={{ color: '#F87171' }} />
-              <p className="text-base font-semibold text-white mb-1">Delete member?</p>
-              <p className="text-xs mb-5" style={{ color: 'rgba(255,255,255,0.45)' }}>
-                <span className="font-medium text-white">{expressDelete.name}</span>&apos;s account will be permanently removed.
-              </p>
-              <div className="flex gap-2">
-                <button onClick={() => setExpressDelete(null)}
-                  className="flex-1 rounded-xl py-2 text-sm font-medium transition-all"
-                  style={{ border: '1px solid rgba(255,255,255,0.12)', color: 'rgba(255,255,255,0.6)' }}>
-                  Cancel
-                </button>
-                <button onClick={handleDeleteExpress} disabled={deleteExpressMember.isPending}
-                  className="flex-1 rounded-xl py-2 text-sm font-semibold text-white transition-all disabled:opacity-40"
-                  style={{ background: 'rgba(239,68,68,0.85)' }}>
-                  {deleteExpressMember.isPending ? 'Deleting…' : 'Delete'}
-                </button>
-              </div>
-            </motion.div>
-          </motion.div>
-        )}
-      </AnimatePresence>
-
-      {/* Table */}
-      <div className="overflow-hidden rounded-2xl" style={{ border: '1px solid rgba(255,255,255,0.07)' }}>
-        <div className="overflow-x-auto">
-
-          {/* ── Express Account table ── */}
-          {accountType === 'express' && (
-            <table className="w-full min-w-[600px] border-collapse">
-              <thead>
-                <tr style={{ background: 'rgba(255,255,255,0.03)', borderBottom: '1px solid rgba(255,255,255,0.07)' }}>
-                  {['Member', 'Country of Residence', 'Signed up', 'Status', ''].map(h => (
-                    <th key={h} className="px-4 py-3 text-left"
-                      style={{ color: 'rgba(255,255,255,0.35)', fontSize: 11, fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.08em' }}>
-                      {h}
-                    </th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {expressLoading && (
-                  <tr><td colSpan={5} className="px-4 py-14 text-center">
-                    <div className="inline-flex items-center gap-2 text-sm" style={{ color: 'rgba(255,255,255,0.4)' }}>
-                      <Spinner size={14} />Loading express members…
-                    </div>
-                  </td></tr>
-                )}
-                {!expressLoading && expressMembers.length === 0 && (
-                  <tr><td colSpan={5} className="px-4 py-16 text-center">
-                    <div style={{ color: 'rgba(255,255,255,0.3)' }}>
-                      <Zap size={28} className="mx-auto mb-3 opacity-40" />
-                      <p className="text-sm font-medium">No express account members</p>
-                    </div>
-                  </td></tr>
-                )}
-                {!expressLoading && expressMembers.map((m, i) => (
-                  <motion.tr
-                    key={m.id}
-                    initial={{ opacity: 0, y: 4 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{ delay: i * 0.025 }}
-                    style={{ borderBottom: '1px solid rgba(255,255,255,0.04)' }}
-                    className="group transition-colors hover:bg-white/[0.02]"
-                  >
-                    {/* Member */}
-                    <td className="px-4 py-3.5">
-                      <div className="flex items-center gap-3">
-                        <div className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full"
-                          style={{ background: 'rgba(139,92,246,0.15)', border: '1px solid rgba(139,92,246,0.25)' }}>
-                          <span className="text-xs font-bold" style={{ color: '#A78BFA' }}>
-                            {m.name[0]?.toUpperCase() ?? '?'}
-                          </span>
-                        </div>
-                        <div className="min-w-0">
-                          <p className="truncate text-sm font-semibold text-white" style={{ maxWidth: 180 }}>{m.name}</p>
-                          <p className="truncate text-xs" style={{ color: 'rgba(255,255,255,0.4)', maxWidth: 200 }}>{m.email}</p>
-                          <div style={{ maxWidth: 200 }}><CsTag cs={m.tetraCs} /></div>
-                        </div>
-                      </div>
-                    </td>
-                    {/* Country */}
-                    <td className="px-4 py-3.5">
-                      {m.country ? (
-                        <div className="flex items-center gap-1.5 text-xs" style={{ color: 'rgba(255,255,255,0.5)' }}>
-                          <Globe size={11} style={{ color: 'rgba(255,255,255,0.3)' }} />{m.country}
-                        </div>
-                      ) : (
-                        <span className="text-xs" style={{ color: 'rgba(255,255,255,0.2)' }}>—</span>
-                      )}
-                    </td>
-                    {/* Signed up */}
-                    <td className="px-4 py-3.5">
-                      <span className="text-xs" style={{ color: 'rgba(255,255,255,0.4)' }}>
-                        {new Date(m.createdAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}
-                      </span>
-                    </td>
-                    {/* Status */}
-                    <td className="px-4 py-3.5">
-                      {m.isActive ? (
-                        <span className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold"
-                          style={{ background: 'rgba(74,222,128,0.12)', color: '#4ADE80' }}>
-                          <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 inline-block" />Active
-                        </span>
-                      ) : (
-                        <span className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold"
-                          style={{ background: 'rgba(248,113,113,0.12)', color: '#F87171' }}>
-                          <ShieldOff size={10} />Blocked
-                        </span>
-                      )}
-                    </td>
-                    {/* Actions */}
-                    <td className="px-4 py-3.5" onClick={e => e.stopPropagation()}>
-                      <div className="flex items-center justify-end gap-1.5 opacity-0 transition-opacity group-hover:opacity-100">
-                        <button
-                          onClick={() => handleToggleExpress(m)}
-                          disabled={toggleExpressMember.isPending}
-                          className="flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium transition-all disabled:opacity-40"
-                          style={m.isActive
-                            ? { color: '#F87171', border: '1px solid rgba(248,113,113,0.3)' }
-                            : { color: '#4ADE80', border: '1px solid rgba(74,222,128,0.3)' }}>
-                          {m.isActive ? <ShieldOff size={10} /> : <ShieldCheck size={10} />}
-                          {m.isActive ? 'Block' : 'Unblock'}
-                        </button>
-                        {isFullAdmin && (
-                          <button
-                            onClick={() => setExpressDelete(m)}
-                            className="flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-xs font-medium transition-all"
-                            style={{ color: 'rgba(239,68,68,0.6)', border: '1px solid rgba(239,68,68,0.2)' }}
-                            title="Delete this account">
-                            <Trash2 size={10} />
-                          </button>
-                        )}
-                      </div>
-                    </td>
-                  </motion.tr>
-                ))}
-              </tbody>
-            </table>
-          )}
-
-          {/* ── Full Registration table ── */}
-          {accountType === 'full' && (
-          <table className="w-full min-w-[920px] border-collapse">
-            <thead>
-              <tr style={{ background: 'rgba(255,255,255,0.03)', borderBottom: '1px solid rgba(255,255,255,0.07)' }}>
-                {['Student', 'Sales CRM · Finance', 'Country of Residence', 'Programs', statusFilter === 'approved' ? 'Approved by' : statusFilter === 'rejected' ? 'Rejected by' : 'Status', 'Signed up', ''].map(h => (
-                  <th key={h} className="px-4 py-3 text-left"
-                    style={{ color: 'rgba(255,255,255,0.35)', fontSize: 11, fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.08em' }}>
-                    {h}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {isLoading && (
-                <tr><td colSpan={7} className="px-4 py-14 text-center">
-                  <div className="inline-flex items-center gap-2 text-sm" style={{ color: 'rgba(255,255,255,0.4)' }}>
-                    <Spinner size={14} />Loading requests…
-                  </div>
-                </td></tr>
-              )}
-              {/* "None" must never be said on a partial list. The search filters
-                  only the rows that were sent, so on a truncated list an empty
-                  result means "not in the part we loaded", which is a different
-                  sentence entirely - and the dangerous one, because it reads as
-                  "this student never applied". */}
-              {!isLoading && listError && (
-                <tr><td colSpan={7} className="px-4 py-10 text-center text-sm" style={{ color: '#FBBF24' }}>
-                  <AlertTriangle size={16} className="mx-auto mb-2" />
-                  {listMessage || 'Could not load these requests. Try again in a moment.'}
-                </td></tr>
-              )}
-              {!isLoading && !listError && requests.length === 0 && (
-                <tr><td colSpan={7} className="px-4 py-16 text-center">
-                  <div style={{ color: 'rgba(255,255,255,0.3)' }}>
-                    <CheckCircle2 size={28} className="mx-auto mb-3 opacity-40" />
-                    <p className="text-sm font-medium">
-                      {truncated
-                        ? `Not in the first ${loadedCount} of ${serverCount} ${statusFilter} requests`
-                        : statusFilter === 'pending' ? 'No pending requests' : `No ${statusFilter} requests`}
-                    </p>
-                    {truncated && (
-                      <p className="mt-1.5 text-xs" style={{ color: 'rgba(255,255,255,0.35)' }}>
-                        Narrow by programme to bring the rest into range.
-                      </p>
-                    )}
-                  </div>
-                </td></tr>
-              )}
-              {!isLoading && truncated && requests.length > 0 && (
-                <tr><td colSpan={7} className="px-4 py-2.5 text-center text-xs"
-                  style={{ color: '#FBBF24', background: 'rgba(250,204,21,0.06)', borderBottom: '1px solid rgba(250,204,21,0.15)' }}>
-                    Showing {loadedCount} of {serverCount}. Search only looks at these {loadedCount} - narrow by programme to reach the rest.
-                </td></tr>
-              )}
-              {!isLoading && requests.map((r, i) => {
-                const isPending  = r.enrollmentStatus === 'pending'
-                const isApproved = r.enrollmentStatus === 'approved'
-                const isRejected = r.enrollmentStatus === 'rejected' || r.enrollmentStatus === 'cancelled'
-                const date       = new Date(r.createdAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
-                const displayCats: ProgramCategory[] = r.categories?.length
-                  ? r.categories
-                  : r.category ? [r.category] : []
-
-                // For approved rows: can this admin add their scope category to this student?
-                const canAddOwn = isApproved && scopeCategory && !displayCats.includes(scopeCategory)
-                // Can this admin add any category (admin/super_admin) to this student?
-                const canAddAny = isApproved && isFullAdmin && displayCats.length < ALL_CATEGORIES.length
-
-                return (
-                  <motion.tr
-                    key={r.id}
-                    initial={{ opacity: 0, y: 4 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{ delay: i * 0.03 }}
-                    style={{ borderBottom: '1px solid rgba(255,255,255,0.04)', cursor: 'pointer' }}
-                    className="group transition-colors hover:bg-white/[0.02]"
-                    onClick={() => setDetailTarget(r)}
-                  >
-                    {/* Student */}
-                    <td className="px-4 py-3.5">
-                      <div className="flex items-center gap-3">
-                        <div className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full"
-                          style={{ background: 'rgba(0,87,184,0.15)', border: '1px solid rgba(0,87,184,0.25)' }}>
-                          <span className="text-xs font-bold" style={{ color: '#0057b8' }}>
-                            {r.name[0]?.toUpperCase() ?? '?'}
-                          </span>
-                        </div>
-                        <div className="min-w-0">
-                          <p className="truncate text-sm font-semibold text-white" style={{ maxWidth: 180 }}>{r.name}</p>
-                          <p className="truncate text-xs" style={{ color: 'rgba(255,255,255,0.4)', maxWidth: 200 }}>{r.email}</p>
-                          <div style={{ maxWidth: 200 }}><CsTag cs={r.tetraCs} /></div>
-                          {r.tetraCs?.code && <div className="mt-1"><OnboardedTag cs={r.tetraCs} /></div>}
-                        </div>
-                      </div>
-                    </td>
-
-                    {/* Which sales CRM has them, and their enrolment in finance (2026-10-13) */}
-                    <td className="px-4 py-3.5 align-top" style={{ maxWidth: 260 }}>
-                      <SalesStatusTags status={sales.data?.[r.id]} loading={sales.isLoading} />
-                    </td>
-
-                    {/* Country of Residence */}
-                    <td className="px-4 py-3.5">
-                      {r.enrollmentApplication?.homeCountry ? (
-                        <div className="flex items-center gap-1.5 text-xs" style={{ color: 'rgba(255,255,255,0.5)' }}>
-                          <Globe size={11} style={{ color: 'rgba(255,255,255,0.3)' }} />
-                          {r.enrollmentApplication.homeCountry}
-                        </div>
-                      ) : (
-                        <span className="text-xs" style={{ color: 'rgba(255,255,255,0.2)' }}>—</span>
-                      )}
-                    </td>
-
-                    {/* Programs */}
-                    <td className="px-4 py-3.5">
-                      {displayCats.length > 0 ? (
-                        <div className="flex flex-wrap gap-1">
-                          {displayCats.map(c => (
-                            isApproved
-                              ? <RemovableCategoryBadge
-                                  key={c}
-                                  cat={c}
-                                  canRemove={canRemoveCategory(c)}
-                                  removing={removingCat?.userId === r.id && removingCat?.cat === c}
-                                  onRemove={() => handleRemoveCategory(r, c)}
-                                />
-                              : <CategoryBadge key={c} cat={c} />
-                          ))}
-                        </div>
-                      ) : (
-                        <span className="text-xs" style={{ color: 'rgba(255,255,255,0.25)' }}>Not assigned</span>
-                      )}
-                    </td>
-
-                    {/* Status / Metadata */}
-                    <td className="px-4 py-3.5">
-                      {isPending && (
-                        <div className="flex flex-col gap-1">
-                          <span className="inline-flex items-center gap-1 rounded-full px-2 py-1 text-[11px] font-semibold"
-                            style={{ background: 'rgba(251,191,36,0.14)', color: '#FBBF24' }}>
-                            <Clock size={11} />Pending
-                          </span>
-                          <span className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-medium"
-                            style={{ background: 'rgba(99,102,241,0.12)', color: '#818CF8' }}>
-                            <Eye size={9} />Viewer mode
-                          </span>
-                          {!r.isActive && (
-                            <span className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-medium"
-                              style={{ background: 'rgba(239,68,68,0.10)', color: '#F87171' }}>
-                              <ShieldOff size={9} />Blocked
-                            </span>
-                          )}
-                        </div>
-                      )}
-                      {isApproved && r.approvedByEmail && (
-                        <div className="space-y-0.5">
-                          <div className="flex items-center gap-1 text-[11px]" style={{ color: '#4ADE80' }}>
-                            <ShieldCheck size={11} />
-                            <span className="font-semibold">{r.approvedByName ?? r.approvedByEmail}</span>
-                          </div>
-                          <div className="flex items-center gap-1 text-[10px]" style={{ color: 'rgba(255,255,255,0.35)' }}>
-                            <Mail size={9} />{r.approvedByEmail}
-                          </div>
-                          {r.approvedByRole && (
-                            <div className="text-[10px]" style={{ color: 'rgba(255,255,255,0.25)' }}>
-                              {ROLE_LABEL[r.approvedByRole] ?? r.approvedByRole}
-                              {r.approvedAt && ` · ${new Date(r.approvedAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}`}
-                            </div>
-                          )}
-                        </div>
-                      )}
-                      {isApproved && !r.approvedByEmail && (
-                        <span className="inline-flex items-center gap-1 rounded-full px-2 py-1 text-[11px] font-semibold"
-                          style={{ background: 'rgba(74,222,128,0.14)', color: '#4ADE80' }}>
-                          <CheckCircle2 size={11} />Approved
-                        </span>
-                      )}
-                      {isApproved && !r.isActive && (
-                        <div className="mt-1">
-                          <span className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-medium"
-                            style={{ background: 'rgba(239,68,68,0.10)', color: '#F87171' }}>
-                            <ShieldOff size={9} />Blocked
-                          </span>
-                        </div>
-                      )}
-                      {isRejected && (
-                        <div className="space-y-0.5">
-                          <span className="inline-flex items-center gap-1 rounded-full px-2 py-1 text-[11px] font-semibold"
-                            style={{ background: 'rgba(248,113,113,0.14)', color: '#F87171' }}>
-                            <XCircle size={11} />Rejected
-                          </span>
-                          {r.rejectionReason && (
-                            <p className="max-w-[200px] truncate text-[10px]"
-                              title={r.rejectionReason}
-                              style={{ color: 'rgba(255,255,255,0.35)' }}>
-                              {r.rejectionReason}
-                            </p>
-                          )}
-                          {(r.rejectedByName || r.rejectedByEmail) && (
-                            <div className="text-[10px]" style={{ color: 'rgba(255,255,255,0.25)' }}>
-                              by {r.rejectedByName ?? r.rejectedByEmail}
-                              {r.rejectedAt && ` · ${new Date(r.rejectedAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}`}
-                            </div>
-                          )}
-                        </div>
-                      )}
-                    </td>
-
-                    {/* Signed up */}
-                    <td className="px-4 py-3.5">
-                      <span className="text-xs" style={{ color: 'rgba(255,255,255,0.4)' }}>{date}</span>
-                    </td>
-
-                    {/* Actions */}
-                    <td className="px-4 py-3.5" onClick={e => e.stopPropagation()}>
-                      {isPending && (
-                        <div className="flex items-center justify-end gap-1.5 opacity-0 transition-opacity group-hover:opacity-100">
-                          {deleteTarget === r.id ? (
-                            <DeleteConfirm
-                              loading={deleteUser.isPending}
-                              onConfirm={() => handleDelete(r.id)}
-                              onCancel={() => setDeleteTarget(null)}
-                            />
-                          ) : (
-                            <>
-                              <button
-                                onClick={() => setApproveTarget(r)}
-                                className="flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-white transition-all hover:opacity-90"
-                                style={{ background: 'rgba(74,222,128,0.85)' }}>
-                                <CheckCircle2 size={11} />Approve
-                              </button>
-                              <button
-                                onClick={() => setRejectTarget(r)}
-                                className="flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-white transition-all hover:opacity-90"
-                                style={{ background: 'rgba(239,68,68,0.85)' }}>
-                                <XCircle size={11} />Reject
-                              </button>
-                              <button
-                                onClick={() => handleToggleBlock(r)}
-                                disabled={toggleBlock.isPending}
-                                className="flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium transition-all disabled:opacity-40"
-                                style={r.isActive
-                                  ? { color: '#F87171', border: '1px solid rgba(248,113,113,0.3)' }
-                                  : { color: '#4ADE80', border: '1px solid rgba(74,222,128,0.3)' }}>
-                                {toggleBlock.isPending
-                                  ? <Spinner size={10} />
-                                  : r.isActive ? <ShieldOff size={10} /> : <ShieldCheck size={10} />}
-                                {r.isActive ? 'Block' : 'Unblock'}
-                              </button>
-                              {isFullAdmin && (
-                                <button
-                                  onClick={() => setDeleteTarget(r.id)}
-                                  className="flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-xs font-medium transition-all"
-                                  style={{ color: 'rgba(239,68,68,0.6)', border: '1px solid rgba(239,68,68,0.2)' }}
-                                  title="Permanently delete this account">
-                                  <Trash2 size={10} />
-                                </button>
-                              )}
-                            </>
-                          )}
-                        </div>
-                      )}
-
-                      {isApproved && (
-                        <div className="flex items-center justify-end gap-1.5 opacity-0 transition-opacity group-hover:opacity-100">
-                          {/* Category admin: add their program to this student if not already present */}
-                          {canAddOwn && (
-                            <button
-                              onClick={() => handleAddCategory(r, scopeCategory!)}
-                              disabled={approve.isPending}
-                              className="flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-semibold transition-all hover:opacity-80 disabled:opacity-40"
-                              style={{
-                                background: CATEGORY_META[scopeCategory!].bg,
-                                color: CATEGORY_META[scopeCategory!].color,
-                                border: `1px solid ${CATEGORY_META[scopeCategory!].color}40`,
-                              }}>
-                              {approve.isPending ? <Spinner size={10} /> : <Plus size={10} />}
-                              Add to {CATEGORY_META[scopeCategory!].label}
-                            </button>
-                          )}
-
-                          {/* Admin/super_admin: dropdown to add any missing category */}
-                          {canAddAny && (
-                            <AddCategoryDropdown
-                              existingCats={displayCats}
-                              loading={approve.isPending}
-                              onAdd={cat => handleAddCategory(r, cat)}
-                            />
-                          )}
-
-                          {/* Revoke to viewer — admin/super_admin always; category admin only if student is in exactly their 1 category */}
-                          {canRevokeStudent(displayCats) && (
-                            <button
-                              onClick={() => handleRevokeToViewer(r)}
-                              disabled={revokeToViewer.isPending}
-                              className="flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium transition-all hover:bg-indigo-500/10 disabled:opacity-40"
-                              style={{ color: 'rgba(129,140,248,0.9)', border: '1px solid rgba(129,140,248,0.2)' }}>
-                              {revokeToViewer.isPending ? <Spinner size={10} /> : <RotateCcw size={10} />}
-                              Revoke to Viewer
-                            </button>
-                          )}
-                          {/* Reject approved student — removes all programs and course enrollments */}
-                          <button
-                            onClick={() => setRejectTarget(r)}
-                            className="flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold text-white transition-all hover:opacity-90"
-                            style={{ background: 'rgba(239,68,68,0.85)' }}>
-                            <XCircle size={11} />Reject
-                          </button>
-                        </div>
-                      )}
-
-                      {isRejected && (
-                        <div className="flex items-center justify-end gap-1.5 opacity-0 transition-opacity group-hover:opacity-100">
-                          {deleteTarget === r.id ? (
-                            <DeleteConfirm
-                              loading={deleteUser.isPending}
-                              onConfirm={() => handleDelete(r.id)}
-                              onCancel={() => setDeleteTarget(null)}
-                            />
-                          ) : (
-                            <>
-                              <button
-                                onClick={() => setApproveTarget(r)}
-                                className="flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-white transition-all hover:opacity-90"
-                                style={{ background: 'rgba(74,222,128,0.85)' }}>
-                                <CheckCircle2 size={11} />Re-approve
-                              </button>
-                              <button
-                                onClick={() => handleToggleBlock(r)}
-                                disabled={toggleBlock.isPending}
-                                className="flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium transition-all disabled:opacity-40"
-                                style={r.isActive
-                                  ? { color: '#F87171', border: '1px solid rgba(248,113,113,0.3)' }
-                                  : { color: '#4ADE80', border: '1px solid rgba(74,222,128,0.3)' }}>
-                                {toggleBlock.isPending
-                                  ? <Spinner size={10} />
-                                  : r.isActive ? <ShieldOff size={10} /> : <ShieldCheck size={10} />}
-                                {r.isActive ? 'Block' : 'Unblock'}
-                              </button>
-                              {isFullAdmin && (
-                                <button
-                                  onClick={() => setDeleteTarget(r.id)}
-                                  className="flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-xs font-medium transition-all"
-                                  style={{ color: 'rgba(239,68,68,0.6)', border: '1px solid rgba(239,68,68,0.2)' }}
-                                  title="Permanently delete this account">
-                                  <Trash2 size={10} />
-                                </button>
-                              )}
-                            </>
-                          )}
-                        </div>
-                      )}
-                    </td>
-                  </motion.tr>
-                )
-              })}
-            </tbody>
-          </table>
-          )} {/* end accountType === 'full' */}
-
-        </div>
-      </div>
+      {!full ? <ExpressTable status={blockFilter === 'blocked' ? 'blocked' : blockFilter === 'unblocked' ? 'active' : 'all'} search={search} /> : (
+        <RequestTable status={statusFilter} finance={financeFilter} search={search} block={canBlockFilter ? blockFilter : 'all'}
+          scopeCategory={scopeCategory} onOpen={setDetailTarget} onApprove={setApproveTarget} onReject={setRejectTarget} />
+      )}
 
       {/* Approve dialog */}
       <AnimatePresence>
@@ -1953,10 +1036,166 @@ export default function EnrollmentRequestsPage() {
               setDetailTarget(null)
             }}
             approveLoading={approve.isPending}
-            rejectLoading={reject.isPending || revokeToViewer.isPending}
+            rejectLoading={reject.isPending}
           />
         )}
       </AnimatePresence>
     </div>
+  )
+}
+
+/* ── The table: a page of requests at a time ───────── */
+function RequestTable({ status, finance, search, block, scopeCategory, onOpen, onApprove, onReject }: {
+  status: EnrollmentRequestStatus | 'all'; finance: FinanceRequestFilter | ''; search: string; block: 'all' | 'blocked' | 'unblocked'
+  scopeCategory: ProgramCategory | null; onOpen: (r: EnrollmentRequest) => void; onApprove: (r: EnrollmentRequest) => void; onReject: (r: EnrollmentRequest) => void
+}) {
+  const asked = useSettled(search.trim())
+  const server = useServerRows<EnrollmentRequest>({ id: 'enrollment-requests', queryKey: ['admin', 'enrollment-requests'], url: '/admin/enrollment-requests', params: {
+    status, ...(finance ? { finance } : {}), ...(asked ? { search: asked } : {}), ...(block === 'all' ? {} : { blocked: block === 'blocked' ? 'yes' : 'no' }),
+  } })
+
+  /* Which sales CRM has each of them, and their enrolment in finance. In a long list only the rows on screen are asked
+     about, and a filter by the answers would leave out students nobody asked about. */
+  const ids = useMemo(() => server.rows.map(r => r.id), [server.rows])
+  const { need, answerOf } = useSalesStatuses(ids), long = server.total > SALES_WHOLE
+
+  const columns = useMemo<GridColumn<EnrollmentRequest>[]>(() => {
+    const decided = status === 'approved' ? 'Approved' : status === 'rejected' ? 'Rejected' : 'Decided'
+    return [
+      { id: 'name', header: 'Student', main: true, width: 200, value: r => r.name, cell: r => <PersonCell name={r.name} /> },
+      /* Beside the name, not at the far end: approving is what this page is for. */
+      { id: 'actions', header: 'Actions', noFilter: true, width: 225, value: () => '', cell: r => <RowActions r={r} scopeCategory={scopeCategory} onApprove={onApprove} onReject={onReject} /> },
+      { id: 'status', header: 'Status', width: 115, value: r => STATUS[r.enrollmentStatus][1], cell: r => <KStatus tone={STATUS[r.enrollmentStatus][0]}>{STATUS[r.enrollmentStatus][1]}</KStatus> },
+      { id: 'programmes', header: 'Programmes', width: 190, value: r => programmesOf(r).map(c => CATEGORY_META[c].label).join(', '), cell: r => (programmesOf(r).length ? <span className="flex gap-1">{programmesOf(r).map(c => <CategoryBadge key={c} cat={c} />)}</span> : <span className="text-k-mute">Not assigned</span>) },
+      { id: 'crm', header: 'Sales CRM', width: 230, noFilter: long, value: r => crmLine(answerOf(r.id)).text, cell: r => <SalesLine id={r.id} line={crmLine(answerOf(r.id))} need={need} /> },
+      { id: 'finance', header: 'Finance', width: 200, noFilter: long, value: r => financeLine(answerOf(r.id)).text, cell: r => <SalesLine id={r.id} line={financeLine(answerOf(r.id))} need={need} /> },
+      ...(status === 'pending' ? [] : [
+        { id: 'by', header: `${decided} by`, width: 210, value: r => deciderOf(r).filter(Boolean).join(', '), cell: r => { const t = deciderOf(r).filter(Boolean).join(', '); return t ? <span title={t}>{t}</span> : <span className="text-k-mute">—</span> } },
+        { id: 'on', header: `${decided} on`, type: 'date', width: 130, value: r => stamp(decidedAt(r)), text: r => dayText(decidedAt(r)) },
+      ] satisfies GridColumn<EnrollmentRequest>[]),
+      ...(status === 'rejected' || status === 'all' ? [
+        { id: 'reason', header: 'Reason', width: 230, value: r => (isTurnedAway(r) ? r.rejectionReason : ''), cell: r => (isTurnedAway(r) && r.rejectionReason ? <span title={r.rejectionReason}>{r.rejectionReason}</span> : <span className="text-k-mute">—</span>) },
+      ] satisfies GridColumn<EnrollmentRequest>[] : []),
+      { id: 'email', header: 'Email', width: 240, value: r => r.email },
+      { id: 'country', header: 'Country', width: 150, value: r => r.enrollmentApplication?.homeCountry },
+      { id: 'joined', header: 'Signed up', type: 'date', width: 130, value: r => stamp(r.createdAt), text: r => dayText(r.createdAt) },
+      { id: 'access', header: 'Sign-in', width: 130, value: accessOf, cell: r => <KStatus tone={r.isActive ? 'grey' : 'red'}>{accessOf(r)}</KStatus> },
+      csColumn<EnrollmentRequest>(),
+      { id: 'onboarded', header: 'Onboarded', width: 185, value: r => onboardedLabel(r.tetraCs) || 'Not in Tetra', cell: r => <OnboardedTag cs={r.tetraCs} variant="cell" /> },
+    ]
+  }, [status, scopeCategory, long, need, answerOf, onApprove, onReject])
+
+  return (
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-3">
+      <DataGrid id="enrollment-requests" label="Student requests" server={server} columns={columns} rowId={r => r.id} onOpen={onOpen} sort={{ id: 'joined', dir: 'desc' }}
+        exportName={`requests-${status}`}
+        empty={<KEmpty title={finance || asked || block !== 'all' ? 'No requests match' : status === 'all' ? 'No requests' : `No ${status} requests`} body={finance || asked || block !== 'all' ? 'Try other words or fewer filters.' : undefined} />} />
+    </div>
+  )
+}
+
+/* ── What can be done with one request ─────────────── */
+function RowActions({ r, scopeCategory, onApprove, onReject }: { r: EnrollmentRequest; scopeCategory: ProgramCategory | null; onApprove: (r: EnrollmentRequest) => void; onReject: (r: EnrollmentRequest) => void }) {
+  const { data: me } = useCurrentUser()
+  const toast           = useToast()
+  const approve         = useApproveEnrollment()
+  const revokeToViewer  = useRevokeToViewer()
+  const removeCategory  = useRemoveEnrollmentCategory()
+  const toggleBlock     = useToggleBlock()
+  const deleteUser      = useDeleteUser()
+
+  // Full admins (admin/super_admin) have no scope restriction
+  const isFullAdmin = me?.role === 'super_admin' || me?.role === 'admin'
+
+  // super_admin/admin: always yes
+  // category admin: only if student has exactly 1 category matching their scope
+  // (multi-category students are protected — remove other categories first)
+  const canRevokeStudent = (displayCats: ProgramCategory[]) =>
+    isFullAdmin || (!!scopeCategory && displayCats.length === 1 && displayCats[0] === scopeCategory)
+
+  // Can current admin remove a specific category from a student?
+  const canRemoveCategory = (cat: ProgramCategory): boolean => {
+    if (isFullAdmin) return true
+    if (scopeCategory) return cat === scopeCategory
+    return false
+  }
+
+  const handleToggleBlock = async () => {
+    try {
+      await toggleBlock.mutateAsync({ userId: r.id, isActive: !r.isActive })
+      toast.success(
+        r.isActive ? `${r.name} blocked` : `${r.name} unblocked`,
+        r.isActive ? 'User can no longer log in.' : 'User can now log in again.',
+      )
+    } catch (err) {
+      toast.error('Action failed', errorText(err))
+    }
+  }
+
+  const handleRevokeToViewer = async () => {
+    if (!await ask(`Move ${r.name} back to viewer? Every programme is taken off them and they wait for approval again.`, 'Move to viewer')) return
+    try {
+      await revokeToViewer.mutateAsync({ userId: r.id })
+      toast.success('Reverted to viewer', `${r.name} is now in viewer mode and pending re-approval.`)
+    } catch (err) {
+      toast.error('Action failed', errorText(err))
+    }
+  }
+
+  const handleAddCategory = async (cat: ProgramCategory) => {
+    try {
+      await approve.mutateAsync({ userId: r.id, categories: [cat] })
+      toast.success(`Added to ${CATEGORY_META[cat].label}`, `${r.name} now has access to this program.`)
+    } catch (err) {
+      toast.error('Failed to add program', errorText(err))
+    }
+  }
+
+  const handleRemoveCategory = async (cat: ProgramCategory) => {
+    if (!await ask(`Remove ${r.name} from ${CATEGORY_META[cat].label}? Without any programme left, they move to Rejected.`, 'Remove')) return
+    try {
+      const result = await removeCategory.mutateAsync({ userId: r.id, category: cat })
+      if (result.enrollmentStatus === 'rejected') {
+        toast.success('Category removed', `${r.name} had no remaining programs and has been moved to rejected.`)
+      } else {
+        toast.success(`Removed from ${CATEGORY_META[cat].label}`, `${r.name} still has access to other programs.`)
+      }
+    } catch (err) {
+      toast.error('Remove failed', errorText(err))
+    }
+  }
+
+  const handleDelete = async () => {
+    if (!await ask(`Delete ${r.name}? The account will be permanently removed.`, 'Delete')) return
+    try {
+      await deleteUser.mutateAsync(r.id)
+      toast.success('User deleted', 'The account has been permanently removed.')
+    } catch (err) {
+      toast.error('Delete failed', errorText(err))
+    }
+  }
+
+  const isApproved  = r.enrollmentStatus === 'approved'
+  const displayCats = programmesOf(r)
+  // Admin/super_admin add any missing programme; a category admin only their own.
+  const canAdd = ALL_CATEGORIES.filter(c => !displayCats.includes(c) && (isFullAdmin || c === scopeCategory))
+  const busy = approve.isPending || revokeToViewer.isPending || removeCategory.isPending || toggleBlock.isPending || deleteUser.isPending
+
+  return (
+    <span className="flex items-center gap-1.5" onClick={e => e.stopPropagation()}>
+      {!isApproved && <KButton small icon={<CheckCircle2 size={14} className="text-k-green" />} onClick={() => onApprove(r)} className="max-md:min-h-11">{isTurnedAway(r) ? 'Approve again' : 'Approve'}</KButton>}
+      {!isTurnedAway(r) && <KButton small tone="danger" onClick={() => onReject(r)} className="max-md:min-h-11">Reject</KButton>}
+      {busy ? <span className="grid h-9 w-9 place-items-center"><Spinner size={14} /></span> : (
+        <KMenu label={`More actions for ${r.name}`} items={isApproved ? [
+          ...canAdd.map(c => ({ label: `Add to ${CATEGORY_META[c].label}`, icon: <Plus size={16} />, onSelect: () => void handleAddCategory(c) })),
+          ...displayCats.filter(canRemoveCategory).map(c => ({ label: `Remove from ${CATEGORY_META[c].label}`, icon: <X size={16} />, onSelect: () => void handleRemoveCategory(c) })),
+          /* Revoke to viewer: admin/super_admin always; category admin only if the student is in exactly their 1 category. */
+          canRevokeStudent(displayCats) && { label: 'Move back to viewer', icon: <RotateCcw size={16} />, danger: true, onSelect: () => void handleRevokeToViewer() },
+        ] : [
+          { label: r.isActive ? 'Block' : 'Unblock', icon: r.isActive ? <ShieldOff size={16} /> : <ShieldCheck size={16} />, danger: r.isActive, onSelect: () => void handleToggleBlock() },
+          isFullAdmin && { label: 'Delete', icon: <Trash2 size={16} />, danger: true, onSelect: () => void handleDelete() },
+        ]} />
+      )}
+    </span>
   )
 }

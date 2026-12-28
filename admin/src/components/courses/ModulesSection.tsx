@@ -5,9 +5,7 @@ import { motion, AnimatePresence } from 'framer-motion'
 import {
   Plus, Edit2, Trash2, ChevronDown, ChevronUp,
   Video, FileText, HelpCircle, ClipboardList,
-  Clock, Lock, Eye, X, Check,
-  BookOpen, Layers, GripVertical, MoreVertical,
-  AlignLeft, Zap,
+  Clock, Lock, Eye, X, Layers, Zap,
 } from 'lucide-react'
 import {
   useCourseOutline,
@@ -15,23 +13,22 @@ import {
   useCreateLesson,  useUpdateLesson,  useDeleteLesson,  useReorderLessons,
   type AdminSection, type AdminLesson,
 } from '@/lib/api/outline'
+import { ask, KButton, KDialog, KField, KIconButton, KInput, KMenu, KSwitch } from '@/components/kit'
 import { useToast } from '@/store/ui.store'
 import { QuizEditor } from './QuizEditor'
 import { AssignmentEditor } from './AssignmentEditor'
 import { MediaUploadField } from '@/components/ui/MediaUploadField'
 import { secondsToMinutes } from '@/lib/videoDuration'
 import { TranscriptEditor } from './TranscriptEditor'
-import Spinner from '@/components/ui/Spinner'
-import { useBackdropClose } from '@/hooks/useBackdropClose'
 
 /* ── Lesson type config ───────────────────────────────────────── */
 const TYPE_META: Record<AdminLesson['type'], {
   label: string; color: string; bg: string; border: string; Icon: React.ElementType
 }> = {
-  video:      { label: 'Video',      color: '#60A5FA', bg: 'rgba(96,165,250,0.1)',   border: 'rgba(96,165,250,0.2)',   Icon: Video        },
-  article:    { label: 'Article',    color: '#A78BFA', bg: 'rgba(167,139,250,0.1)',  border: 'rgba(167,139,250,0.2)',  Icon: FileText     },
-  quiz:       { label: 'Quiz',       color: '#FBBF24', bg: 'rgba(251,191,36,0.1)',   border: 'rgba(251,191,36,0.2)',   Icon: HelpCircle   },
-  assignment: { label: 'Assignment', color: '#F472B6', bg: 'rgba(244,114,182,0.1)',  border: 'rgba(244,114,182,0.2)',  Icon: ClipboardList },
+  video:      { label: 'Video',      color: 'var(--k-link)', bg: 'var(--k-tint)',   border: 'var(--k-blue-line)',   Icon: Video        },
+  article:    { label: 'Article',    color: 'var(--k-violet)', bg: 'var(--k-violet-bg)',  border: 'var(--k-violet-line)',  Icon: FileText     },
+  quiz:       { label: 'Quiz',       color: 'var(--k-amber)', bg: 'var(--k-amber-bg)',   border: 'var(--k-amber-line)',   Icon: HelpCircle   },
+  assignment: { label: 'Assignment', color: 'var(--k-violet)', bg: 'var(--k-violet-bg)',  border: 'var(--k-violet-line)',  Icon: ClipboardList },
 }
 
 function fmt(mins: number) {
@@ -42,26 +39,26 @@ function fmt(mins: number) {
 }
 
 /* ── Shared field / input helpers ─────────────────────────────── */
-const fieldStyle = { background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(255,255,255,0.09)' }
-const fieldClass = 'w-full rounded-xl px-3 py-2 text-sm text-white outline-none transition-all placeholder:text-white/25'
+const fieldStyle = { background: 'var(--k-card)', border: '1px solid var(--k-line)' }
+const fieldClass = 'w-full rounded-xl px-3 py-2 text-sm text-k-ink outline-none transition-all placeholder:text-k-mute'
 
 function onFocusField(e: React.FocusEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) {
-  e.currentTarget.style.border = '1px solid rgba(0,87,184,0.5)'
-  e.currentTarget.style.boxShadow = '0 0 0 3px rgba(0,87,184,0.09)'
+  e.currentTarget.style.border = '1px solid var(--k-blue-line)'
+  e.currentTarget.style.boxShadow = '0 0 0 3px var(--k-blue-line)'
 }
 function onBlurField(e: React.FocusEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) {
-  e.currentTarget.style.border = '1px solid rgba(255,255,255,0.09)'
+  e.currentTarget.style.border = '1px solid var(--k-line)'
   e.currentTarget.style.boxShadow = 'none'
 }
 
 function FormField({ label, children, hint }: { label: string; children: React.ReactNode; hint?: string }) {
   return (
     <div>
-      <label className="mb-1.5 block text-xs font-semibold" style={{ color: 'rgba(255,255,255,0.5)' }}>
+      <label className="mb-1.5 block text-xs font-semibold" style={{ color: 'var(--k-mute)' }}>
         {label}
       </label>
       {children}
-      {hint && <p className="mt-1 text-[10px]" style={{ color: 'rgba(255,255,255,0.25)' }}>{hint}</p>}
+      {hint && <p className="mt-1 text-xs" style={{ color: 'var(--k-mute)' }}>{hint}</p>}
     </div>
   )
 }
@@ -78,10 +75,10 @@ function TypeSelector({ value, onChange }: { value: AdminLesson['type']; onChang
           <button key={t} type="button" onClick={() => onChange(t)}
             className="flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold transition-all"
             style={{
-              background:  active ? m.bg  : 'rgba(255,255,255,0.04)',
-              color:       active ? m.color : 'rgba(255,255,255,0.4)',
-              border:      active ? `1px solid ${m.border}` : '1px solid rgba(255,255,255,0.07)',
-              boxShadow:   active ? `0 0 0 2px ${m.color}20` : 'none',
+              background:  active ? m.bg  : 'var(--k-raise)',
+              color:       active ? m.color : 'var(--k-mute)',
+              border:      active ? `1px solid ${m.border}` : '1px solid var(--k-line)',
+              boxShadow:   active ? `0 0 0 2px color-mix(in srgb, ${m.color} 13%, transparent)` : 'none',
             }}>
             <Icon size={11} />{m.label}
           </button>
@@ -110,7 +107,6 @@ function ModuleModal({
   const reset = () => { setTitle(initial?.title ?? ''); setDesc(initial?.description ?? '') }
 
   const handleClose = () => { onClose(); reset() }
-  const backdrop = useBackdropClose(handleClose)
 
   const handleSave = async () => {
     if (!title.trim()) return
@@ -119,90 +115,16 @@ function ModuleModal({
   }
 
   return (
-    <AnimatePresence>
-      {open && (
-        <motion.div key="module-modal-backdrop"
-          initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
-          className="fixed inset-0 z-50 flex items-center justify-center p-4"
-          style={{ background: 'rgba(0,0,0,0.65)', backdropFilter: 'blur(6px)' }}
-          {...backdrop}>
-          <motion.div key="module-modal-panel"
-            initial={{ opacity: 0, scale: 0.95, y: 16 }}
-            animate={{ opacity: 1, scale: 1, y: 0 }}
-            exit={{ opacity: 0, scale: 0.95, y: 8 }}
-            transition={{ type: 'spring', stiffness: 400, damping: 28 }}
-            className="w-full max-w-md overflow-hidden rounded-2xl"
-            style={{ background: '#1A1D2E', border: '1px solid rgba(255,255,255,0.1)', boxShadow: '0 24px 60px rgba(0,0,0,0.5)' }}
-            onClick={e => e.stopPropagation()}>
-
-            {/* Header */}
-            <div className="flex items-center justify-between px-5 py-4"
-              style={{ borderBottom: '1px solid rgba(255,255,255,0.07)' }}>
-              <div className="flex items-center gap-2.5">
-                <div className="flex h-8 w-8 items-center justify-center rounded-xl"
-                  style={{ background: 'rgba(0,87,184,0.15)', border: '1px solid rgba(0,87,184,0.25)' }}>
-                  <Layers size={14} style={{ color: '#0057b8' }} />
-                </div>
-                <h3 className="text-sm font-bold text-white">
-                  {isEdit ? 'Edit Module' : 'Add New Module'}
-                </h3>
-              </div>
-              <button onClick={handleClose}
-                className="flex h-7 w-7 items-center justify-center rounded-lg transition-colors hover:bg-white/[0.08]"
-                style={{ color: 'rgba(255,255,255,0.4)' }}>
-                <X size={14} />
-              </button>
-            </div>
-
-            {/* Body */}
-            <div className="space-y-4 p-5">
-              <FormField label="Module title *">
-                <input
-                  autoFocus
-                  value={title}
-                  onChange={e => setTitle(e.target.value)}
-                  onKeyDown={e => { if (e.key === 'Enter') handleSave() }}
-                  placeholder="e.g. Introduction & Setup"
-                  className={fieldClass}
-                  style={fieldStyle}
-                  onFocus={onFocusField} onBlur={onBlurField}
-                />
-              </FormField>
-
-              <FormField label="Description" hint="Optional — shown on the module card">
-                <textarea
-                  value={description}
-                  onChange={e => setDesc(e.target.value)}
-                  rows={3}
-                  placeholder="What will students learn in this module?"
-                  className={`${fieldClass} resize-none`}
-                  style={fieldStyle}
-                  onFocus={onFocusField} onBlur={onBlurField}
-                />
-              </FormField>
-            </div>
-
-            {/* Footer */}
-            <div className="flex items-center justify-end gap-2 px-5 py-4"
-              style={{ borderTop: '1px solid rgba(255,255,255,0.07)' }}>
-              <button onClick={handleClose}
-                className="rounded-xl px-4 py-2 text-xs font-semibold transition-colors hover:bg-white/[0.06]"
-                style={{ color: 'rgba(255,255,255,0.5)' }}>
-                Cancel
-              </button>
-              <button
-                onClick={handleSave}
-                disabled={!title.trim() || saving}
-                className="flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-bold text-white disabled:opacity-50"
-                style={{ background: 'linear-gradient(135deg,#0057b8,#003d80)', boxShadow: '0 4px 14px rgba(0,87,184,0.3)' }}>
-                {saving ? <Spinner size={12} /> : <Check size={12} />}
-                {isEdit ? 'Save changes' : 'Add module'}
-              </button>
-            </div>
-          </motion.div>
-        </motion.div>
-      )}
-    </AnimatePresence>
+    <KDialog open={open} onClose={handleClose} small title={isEdit ? 'Edit module' : 'Add a module'}
+      footer={<><KButton onClick={handleClose}>Cancel</KButton><KButton tone="main" busy={saving} disabled={!title.trim()} onClick={handleSave}>{isEdit ? 'Save changes' : 'Add module'}</KButton></>}>
+      <div className="grid gap-4">
+        <KField label="Module title"><KInput data-first-focus value={title} onChange={e => setTitle(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') void handleSave() }} placeholder="e.g. Introduction and setup" /></KField>
+        <KField label="Description" hint="Optional. Shown on the module card.">
+          <textarea value={description} onChange={e => setDesc(e.target.value)} rows={3} placeholder="What will students learn in this module?"
+            className="w-full resize-none rounded-[10px] border border-k-line bg-k-card px-3 py-2 text-sm text-k-ink placeholder:text-k-mute" />
+        </KField>
+      </div>
+    </KDialog>
   )
 }
 
@@ -238,15 +160,11 @@ function AddLessonForm({ courseId, sectionId, onClose }: { courseId: string; sec
       initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -4 }}
       onSubmit={onSubmit}
       className="mt-2 overflow-hidden rounded-2xl"
-      style={{ background: 'rgba(0,87,184,0.04)', border: '1px solid rgba(0,87,184,0.2)' }}>
+      style={{ background: 'var(--k-tint)', border: '1px solid var(--k-blue-line)' }}>
       <div className="flex items-center justify-between px-4 py-3"
-        style={{ borderBottom: '1px solid rgba(255,255,255,0.05)' }}>
-        <span className="text-xs font-bold" style={{ color: '#0057b8' }}>New lesson</span>
-        <button type="button" onClick={onClose}
-          className="flex h-6 w-6 items-center justify-center rounded-lg transition-colors hover:bg-white/[0.08]"
-          style={{ color: 'rgba(255,255,255,0.4)' }}>
-          <X size={13} />
-        </button>
+        style={{ borderBottom: '1px solid var(--k-line)' }}>
+        <span className="text-xs font-bold" style={{ color: 'var(--k-link)' }}>New lesson</span>
+        <KIconButton label="Close" onClick={onClose}><X size={16} /></KIconButton>
       </div>
       <div className="space-y-4 p-4">
         <FormField label="Lesson title">
@@ -273,28 +191,16 @@ function AddLessonForm({ courseId, sectionId, onClose }: { courseId: string; sec
           </FormField>
         )}
         <div className="flex items-center justify-between rounded-xl px-4 py-3"
-          style={{ background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.07)' }}>
+          style={{ background: 'var(--k-card)', border: '1px solid var(--k-line)' }}>
           <div>
-            <p className="text-xs font-semibold text-white">Free preview</p>
-            <p className="text-[10px]" style={{ color: 'rgba(255,255,255,0.35)' }}>Allow non-enrolled users to preview</p>
+            <p className="text-xs font-semibold text-k-ink">Free preview</p>
+            <p className="text-xs" style={{ color: 'var(--k-mute)' }}>Allow non-enrolled users to preview</p>
           </div>
-          <button type="button" onClick={() => setIsFree(v => !v)}
-            className="relative h-5 w-9 rounded-full transition-colors shrink-0"
-            style={{ background: isFree ? '#0057b8' : 'rgba(255,255,255,0.12)' }}>
-            <span className="absolute top-0.5 h-4 w-4 rounded-full bg-white shadow transition-transform"
-              style={{ left: isFree ? '18px' : '2px' }} />
-          </button>
+          <KSwitch checked={isFree} onChange={setIsFree} label="Free preview" />
         </div>
         <div className="flex items-center justify-end gap-2 pt-1">
-          <button type="button" onClick={onClose}
-            className="rounded-xl px-4 py-2 text-xs font-semibold transition-colors hover:bg-white/[0.06]"
-            style={{ color: 'rgba(255,255,255,0.5)' }}>Cancel</button>
-          <button type="submit" disabled={!title.trim() || createLesson.isPending}
-            className="flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-bold text-white disabled:opacity-50"
-            style={{ background: 'linear-gradient(135deg,#0057b8,#003d80)', boxShadow: '0 4px 12px rgba(0,87,184,0.25)' }}>
-            {createLesson.isPending ? <Spinner size={11} /> : <Check size={11} />}
-            Add lesson
-          </button>
+          <KButton onClick={onClose}>Cancel</KButton>
+          <KButton type="submit" tone="main" busy={createLesson.isPending} disabled={!title.trim()}>Add lesson</KButton>
         </div>
       </div>
     </motion.form>
@@ -326,15 +232,11 @@ function LessonEditForm({
       initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }}
       onSubmit={submit}
       className="overflow-hidden rounded-2xl"
-      style={{ background: 'rgba(96,165,250,0.04)', border: '1px solid rgba(96,165,250,0.2)' }}>
+      style={{ background: 'var(--k-tint)', border: '1px solid var(--k-blue-line)' }}>
       <div className="flex items-center justify-between px-4 py-3"
-        style={{ borderBottom: '1px solid rgba(255,255,255,0.05)' }}>
-        <span className="text-xs font-bold" style={{ color: '#60A5FA' }}>Edit lesson</span>
-        <button type="button" onClick={onCancel}
-          className="flex h-6 w-6 items-center justify-center rounded-lg transition-colors hover:bg-white/[0.08]"
-          style={{ color: 'rgba(255,255,255,0.4)' }}>
-          <X size={13} />
-        </button>
+        style={{ borderBottom: '1px solid var(--k-line)' }}>
+        <span className="text-xs font-bold" style={{ color: 'var(--k-link)' }}>Edit lesson</span>
+        <KIconButton label="Close" onClick={onCancel}><X size={16} /></KIconButton>
       </div>
       <div className="space-y-4 p-4">
         <FormField label="Lesson title">
@@ -363,28 +265,16 @@ function LessonEditForm({
           </FormField>
         )}
         <div className="flex items-center justify-between rounded-xl px-4 py-3"
-          style={{ background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.07)' }}>
+          style={{ background: 'var(--k-card)', border: '1px solid var(--k-line)' }}>
           <div>
-            <p className="text-xs font-semibold text-white">Free preview</p>
-            <p className="text-[10px]" style={{ color: 'rgba(255,255,255,0.35)' }}>Allow non-enrolled users to preview</p>
+            <p className="text-xs font-semibold text-k-ink">Free preview</p>
+            <p className="text-xs" style={{ color: 'var(--k-mute)' }}>Allow non-enrolled users to preview</p>
           </div>
-          <button type="button" onClick={() => setIsFree(v => !v)}
-            className="relative h-5 w-9 rounded-full transition-colors shrink-0"
-            style={{ background: isFree ? '#0057b8' : 'rgba(255,255,255,0.12)' }}>
-            <span className="absolute top-0.5 h-4 w-4 rounded-full bg-white shadow transition-transform"
-              style={{ left: isFree ? '18px' : '2px' }} />
-          </button>
+          <KSwitch checked={isFree} onChange={setIsFree} label="Free preview" />
         </div>
         <div className="flex items-center justify-end gap-2 pt-1">
-          <button type="button" onClick={onCancel}
-            className="rounded-xl px-4 py-2 text-xs font-semibold transition-colors hover:bg-white/[0.06]"
-            style={{ color: 'rgba(255,255,255,0.5)' }}>Cancel</button>
-          <button type="submit" disabled={pending}
-            className="flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-bold text-white disabled:opacity-50"
-            style={{ background: 'linear-gradient(135deg,#3B82F6,#60A5FA)', boxShadow: '0 4px 12px rgba(59,130,246,0.25)' }}>
-            {pending ? <Spinner size={11} /> : <Check size={11} />}
-            Save changes
-          </button>
+          <KButton onClick={onCancel}>Cancel</KButton>
+          <KButton type="submit" tone="main" busy={pending} disabled={pending}>Save changes</KButton>
         </div>
       </div>
     </motion.form>
@@ -403,17 +293,16 @@ function LessonRow({
   const toast        = useToast()
   const [editing,        setEditing]        = useState(false)
   const [editingContent, setEditingContent] = useState(false)
-  const [confirmDelete,  setConfirmDelete]  = useState(false)
   const meta = TYPE_META[lesson.type]
   const Icon = meta.Icon
 
   const onDelete = async () => {
+    if (!await ask(`Delete the lesson "${lesson.title}"? This cannot be undone.`, 'Delete')) return
     try {
       await deleteLesson.mutateAsync(lesson.id)
       toast.success('Lesson deleted')
     } catch (err: any) {
       toast.error('Could not delete', err?.response?.data?.error?.message)
-      setConfirmDelete(false)
     }
   }
 
@@ -440,23 +329,14 @@ function LessonRow({
   return (
     <motion.div layout initial={{ opacity: 0, x: -6 }} animate={{ opacity: 1, x: 0 }}
       className="group flex items-center gap-3 rounded-xl px-3 py-2.5 transition-all"
-      style={{ background: 'rgba(255,255,255,0.025)' }}
-      onMouseEnter={e => { e.currentTarget.style.background = 'rgba(255,255,255,0.04)' }}
-      onMouseLeave={e => { e.currentTarget.style.background = 'rgba(255,255,255,0.025)' }}>
+      style={{ background: 'var(--k-card)' }}
+      onMouseEnter={e => { e.currentTarget.style.background = 'var(--k-raise)' }}
+      onMouseLeave={e => { e.currentTarget.style.background = 'var(--k-card)' }}>
 
       {/* Reorder */}
-      <div className="flex shrink-0 flex-col items-center gap-px opacity-0 group-hover:opacity-100 transition-opacity">
-        <button onClick={onMoveUp} disabled={index === 0}
-          className="flex h-3.5 w-3.5 items-center justify-center rounded disabled:opacity-20"
-          style={{ color: 'rgba(255,255,255,0.4)' }}>
-          <ChevronUp size={10} />
-        </button>
-        <GripVertical size={10} style={{ color: 'rgba(255,255,255,0.2)' }} />
-        <button onClick={onMoveDown} disabled={index >= total - 1}
-          className="flex h-3.5 w-3.5 items-center justify-center rounded disabled:opacity-20"
-          style={{ color: 'rgba(255,255,255,0.4)' }}>
-          <ChevronDown size={10} />
-        </button>
+      <div className="flex shrink-0 max-md:hidden">
+        <KIconButton label={`Move ${lesson.title} up`} disabled={index === 0} onClick={onMoveUp}><ChevronUp size={15} /></KIconButton>
+        <KIconButton label={`Move ${lesson.title} down`} disabled={index >= total - 1} onClick={onMoveDown}><ChevronDown size={15} /></KIconButton>
       </div>
 
       {/* Type icon */}
@@ -467,65 +347,37 @@ function LessonRow({
 
       {/* Info */}
       <div className="min-w-0 flex-1">
-        <p className="truncate text-sm font-medium text-white">{lesson.title}</p>
+        <p className="truncate text-sm font-medium text-k-ink">{lesson.title}</p>
         <div className="mt-0.5 flex flex-wrap items-center gap-2">
-          <span className="text-[10px] font-semibold rounded-md px-1.5 py-0.5"
+          <span className="text-xs font-semibold rounded-md px-1.5 py-0.5"
             style={{ background: meta.bg, color: meta.color }}>{meta.label}</span>
           {lesson.durationMins > 0 && (
-            <span className="flex items-center gap-1 text-[10px]" style={{ color: 'rgba(255,255,255,0.35)' }}>
-              <Clock size={9} />{fmt(lesson.durationMins)}
+            <span className="flex items-center gap-1 text-xs" style={{ color: 'var(--k-mute)' }}>
+              <Clock size={13} />{fmt(lesson.durationMins)}
             </span>
           )}
           {lesson.isFree ? (
-            <span className="flex items-center gap-1 text-[10px] font-semibold" style={{ color: '#4ADE80' }}>
-              <Eye size={9} />Free preview
+            <span className="flex items-center gap-1 text-xs font-semibold" style={{ color: 'var(--k-green)' }}>
+              <Eye size={13} />Free preview
             </span>
           ) : (
-            <span className="flex items-center gap-1 text-[10px]" style={{ color: 'rgba(255,255,255,0.28)' }}>
-              <Lock size={9} />Members only
+            <span className="flex items-center gap-1 text-xs" style={{ color: 'var(--k-mute)' }}>
+              <Lock size={13} />Members only
             </span>
           )}
         </div>
       </div>
 
-      {/* Actions */}
-      <div className="flex shrink-0 items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
-        {(lesson.type === 'quiz' || lesson.type === 'assignment') && (
-          <button onClick={() => setEditingContent(true)}
-            className="rounded-lg px-2.5 py-1 text-[10px] font-semibold transition-colors hover:opacity-80"
-            style={{ background: meta.bg, color: meta.color, border: `1px solid ${meta.border}` }}>
-            Edit {lesson.type}
-          </button>
-        )}
-        <button onClick={() => setEditing(true)}
-          className="flex h-7 w-7 items-center justify-center rounded-lg transition-colors hover:bg-white/[0.08]"
-          style={{ color: 'rgba(255,255,255,0.4)' }} title="Edit lesson">
-          <Edit2 size={12} />
-        </button>
-        <AnimatePresence mode="wait">
-          {!confirmDelete ? (
-            <motion.button key="d" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
-              onClick={() => setConfirmDelete(true)}
-              className="flex h-7 w-7 items-center justify-center rounded-lg transition-colors hover:bg-red-500/10"
-              style={{ color: 'rgba(248,113,113,0.6)' }} title="Delete">
-              <Trash2 size={12} />
-            </motion.button>
-          ) : (
-            <motion.div key="dc" initial={{ opacity: 0, scale: 0.9 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0 }}
-              className="flex items-center gap-1">
-              <button onClick={onDelete} disabled={deleteLesson.isPending}
-                className="rounded-lg px-2 py-0.5 text-[10px] font-bold text-white disabled:opacity-50"
-                style={{ background: '#EF4444' }}>
-                {deleteLesson.isPending ? '…' : 'Delete'}
-              </button>
-              <button onClick={() => setConfirmDelete(false)}
-                className="flex h-5 w-5 items-center justify-center rounded"
-                style={{ color: 'rgba(255,255,255,0.4)' }}>
-                <X size={10} />
-              </button>
-            </motion.div>
-          )}
-        </AnimatePresence>
+      {/* Actions: always drawn, a phone has no hover to reveal them */}
+      <div className="flex shrink-0 items-center gap-1">
+        {(lesson.type === 'quiz' || lesson.type === 'assignment') && <KButton small onClick={() => setEditingContent(true)} className="max-md:hidden">Edit {lesson.type}</KButton>}
+        <KIconButton label={`Edit ${lesson.title}`} onClick={() => setEditing(true)}><Edit2 size={15} /></KIconButton>
+        <KMenu label={`More actions for ${lesson.title}`} items={[
+          (lesson.type === 'quiz' || lesson.type === 'assignment') && { label: `Edit ${lesson.type}`, icon: <Edit2 size={16} />, onSelect: () => setEditingContent(true) },
+          { label: 'Move up', icon: <ChevronUp size={16} />, disabled: index === 0, onSelect: onMoveUp },
+          { label: 'Move down', icon: <ChevronDown size={16} />, disabled: index >= total - 1, onSelect: onMoveDown },
+          { label: 'Delete', icon: <Trash2 size={16} />, danger: true, disabled: deleteLesson.isPending, onSelect: () => void onDelete() },
+        ]} />
       </div>
     </motion.div>
   )
@@ -550,17 +402,16 @@ function ModuleCard({
   const toast          = useToast()
   const [expanded,      setExpanded]      = useState(false)
   const [addingLesson,  setAddingLesson]  = useState(false)
-  const [confirmDelete, setConfirmDelete] = useState(false)
 
   const totalDuration = lessons.reduce((acc, l) => acc + (l.durationMins ?? 0), 0)
 
   const onDelete = async () => {
+    if (!await ask(`Delete the module "${section.title}"? This cannot be undone.`, 'Delete')) return
     try {
       await deleteSection.mutateAsync(section.id)
       toast.success('Module deleted')
     } catch (err: any) {
       toast.error('Could not delete', err?.response?.data?.error?.message)
-      setConfirmDelete(false)
     }
   }
 
@@ -587,106 +438,57 @@ function ModuleCard({
       exit={{ opacity: 0, y: -6, scale: 0.98 }}
       transition={{ type: 'spring', stiffness: 300, damping: 28 }}
       className="overflow-hidden rounded-2xl"
-      style={{ background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.08)' }}>
+      style={{ background: 'var(--k-card)', border: '1px solid var(--k-line)' }}>
 
       {/* ── Card top ── */}
-      <div className="flex items-start gap-4 p-5">
+      <div className="flex items-start gap-2 p-3 sm:gap-4 sm:p-5">
 
         {/* Reorder column */}
         <div className="flex shrink-0 flex-col items-center gap-1 pt-0.5">
-          <button onClick={onMoveUp} disabled={index === 0}
-            className="flex h-6 w-6 items-center justify-center rounded-lg transition-all hover:bg-white/[0.08] disabled:opacity-20"
-            style={{ color: 'rgba(255,255,255,0.4)' }}>
-            <ChevronUp size={13} />
-          </button>
+          <KIconButton label={`Move ${section.title} up`} disabled={index === 0} onClick={onMoveUp}><ChevronUp size={16} /></KIconButton>
           <span className="flex h-8 w-8 items-center justify-center rounded-xl text-xs font-bold"
-            style={{ background: 'rgba(0,87,184,0.15)', color: '#0057b8', border: '1px solid rgba(0,87,184,0.25)' }}>
+            style={{ background: 'var(--k-tint)', color: 'var(--k-link)', border: '1px solid var(--k-blue-line)' }}>
             {numBadge}
           </span>
-          <button onClick={onMoveDown} disabled={index >= total - 1}
-            className="flex h-6 w-6 items-center justify-center rounded-lg transition-all hover:bg-white/[0.08] disabled:opacity-20"
-            style={{ color: 'rgba(255,255,255,0.4)' }}>
-            <ChevronDown size={13} />
-          </button>
+          <KIconButton label={`Move ${section.title} down`} disabled={index >= total - 1} onClick={onMoveDown}><ChevronDown size={16} /></KIconButton>
         </div>
 
         {/* Content */}
         <div className="min-w-0 flex-1">
-          <p className="text-base font-bold text-white leading-tight">{section.title}</p>
+          <p className="text-base font-bold text-k-ink leading-tight">{section.title}</p>
           {section.description ? (
-            <p className="mt-1 text-xs leading-relaxed" style={{ color: 'rgba(255,255,255,0.45)' }}>
+            <p className="mt-1 text-xs leading-relaxed" style={{ color: 'var(--k-mute)' }}>
               {section.description}
             </p>
           ) : (
-            <p className="mt-1 text-xs italic" style={{ color: 'rgba(255,255,255,0.2)' }}>No description</p>
+            <p className="mt-1 text-xs italic" style={{ color: 'var(--k-mute)' }}>No description</p>
           )}
 
           {/* Stats row */}
           <div className="mt-3 flex flex-wrap items-center gap-3">
-            <span className="flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-[11px] font-semibold"
-              style={{ background: 'rgba(255,255,255,0.05)', color: 'rgba(255,255,255,0.5)' }}>
-              <Zap size={10} />
+            <span className="flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-semibold"
+              style={{ background: 'var(--k-raise)', color: 'var(--k-mute)' }}>
+              <Zap size={13} />
               {lessons.length} {lessons.length === 1 ? 'lesson' : 'lessons'}
             </span>
             {totalDuration > 0 && (
-              <span className="flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-[11px] font-semibold"
-                style={{ background: 'rgba(255,255,255,0.05)', color: 'rgba(255,255,255,0.5)' }}>
-                <Clock size={10} />{fmt(totalDuration)}
+              <span className="flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-semibold"
+                style={{ background: 'var(--k-raise)', color: 'var(--k-mute)' }}>
+                <Clock size={13} />{fmt(totalDuration)}
               </span>
             )}
 
             {/* Manage Lessons button */}
-            <button
-              onClick={() => { setExpanded(v => !v); setAddingLesson(false) }}
-              className="flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-[11px] font-semibold transition-all"
-              style={{
-                background: expanded ? 'rgba(0,87,184,0.12)' : 'rgba(255,255,255,0.05)',
-                color: expanded ? '#0057b8' : 'rgba(255,255,255,0.5)',
-                border: expanded ? '1px solid rgba(0,87,184,0.25)' : '1px solid transparent',
-              }}>
-              <BookOpen size={10} />
-              {expanded ? 'Hide lessons' : 'Manage lessons'}
-              <motion.span animate={{ rotate: expanded ? 180 : 0 }} transition={{ duration: 0.2 }}>
-                <ChevronDown size={10} />
-              </motion.span>
-            </button>
+            <KButton small aria-expanded={expanded} onClick={() => { setExpanded(v => !v); setAddingLesson(false) }}>
+              {expanded ? 'Hide lessons' : 'Manage lessons'}<ChevronDown size={14} className={expanded ? 'rotate-180' : undefined} />
+            </KButton>
           </div>
         </div>
 
         {/* Action buttons */}
         <div className="flex shrink-0 items-center gap-1">
-          <button onClick={onEdit}
-            className="flex h-8 w-8 items-center justify-center rounded-xl transition-colors hover:bg-white/[0.08]"
-            style={{ color: 'rgba(255,255,255,0.4)' }} title="Edit module">
-            <Edit2 size={13} />
-          </button>
-
-          <AnimatePresence mode="wait">
-            {!confirmDelete ? (
-              <motion.button key="del" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
-                onClick={() => setConfirmDelete(true)}
-                className="flex h-8 w-8 items-center justify-center rounded-xl transition-colors hover:bg-red-500/10"
-                style={{ color: 'rgba(248,113,113,0.6)' }} title="Delete module">
-                <Trash2 size={13} />
-              </motion.button>
-            ) : (
-              <motion.div key="confirm" initial={{ opacity: 0, scale: 0.9 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0 }}
-                className="flex items-center gap-1.5 rounded-xl px-2.5 py-1.5"
-                style={{ background: 'rgba(239,68,68,0.08)', border: '1px solid rgba(239,68,68,0.2)' }}>
-                <span className="text-[10px] font-semibold" style={{ color: '#FCA5A5' }}>Delete?</span>
-                <button onClick={onDelete} disabled={deleteSection.isPending}
-                  className="rounded-lg px-2 py-0.5 text-[10px] font-bold text-white disabled:opacity-50"
-                  style={{ background: '#EF4444' }}>
-                  {deleteSection.isPending ? '…' : 'Yes'}
-                </button>
-                <button onClick={() => setConfirmDelete(false)}
-                  className="flex h-5 w-5 items-center justify-center rounded"
-                  style={{ color: 'rgba(255,255,255,0.4)' }}>
-                  <X size={10} />
-                </button>
-              </motion.div>
-            )}
-          </AnimatePresence>
+          <KIconButton label={`Edit ${section.title}`} onClick={onEdit}><Edit2 size={15} /></KIconButton>
+          <KIconButton label={`Delete ${section.title}`} disabled={deleteSection.isPending} onClick={() => void onDelete()}><Trash2 size={15} className="text-k-red" /></KIconButton>
         </div>
       </div>
 
@@ -700,18 +502,18 @@ function ModuleCard({
             transition={{ duration: 0.22, ease: 'easeInOut' }}
             className="overflow-hidden">
             <div className="p-4 pt-0 space-y-1.5"
-              style={{ borderTop: '1px solid rgba(255,255,255,0.06)' }}>
+              style={{ borderTop: '1px solid var(--k-line)' }}>
 
               {/* Lessons list */}
               {lessons.length === 0 && !addingLesson && (
                 <div className="flex flex-col items-center justify-center py-6 rounded-xl mt-3"
-                  style={{ background: 'rgba(255,255,255,0.02)', border: '1px dashed rgba(255,255,255,0.08)' }}>
-                  <p className="mb-1 text-xs font-medium" style={{ color: 'rgba(255,255,255,0.35)' }}>
+                  style={{ background: 'var(--k-card)', border: '1px dashed var(--k-line)' }}>
+                  <p className="mb-1 text-xs font-medium" style={{ color: 'var(--k-mute)' }}>
                     No lessons in this module yet
                   </p>
                   <button onClick={() => setAddingLesson(true)}
                     className="mt-2 flex items-center gap-1.5 text-xs font-semibold transition-opacity hover:opacity-70"
-                    style={{ color: '#0057b8' }}>
+                    style={{ color: 'var(--k-link)' }}>
                     <Plus size={11} />Add first lesson
                   </button>
                 </div>
@@ -743,7 +545,7 @@ function ModuleCard({
                     whileHover={{ x: 2 }}
                     onClick={() => setAddingLesson(true)}
                     className="flex items-center gap-2 rounded-xl px-3 py-2.5 text-xs font-semibold transition-colors w-full mt-2"
-                    style={{ color: '#0057b8', background: 'rgba(0,87,184,0.04)', border: '1px dashed rgba(0,87,184,0.2)' }}>
+                    style={{ color: 'var(--k-link)', background: 'var(--k-tint)', border: '1px dashed var(--k-blue-line)' }}>
                     <Plus size={12} />Add lesson
                   </motion.button>
                 )}
@@ -826,7 +628,9 @@ export function ModulesSection({ courseId }: { courseId: string }) {
   return (
     <>
       {/* Add/Edit Module Modal */}
+      {/* Keyed: the fields are filled when it mounts, so each module needs its own. */}
       <ModuleModal
+        key={editTarget?.id ?? 'new'}
         open={showModal || !!editTarget}
         onClose={() => { setShowModal(false); setEditTarget(null) }}
         initial={editTarget ? { title: editTarget.title, description: editTarget.description ?? '' } : undefined}
@@ -834,22 +638,22 @@ export function ModulesSection({ courseId }: { courseId: string }) {
         saving={saving}
       />
 
-      <div className="mt-8 overflow-hidden rounded-3xl"
-        style={{ background: 'rgba(255,255,255,0.02)', border: '1px solid rgba(255,255,255,0.07)' }}>
+      <div className="mt-8 overflow-hidden rounded-[14px]"
+        style={{ background: 'var(--k-card)', border: '1px solid var(--k-line)' }}>
 
         {/* ── Header ── */}
-        <div className="flex items-center justify-between px-6 py-5"
-          style={{ borderBottom: '1px solid rgba(255,255,255,0.06)' }}>
+        <div className="flex items-center justify-between gap-3 px-4 py-4 sm:px-6"
+          style={{ borderBottom: '1px solid var(--k-line)' }}>
           <div className="flex items-center gap-3">
             <div className="flex h-9 w-9 items-center justify-center rounded-xl"
-              style={{ background: 'rgba(0,87,184,0.15)', border: '1px solid rgba(0,87,184,0.2)' }}>
-              <Layers size={16} style={{ color: '#0057b8' }} />
+              style={{ background: 'var(--k-tint)', border: '1px solid var(--k-blue-line)' }}>
+              <Layers size={16} style={{ color: 'var(--k-link)' }} />
             </div>
             <div>
-              <h2 className="text-base font-bold text-white" style={{ fontFamily: 'Bricolage Grotesque, sans-serif' }}>
+              <h2 className="text-base font-bold text-k-ink" style={{ }}>
                 Modules
               </h2>
-              <p className="text-xs" style={{ color: 'rgba(255,255,255,0.35)' }}>
+              <p className="text-xs" style={{ color: 'var(--k-mute)' }}>
                 Build your course structure
               </p>
             </div>
@@ -858,52 +662,46 @@ export function ModulesSection({ courseId }: { courseId: string }) {
           <div className="flex items-center gap-4">
             {/* Stats */}
             <div className="hidden items-center gap-2 sm:flex">
-              <span className="flex items-center gap-1.5 rounded-full px-3 py-1 text-[11px] font-semibold"
-                style={{ background: 'rgba(255,255,255,0.05)', color: 'rgba(255,255,255,0.5)' }}>
-                <Layers size={10} />{grouped.length} {grouped.length === 1 ? 'module' : 'modules'}
+              <span className="flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold"
+                style={{ background: 'var(--k-raise)', color: 'var(--k-mute)' }}>
+                <Layers size={13} />{grouped.length} {grouped.length === 1 ? 'module' : 'modules'}
               </span>
-              <span className="flex items-center gap-1.5 rounded-full px-3 py-1 text-[11px] font-semibold"
-                style={{ background: 'rgba(255,255,255,0.05)', color: 'rgba(255,255,255,0.5)' }}>
-                <Zap size={10} />{totalLessons} lessons
+              <span className="flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold"
+                style={{ background: 'var(--k-raise)', color: 'var(--k-mute)' }}>
+                <Zap size={13} />{totalLessons} lessons
               </span>
               {totalDuration > 0 && (
-                <span className="flex items-center gap-1.5 rounded-full px-3 py-1 text-[11px] font-semibold"
-                  style={{ background: 'rgba(255,255,255,0.05)', color: 'rgba(255,255,255,0.5)' }}>
-                  <Clock size={10} />{fmt(totalDuration)}
+                <span className="flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold"
+                  style={{ background: 'var(--k-raise)', color: 'var(--k-mute)' }}>
+                  <Clock size={13} />{fmt(totalDuration)}
                 </span>
               )}
             </div>
 
-            <motion.button
-              whileHover={{ scale: 1.02 }} whileTap={{ scale: 0.97 }}
-              onClick={() => setShowModal(true)}
-              className="flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-bold text-white"
-              style={{ background: 'linear-gradient(135deg,#0057b8,#003d80)', boxShadow: '0 4px 12px rgba(0,87,184,0.3)' }}>
-              <Plus size={13} />Add Module
-            </motion.button>
+            <KButton tone="main" icon={<Plus size={16} />} onClick={() => setShowModal(true)}>Add module</KButton>
           </div>
         </div>
 
         {/* ── Content ── */}
-        <div className="p-5">
+        <div className="p-3 sm:p-5">
           {isLoading ? (
             /* Skeleton */
             <div className="space-y-4">
               {[1, 2].map(i => (
                 <div key={i} className="animate-pulse rounded-2xl p-5"
-                  style={{ background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.06)' }}>
+                  style={{ background: 'var(--k-card)', border: '1px solid var(--k-line)' }}>
                   <div className="flex gap-4">
                     <div className="flex flex-col items-center gap-1">
-                      <div className="h-6 w-6 rounded-lg" style={{ background: 'rgba(255,255,255,0.06)' }} />
-                      <div className="h-8 w-8 rounded-xl" style={{ background: 'rgba(255,255,255,0.08)' }} />
-                      <div className="h-6 w-6 rounded-lg" style={{ background: 'rgba(255,255,255,0.06)' }} />
+                      <div className="h-6 w-6 rounded-lg" style={{ background: 'var(--k-raise)' }} />
+                      <div className="h-8 w-8 rounded-xl" style={{ background: 'var(--k-raise)' }} />
+                      <div className="h-6 w-6 rounded-lg" style={{ background: 'var(--k-raise)' }} />
                     </div>
                     <div className="flex-1 space-y-2">
-                      <div className="h-4 w-48 rounded-lg" style={{ background: 'rgba(255,255,255,0.07)' }} />
-                      <div className="h-3 w-72 rounded-lg" style={{ background: 'rgba(255,255,255,0.05)' }} />
+                      <div className="h-4 w-48 rounded-lg" style={{ background: 'var(--k-raise)' }} />
+                      <div className="h-3 w-72 rounded-lg" style={{ background: 'var(--k-raise)' }} />
                       <div className="mt-3 flex gap-2">
-                        <div className="h-6 w-20 rounded-lg" style={{ background: 'rgba(255,255,255,0.05)' }} />
-                        <div className="h-6 w-28 rounded-lg" style={{ background: 'rgba(255,255,255,0.05)' }} />
+                        <div className="h-6 w-20 rounded-lg" style={{ background: 'var(--k-raise)' }} />
+                        <div className="h-6 w-28 rounded-lg" style={{ background: 'var(--k-raise)' }} />
                       </div>
                     </div>
                   </div>
@@ -914,18 +712,18 @@ export function ModulesSection({ courseId }: { courseId: string }) {
             /* Empty state */
             <div className="flex flex-col items-center justify-center py-16">
               <div className="mb-4 flex h-16 w-16 items-center justify-center rounded-2xl"
-                style={{ background: 'rgba(0,87,184,0.1)', border: '1px solid rgba(0,87,184,0.15)' }}>
-                <Layers size={26} style={{ color: 'rgba(0,87,184,0.7)' }} />
+                style={{ background: 'var(--k-tint)', border: '1px solid var(--k-blue-line)' }}>
+                <Layers size={26} style={{ color: 'var(--k-link)' }} />
               </div>
-              <p className="mb-1 text-sm font-semibold text-white">No modules yet</p>
-              <p className="mb-5 text-xs text-center" style={{ color: 'rgba(255,255,255,0.35)' }}>
+              <p className="mb-1 text-sm font-semibold text-k-ink">No modules yet</p>
+              <p className="mb-5 text-xs text-center" style={{ color: 'var(--k-mute)' }}>
                 Add your first module to start building<br />your course curriculum
               </p>
               <motion.button
                 whileHover={{ scale: 1.03 }} whileTap={{ scale: 0.97 }}
                 onClick={() => setShowModal(true)}
                 className="flex items-center gap-2 rounded-xl px-5 py-2.5 text-sm font-bold text-white"
-                style={{ background: 'linear-gradient(135deg,#0057b8,#003d80)', boxShadow: '0 4px 14px rgba(0,87,184,0.3)' }}>
+                style={{ background: 'var(--k-blue)', boxShadow: 'none' }}>
                 <Plus size={14} />Add first module
               </motion.button>
             </div>

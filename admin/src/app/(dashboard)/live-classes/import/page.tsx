@@ -4,11 +4,10 @@
    would create, choose what to keep, then import. Nothing is written until
    "Import"; every import can be undone. Backend: classImport.service.ts */
 import { useCallback, useEffect, useRef, useState } from 'react'
-import Link from 'next/link'
 import readXlsxFile from 'read-excel-file/browser'
 import { useQueryClient } from '@tanstack/react-query'
 import {
-  ArrowLeft, FileSpreadsheet, Upload, Download, CheckCircle2, AlertTriangle, XCircle,
+  FileSpreadsheet, Upload, Download, CheckCircle2, AlertTriangle,
   Video, Monitor, Building2, RotateCcw, Undo2, Loader2, CalendarDays, Users,
 } from 'lucide-react'
 import { useCourses } from '@/lib/api/courses'
@@ -19,28 +18,26 @@ import {
   usePreviewImport, useStartImport, useImportJob, useImportJobs, useResumeImport, useUndoImport, importKeys,
   type ImportSettings, type PreviewResult, type PreviewRow, type RowOverride, type ImportPlatform,
 } from '@/lib/api/classImport'
-import { Button } from '@/components/ui/button'
 import Spinner from '@/components/ui/Spinner'
 import { useToast } from '@/store/ui.store'
+import { DataGrid, KButton, KField, KInput, KNotice, KPageHeader, KSegment, KSelect, KStatus, ask, type GridColumn, type KTone } from '@/components/kit'
+import { BackLink, LinkButton } from '@/components/courses/LinkButton'
+import { getActiveTimeZone, isoToDatetimeLocal } from '@/lib/timezone'
 
 /* ── look ─────────────────────────────────────────────── */
-const card   = { background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.07)' } as const
-const input  = 'w-full rounded-lg px-3 py-2 text-sm text-white outline-none'
-const inputS = { background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(255,255,255,0.1)' } as const
-const label  = 'block text-xs font-semibold mb-1.5'
-const labelS = { color: 'rgba(255,255,255,0.55)' } as const
-const muted  = { color: 'rgba(255,255,255,0.45)' } as const
+const BOX = 'min-w-0 rounded-[14px] border border-k-line bg-k-card p-5'
+const PICK = 'h-9 max-w-[240px] rounded-[10px] border border-k-line bg-k-card px-2 text-[13px]'
 
-const STATUS = {
-  ready:   { c: '#34D399', bg: 'rgba(52,211,153,0.12)',  Icon: CheckCircle2,  t: 'Ready' },
-  warning: { c: '#FBBF24', bg: 'rgba(251,191,36,0.12)',  Icon: AlertTriangle, t: 'Check' },
-  error:   { c: '#F87171', bg: 'rgba(248,113,113,0.12)', Icon: XCircle,       t: 'Blocked' },
-} as const
+const STATUS: Record<PreviewRow['status'], { tone: KTone; t: string }> = {
+  ready:   { tone: 'green', t: 'Ready' },
+  warning: { tone: 'amber', t: 'Check' },
+  error:   { tone: 'red',   t: 'Blocked' },
+}
 const OCC = {
-  new:      { c: '#93C5FD', bg: 'rgba(59,130,246,0.14)' },
-  exists:   { c: 'rgba(255,255,255,0.4)', bg: 'rgba(255,255,255,0.05)' },
-  conflict: { c: '#FBBF24', bg: 'rgba(251,191,36,0.12)' },
-  past:     { c: 'rgba(255,255,255,0.3)', bg: 'rgba(255,255,255,0.03)' },
+  new:      { c: 'var(--k-link)', bg: 'var(--k-tint)' },
+  exists:   { c: 'var(--k-mute)', bg: 'var(--k-raise)' },
+  conflict: { c: 'var(--k-amber)', bg: 'var(--k-amber-bg)' },
+  past:     { c: 'var(--k-mute)', bg: 'var(--k-card)' },
 } as const
 
 /* "MALAYALAM BATCH" means Malayalam, in any case. A label that names exactly one
@@ -84,7 +81,7 @@ async function readWorkbook(file: File): Promise<{ sheet: string; rows: SheetRow
   const rows = body
     .filter(r => r.some(c => c != null && String(c).trim() !== ''))
     .map(r => Object.fromEntries(headers.map((h, i) => [h, cellText(r[i], h).slice(0, 500)]).filter(([h]) => h)) as SheetRow)
-  if (rows.length > 500) throw new Error(`That sheet has ${rows.length} rows — import at most 500 at a time.`)
+  if (rows.length > 500) throw new Error(`That sheet has ${rows.length} rows. Import at most 500 at a time.`)
   return { sheet: chosen.sheet, rows }
 }
 
@@ -110,7 +107,7 @@ export default function ImportTimetablePage() {
   const academyOf = new Map(orgs.map(o => [o.id, o.name]))
   const courseOption = (c: { title: string; organizationId?: string }) => {
     const academy = isSuper && c.organizationId ? academyOf.get(c.organizationId) : undefined
-    return academy ? `${c.title} · ${academy}` : c.title
+    return academy ? `${c.title}, ${academy}` : c.title
   }
   const preview = usePreviewImport()
   const start   = useStartImport()
@@ -194,7 +191,7 @@ export default function ImportTimetablePage() {
     if (!result) return
     const n = result.summary.classes
     const where = (result.summary.courses ?? 1) > 1 ? `${result.summary.courses} courses` : `"${courseLabel(result)}"`
-    if (!confirm(`Create ${n} classes in ${where}?\n\n${result.summary.meet} Google Meet · ${result.summary.inapp} in-app${result.summary.offline ? ` · ${result.summary.offline} in-person` : ''}\n${fmtKey(result.summary.firstDate)} → ${fmtKey(result.summary.lastDate)}\n\nYou can undo this import afterwards.`)) return
+    if (!await ask(`Create ${n} classes in ${where}?\n\n${result.summary.meet} Google Meet, ${result.summary.inapp} in-app${result.summary.offline ? `, ${result.summary.offline} in person` : ''}\n${fmtKey(result.summary.firstDate)} to ${fmtKey(result.summary.lastDate)}\n\nYou can undo this import afterwards.`, 'Create classes')) return
     try {
       const r = await start.mutateAsync(payload())
       setJobId(r.jobId)
@@ -208,20 +205,12 @@ export default function ImportTimetablePage() {
   const s = result?.summary
 
   return (
-    <div className="pb-20">
-      <Link href="/live-classes" className="mb-4 inline-flex items-center gap-1.5 text-sm" style={muted}>
-        <ArrowLeft className="h-4 w-4" /> Live Classes
-      </Link>
-      <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <h1 className="text-2xl font-bold text-white" style={{ fontFamily: 'Bricolage Grotesque, sans-serif' }}>Import timetable</h1>
-          <p className="mt-0.5 text-sm" style={muted}>Upload a weekly timetable, check every class it will create, then import. Nothing is saved until you press Import.</p>
-        </div>
-        <a href="/templates/live-class-import-template.xlsx" download
-          className="inline-flex items-center gap-1.5 self-start rounded-xl px-3 py-2 text-xs font-semibold"
-          style={{ background: 'rgba(255,255,255,0.06)', color: 'rgba(255,255,255,0.75)', border: '1px solid rgba(255,255,255,0.1)' }}>
-          <Download className="h-3.5 w-3.5" /> Download template
-        </a>
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-5 pb-10">
+      <div className="grid gap-1">
+        <BackLink href="/live-classes">Live classes</BackLink>
+        <KPageHeader title="Import timetable" note="Upload a weekly timetable, check every class it will create, then import. Nothing is saved until you press Import."><span className="flex flex-wrap items-center gap-2.5 max-sm:w-full">
+          <a href="/templates/live-class-import-template.xlsx" download className="inline-flex min-h-10 items-center gap-2 rounded-[10px] border border-k-line bg-k-card px-3.5 font-semibold hover:bg-k-raise"><Download size={16} aria-hidden />Download template</a>
+      </span></KPageHeader>
       </div>
 
       {jobId ? (
@@ -229,122 +218,75 @@ export default function ImportTimetablePage() {
       ) : (
         <>
           {/* ── 1 + 2: file and settings ───────────────── */}
-          <div className="grid gap-5 lg:grid-cols-[1fr_1.4fr]">
-            <section className="rounded-2xl p-5" style={card}>
-              <h2 className="mb-3 text-sm font-bold text-white">1 · Timetable file</h2>
+          <div className="grid grid-cols-[minmax(0,1fr)] gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]">
+            <section className={BOX}>
+              <h2 className="mb-3 text-base font-bold">1. Timetable file</h2>
               <button type="button" onClick={() => fileInput.current?.click()}
                 onDragOver={e => e.preventDefault()}
                 onDrop={e => { e.preventDefault(); void onFile(e.dataTransfer.files?.[0]) }}
-                className="flex w-full flex-col items-center justify-center gap-2 rounded-xl px-4 py-8 text-center transition-colors"
-                style={{ background: 'rgba(255,255,255,0.02)', border: '1.5px dashed rgba(255,255,255,0.15)' }}>
-                {file ? <FileSpreadsheet className="h-8 w-8" style={{ color: '#34D399' }} /> : <Upload className="h-8 w-8" style={muted} />}
-                <span className="text-sm font-semibold text-white">{file ? file.name : 'Choose or drop an .xlsx file'}</span>
-                <span className="text-xs" style={muted}>
-                  {file ? `${file.rows.length} sessions in sheet "${file.sheet}" · click to change` : 'One row per weekly session — see the template'}
+                className="flex w-full flex-col items-center justify-center gap-2 rounded-[14px] border-2 border-dashed border-k-line px-4 py-8 text-center transition-colors hover:border-k-link">
+                {file ? <FileSpreadsheet className="h-8 w-8 text-k-green" /> : <Upload className="h-8 w-8 text-k-mute" />}
+                <span className="font-semibold">{file ? file.name : 'Choose or drop an .xlsx file'}</span>
+                <span className="text-[13px] text-k-mute">
+                  {file ? `${file.rows.length} sessions in sheet "${file.sheet}". Click to change.` : 'One row per weekly session, as in the template'}
                 </span>
               </button>
               <input ref={fileInput} type="file" accept=".xlsx" className="hidden" onChange={e => { void onFile(e.target.files?.[0]); e.target.value = '' }} />
-              {readErr && <p className="mt-3 text-xs" style={{ color: '#F87171' }}>{readErr}</p>}
+              {readErr && <p role="alert" className="mt-3 text-k-red">{readErr}</p>}
             </section>
 
-            <section className="rounded-2xl p-5" style={card}>
-              <h2 className="mb-3 text-sm font-bold text-white">2 · Where and when</h2>
+            <section className={BOX}>
+              <h2 className="mb-3 text-base font-bold">2. Where and when</h2>
               <div className="grid gap-3 sm:grid-cols-2">
                 <div className="sm:col-span-2">
-                  <label className={label} style={labelS}>Course</label>
-                  <select className={input} style={inputS} value={settings.courseId}
-                    onChange={e => setSettings(s => ({ ...s, courseId: e.target.value }))}>
-                    <option value="" style={{ background: '#0D0F1A' }}>Select a course…</option>
-                    {(courses?.docs ?? []).map(c => <option key={c.id} value={c.id} style={{ background: '#0D0F1A' }}>{courseOption(c)}</option>)}
-                  </select>
-                  <p className="mt-1 text-[11px]" style={muted}>
+                  <KField label="Course"><KSelect value={settings.courseId} onChange={e => setSettings(s => ({ ...s, courseId: e.target.value }))}>
+                    <option value="">Select a course</option>
+                    {(courses?.docs ?? []).map(c => <option key={c.id} value={c.id}>{courseOption(c)}</option>)}
+                  </KSelect></KField>
+                  <p className="mt-1 text-[13px] text-k-mute">
                     Each row goes into the module its session code names (“MBT 4”, “IM 1”) or its module column gives. A module this course doesn&apos;t have is looked for in the academy&apos;s other courses of the same programme, and the row goes there.
                   </p>
                 </div>
-                <div>
-                  <label className={label} style={labelS}>First week starts</label>
-                  <input type="date" className={input} style={inputS} value={settings.startDate}
-                    onChange={e => setSettings(s => ({ ...s, startDate: e.target.value }))} />
-                </div>
-                <div>
-                  <label className={label} style={labelS}>Number of weeks</label>
-                  <input type="number" min={1} max={52} className={input} style={inputS} value={settings.weeks}
-                    onChange={e => setSettings(s => ({ ...s, weeks: Math.max(1, Math.min(52, Number(e.target.value) || 1)) }))} />
-                </div>
-                <div>
-                  <label className={label} style={labelS}>Seats per class</label>
-                  <input type="number" min={1} max={500} className={input} style={inputS} value={settings.capacity}
-                    onChange={e => setSettings(s => ({ ...s, capacity: Math.max(1, Number(e.target.value) || 1) }))} />
-                </div>
-                <div>
-                  <label className={label} style={labelS}>Language</label>
-                  <select className={input} style={inputS} value={settings.language}
-                    onChange={e => setSettings(s => ({ ...s, language: e.target.value }))}>
-                    {CLASS_LANGUAGES.map(l => <option key={l.value} value={l.value} style={{ background: '#0D0F1A' }}>{l.label}</option>)}
-                  </select>
-                </div>
-                <div>
-                  <label className={label} style={labelS}>Title label</label>
-                  <input className={input} style={inputS} placeholder="e.g. English batch" value={settings.titleLabel}
-                    onChange={e => { const v = e.target.value; setSettings(s => ({ ...s, titleLabel: v, language: languageNamedIn(v) ?? s.language })) }} />
-                </div>
-                <div>
-                  <label className={label} style={labelS}>Platform when the file doesn&apos;t say</label>
-                  <div className="flex gap-2">
-                    {([['inapp', 'In-app', Monitor], ['meet', 'Google Meet', Video]] as const).map(([v, t, I]) => (
-                      <button key={v} type="button" onClick={() => setSettings(s => ({ ...s, defaultPlatform: v }))}
-                        className="flex flex-1 items-center justify-center gap-1.5 rounded-lg px-2 py-2 text-xs font-semibold"
-                        style={settings.defaultPlatform === v
-                          ? { background: 'rgba(0,87,184,0.25)', color: '#fff', border: '1px solid rgba(77,155,255,0.5)' }
-                          : { ...inputS, color: 'rgba(255,255,255,0.55)' }}>
-                        <I className="h-3.5 w-3.5" />{t}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-                <div>
-                  <label className={label} style={labelS}>Location (Offline + Online)</label>
-                  <input className={input} style={inputS} placeholder="e.g. Dubai Campus" value={settings.location}
-                    onChange={e => setSettings(s => ({ ...s, location: e.target.value }))} />
-                </div>
-                <div>
-                  <label className={label} style={labelS}>Room (unless the file sets one)</label>
-                  <input className={input} style={inputS} placeholder="e.g. Room 1" value={settings.room}
-                    onChange={e => setSettings(s => ({ ...s, room: e.target.value }))} />
-                </div>
+                <KField label="First week starts"><KInput type="date" value={settings.startDate} onChange={e => setSettings(s => ({ ...s, startDate: e.target.value }))} /></KField>
+                <KField label="Number of weeks"><KInput type="number" min={1} max={52} value={settings.weeks} onChange={e => setSettings(s => ({ ...s, weeks: Math.max(1, Math.min(52, Number(e.target.value) || 1)) }))} /></KField>
+                <KField label="Seats per class"><KInput type="number" min={1} max={500} value={settings.capacity} onChange={e => setSettings(s => ({ ...s, capacity: Math.max(1, Number(e.target.value) || 1) }))} /></KField>
+                <KField label="Language"><KSelect value={settings.language} onChange={e => setSettings(s => ({ ...s, language: e.target.value }))}>{CLASS_LANGUAGES.map(l => <option key={l.value} value={l.value}>{l.label}</option>)}</KSelect></KField>
+                <KField label="Title label"><KInput placeholder="English batch" value={settings.titleLabel}
+                  onChange={e => { const v = e.target.value; setSettings(s => ({ ...s, titleLabel: v, language: languageNamedIn(v) ?? s.language })) }} /></KField>
+                <div className="grid content-start gap-1.5"><span className="font-semibold">Platform when the file doesn&apos;t say</span>
+                  <KSegment label="Platform when the file doesn't say" value={settings.defaultPlatform} onChange={v => setSettings(s => ({ ...s, defaultPlatform: v }))} options={[['inapp', 'In-app'], ['meet', 'Google Meet']]} /></div>
+                <KField label="Location (offline + online)"><KInput placeholder="Dubai Campus" value={settings.location} onChange={e => setSettings(s => ({ ...s, location: e.target.value }))} /></KField>
+                <KField label="Room (unless the file sets one)"><KInput placeholder="Room 1" value={settings.room} onChange={e => setSettings(s => ({ ...s, room: e.target.value }))} /></KField>
               </div>
               <div className="mt-4 flex justify-end">
-                <Button onClick={() => { setOverrides({}); void runPreview({}) }} disabled={!canPreview}>
-                  {preview.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <CalendarDays className="h-4 w-4" />}
-                  {result ? 'Refresh preview' : 'Preview classes'}
-                </Button>
+                <KButton tone={result ? 'plain' : 'main'} icon={<CalendarDays size={16} />} busy={preview.isPending} onClick={() => { setOverrides({}); void runPreview({}) }} disabled={!canPreview}>{result ? 'Refresh preview' : 'Preview classes'}</KButton>
               </div>
             </section>
           </div>
 
           {/* ── 3: preview ───────────────────────────────── */}
           {result && s && (
-            <section className="mt-5 rounded-2xl p-5" style={card}>
+            <section className={BOX}>
               <div className="mb-4 flex flex-wrap items-center gap-x-6 gap-y-2">
-                <h2 className="text-sm font-bold text-white">3 · Preview — {(s.courses ?? 1) > 1 ? `${s.courses} courses` : courseLabel(result)}</h2>
+                <h2 className="text-base font-bold">3. Preview: {(s.courses ?? 1) > 1 ? `${s.courses} courses` : courseLabel(result)}</h2>
                 <Stat n={s.classes} t="classes to create" strong />
                 <Stat n={s.meet} t="Google Meet" icon={<Video className="h-3.5 w-3.5" />} />
                 <Stat n={s.inapp} t="in-app" icon={<Monitor className="h-3.5 w-3.5" />} />
                 {s.offline > 0 && <Stat n={s.offline} t="in person" icon={<Building2 className="h-3.5 w-3.5" />} />}
                 <Stat n={s.mentors} t="mentors" icon={<Users className="h-3.5 w-3.5" />} />
-                <span className="text-xs" style={muted}>{fmtKey(s.firstDate)} → {fmtKey(s.lastDate)} · times in {result.academy.tag}</span>
+                <span className="text-[13px] text-k-mute">{fmtKey(s.firstDate)} to {fmtKey(s.lastDate)}, times in {result.academy.tag}</span>
                 <span className="ml-auto flex gap-2 text-xs">
                   <Badge kind="ready" n={s.ready} /><Badge kind="warning" n={s.warnings} /><Badge kind="error" n={s.errors} />
                 </span>
               </div>
               {result.settingsErrors.length > 0 && (
-                <p className="mb-3 rounded-lg px-3 py-2 text-xs" style={{ background: 'rgba(248,113,113,0.12)', color: '#FCA5A5' }}>{result.settingsErrors.join(' ')}</p>
+                <div className="mb-3"><KNotice tone="red">{result.settingsErrors.join(' ')}</KNotice></div>
               )}
 
               <div className="overflow-x-auto">
-                <table className="w-full text-sm">
+                <table className="w-full min-w-[1080px]">
                   <thead>
-                    <tr className="text-left text-xs" style={muted}>
+                    <tr className="text-left text-[13px] text-k-mute">
                       <th className="py-2 pr-3"><span className="sr-only">Include</span></th>
                       <th className="py-2 pr-3 font-semibold">Day &amp; time</th>
                       <th className="py-2 pr-3 font-semibold">Session</th>
@@ -370,17 +312,14 @@ export default function ImportTimetablePage() {
                 </table>
               </div>
 
-              <div className="mt-5 flex flex-col-reverse gap-3 border-t pt-4 sm:flex-row sm:items-center sm:justify-between" style={{ borderColor: 'rgba(255,255,255,0.07)' }}>
-                <p className="text-xs" style={muted}>
+              <div className="mt-5 flex flex-col-reverse gap-3 border-t border-k-line pt-4 sm:flex-row sm:items-center sm:justify-between">
+                <p className="text-[13px] text-k-mute">
                   Mentors get one summary email instead of one per class. Students are not notified class by class.
-                  {s.errors > 0 && ' Blocked rows are skipped — fix them in the file and preview again.'}
+                  {s.errors > 0 && ' Blocked rows are skipped. Fix them in the file and preview again.'}
                 </p>
                 <div className="flex gap-2">
-                  <Button variant="ghost" onClick={() => { setResult(null); setOverrides({}); setModuleChoice({}) }}>Cancel</Button>
-                  <Button onClick={onImport} disabled={s.classes === 0 || result.settingsErrors.length > 0 || start.isPending || preview.isPending}>
-                    {start.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Upload className="h-4 w-4" />}
-                    Import {s.classes} classes
-                  </Button>
+                  <KButton onClick={() => { setResult(null); setOverrides({}); setModuleChoice({}) }}>Cancel</KButton>
+                  <KButton tone="main" icon={<Upload size={16} />} busy={start.isPending} onClick={() => void onImport()} disabled={s.classes === 0 || result.settingsErrors.length > 0 || preview.isPending}>Import {s.classes} classes</KButton>
                 </div>
               </div>
             </section>
@@ -416,20 +355,20 @@ function Row({ r, tag, instructors, home, courses, picked, onModule, onInclude, 
   const how = r.moduleFrom === 'name' ? `matched “${r.code}”`
     : r.moduleFrom === 'sheet' || r.moduleFrom === 'none' ? (picked ? 'picked' : 'from the file') : ''
   return (
-    <tr style={{ borderTop: '1px solid rgba(255,255,255,0.06)', opacity: r.include || blocked ? 1 : 0.5 }}>
+    <tr className={`border-t border-k-line ${r.include || blocked ? '' : 'opacity-60'}`}>
       <td className="py-3 pr-3 align-top">
-        <input type="checkbox" className="h-4 w-4 accent-[#0057b8]" checked={r.include} disabled={blocked || r.newCount === 0}
+        <input type="checkbox" className="h-4 w-4 accent-k-link" checked={r.include} disabled={blocked || r.newCount === 0}
           onChange={e => onInclude(e.target.checked)} aria-label={`Include ${r.title}`} />
       </td>
       <td className="py-3 pr-3 align-top whitespace-nowrap">
-        <div className="font-semibold text-white">{r.day}</div>
-        <div className="text-xs" style={muted}>{r.startLabel} – {r.endLabel} {tag}</div>
+        <div className="font-semibold text-k-ink">{r.day}</div>
+        <div className="text-[13px] text-k-mute">{r.startLabel} – {r.endLabel} {tag}</div>
       </td>
       <td className="py-3 pr-3 align-top">
-        <div className="text-white">{r.title}</div>
-        <div className="text-xs" style={muted}>
-          {r.sessionId !== '—' ? `${r.sessionId} · ` : ''}
-          {r.mode === 'hybrid' ? `Offline + Online${r.room ? ` · ${r.room}` : ''}` : r.mode === 'offline' ? `In person${r.room ? ` · ${r.room}` : ''}` : 'Online only'}
+        <div className="text-k-ink">{r.title}</div>
+        <div className="text-[13px] text-k-mute">
+          {r.sessionId !== '—' ? `${r.sessionId}, ` : ''}
+          {r.mode === 'hybrid' ? `Offline + Online${r.room ? `, ${r.room}` : ''}` : r.mode === 'offline' ? `In person${r.room ? `, ${r.room}` : ''}` : 'Online only'}
         </div>
       </td>
       <td className="py-3 pr-3 align-top">
@@ -437,26 +376,26 @@ function Row({ r, tag, instructors, home, courses, picked, onModule, onInclude, 
             applies to every row of this session code, and a row with no match
             stays blocked until a module (or "No module") is picked. */}
         {canPick ? (
-          <select className="max-w-[240px] rounded-lg px-2 py-1 text-xs text-white outline-none" style={inputS}
+          <select className={PICK}
             aria-label={`Module for ${r.code}`}
             value={r.module?.id ?? (r.moduleFrom === 'none' ? 'none' : '')}
             onChange={e => onModule(e.target.value)}>
-            <option value="" style={{ background: '#0D0F1A' }}>Pick the module for “{r.code}”…</option>
+            <option value="">Pick the module for “{r.code}”…</option>
             {withModules.length > 1
               ? withModules.map(c => (
-                  <optgroup key={c.id} label={c.title} style={{ background: '#0D0F1A' }}>
-                    {c.modules.map(m => <option key={m.id} value={m.id} style={{ background: '#0D0F1A' }}>{m.title}</option>)}
+                  <optgroup key={c.id} label={c.title}>
+                    {c.modules.map(m => <option key={m.id} value={m.id}>{m.title}</option>)}
                   </optgroup>
                 ))
-              : withModules[0]!.modules.map(m => <option key={m.id} value={m.id} style={{ background: '#0D0F1A' }}>{m.title}</option>)}
-            <option value="none" style={{ background: '#0D0F1A' }}>No module (General sessions)</option>
+              : withModules[0]!.modules.map(m => <option key={m.id} value={m.id}>{m.title}</option>)}
+            <option value="none">No module (General sessions)</option>
           </select>
         ) : (
-          <div className="text-white">{r.module?.title ?? '—'}</div>
+          <div className="text-k-ink">{r.module?.title ?? '—'}</div>
         )}
         {(routed || how) && (
-          <div className="mt-0.5 max-w-[240px] truncate text-xs" style={muted} title={r.course?.title}>
-            {routed ? r.course!.title : ''}{routed && how ? ' · ' : ''}{how}
+          <div className="mt-0.5 max-w-[240px] truncate text-[13px] text-k-mute" title={r.course?.title}>
+            {routed ? r.course!.title : ''}{routed && how ? ', ' : ''}{how}
           </div>
         )}
       </td>
@@ -464,32 +403,32 @@ function Row({ r, tag, instructors, home, courses, picked, onModule, onInclude, 
         {/* A guess — by first name, or a staff account that is not an
             instructor — keeps the picker, so it can be corrected here. */}
         {r.instructor && r.matchedBy !== 'first-name' && r.matchedBy !== 'staff' ? (
-          <div className="text-white">{r.instructor.name}</div>
+          <div className="text-k-ink">{r.instructor.name}</div>
         ) : (
-          <select className="rounded-lg px-2 py-1 text-xs text-white outline-none" style={inputS}
+          <select className={PICK} aria-label={`Mentor for ${r.title}`}
             value={r.instructor?.id ?? ''} onChange={e => onMentor(e.target.value)}>
-            <option value="" style={{ background: '#0D0F1A' }}>Pick for “{r.mentorName || '?'}”…</option>
-            {instructors.map(i => <option key={i.id} value={i.id} style={{ background: '#0D0F1A' }}>{i.name}{i.email ? ` · ${i.email}` : ''}</option>)}
+            <option value="">Pick for “{r.mentorName || '?'}”…</option>
+            {instructors.map(i => <option key={i.id} value={i.id}>{i.name}{i.email ? ` (${i.email})` : ''}</option>)}
           </select>
         )}
-        <div className="text-xs" style={muted}>{r.mentorName && r.instructor?.name !== r.mentorName ? `“${r.mentorName}” in file` : ''}</div>
+        <div className="text-[13px] text-k-mute">{r.mentorName && r.instructor?.name !== r.mentorName ? `“${r.mentorName}” in file` : ''}</div>
       </td>
       <td className="py-3 pr-3 align-top">
         {r.platform === null ? (
-          <span className="text-xs" style={muted}>No link (in person)</span>
+          <span className="text-[13px] text-k-mute">No link (in person)</span>
         ) : (
-          <select className="rounded-lg px-2 py-1 text-xs text-white outline-none" style={inputS}
+          <select className={PICK} aria-label={`Platform for ${r.title}`}
             value={r.platform} onChange={e => onPlatform(e.target.value as ImportPlatform)} disabled={blocked}>
-            <option value="inapp" style={{ background: '#0D0F1A' }}>In-app</option>
-            <option value="meet" style={{ background: '#0D0F1A' }}>Google Meet</option>
+            <option value="inapp">In-app</option>
+            <option value="meet">Google Meet</option>
           </select>
         )}
       </td>
       <td className="py-3 pr-3 align-top">
         <div className="flex max-w-[260px] flex-wrap gap-1">
           {r.occurrences.map(o => (
-            <span key={o.dateKey} title={o.note ?? (o.state === 'past' ? 'In the past — skipped' : 'Will be created')}
-              className="rounded-md px-1.5 py-0.5 text-[11px] font-semibold"
+            <span key={o.dateKey} title={o.note ?? (o.state === 'past' ? 'In the past, skipped' : 'Will be created')}
+              className="rounded-md px-1.5 py-0.5 text-xs font-semibold"
               style={{ background: OCC[o.state].bg, color: OCC[o.state].c, textDecoration: o.state === 'past' || o.state === 'exists' ? 'line-through' : undefined }}>
               {o.label}
             </span>
@@ -497,10 +436,8 @@ function Row({ r, tag, instructors, home, courses, picked, onModule, onInclude, 
         </div>
       </td>
       <td className="py-3 align-top">
-        <span className="inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-xs font-semibold" style={{ background: st.bg, color: st.c }}>
-          <st.Icon className="h-3.5 w-3.5" />{st.t}
-        </span>
-        {r.messages.map((m, i) => <div key={i} className="mt-1 max-w-[280px] text-xs" style={{ color: blocked ? '#FCA5A5' : 'rgba(255,255,255,0.5)' }}>{m}</div>)}
+        <KStatus tone={st.tone}>{st.t}</KStatus>
+        {r.messages.map((m, i) => <div key={i} className={`mt-1 max-w-[280px] text-[13px] ${blocked ? 'text-k-red' : 'text-k-mute'}`}>{m}</div>)}
       </td>
     </tr>
   )
@@ -508,14 +445,13 @@ function Row({ r, tag, instructors, home, courses, picked, onModule, onInclude, 
 
 function Stat({ n, t, icon, strong }: { n: number; t: string; icon?: React.ReactNode; strong?: boolean }) {
   return (
-    <span className="inline-flex items-center gap-1.5 text-xs" style={muted}>
-      {icon}<b className={strong ? 'text-base text-white' : 'text-white'}>{n}</b>{t}
+    <span className="inline-flex items-center gap-1.5 text-[13px] text-k-mute">
+      {icon}<b className={strong ? 'text-base text-k-ink' : 'text-k-ink'}>{n}</b>{t}
     </span>
   )
 }
 function Badge({ kind, n }: { kind: keyof typeof STATUS; n: number }) {
-  const st = STATUS[kind]
-  return <span className="inline-flex items-center gap-1 rounded-md px-2 py-0.5 font-semibold" style={{ background: st.bg, color: st.c }}><st.Icon className="h-3 w-3" />{n}</span>
+  return <KStatus tone={STATUS[kind].tone}>{n} {STATUS[kind].t.toLowerCase()}</KStatus>
 }
 
 /* ── progress of a running / finished import ─────────── */
@@ -534,7 +470,7 @@ function JobPanel({ jobId, onNew }: { jobId: string; onNew: () => void }) {
   const pct = job.total ? Math.round((job.done / job.total) * 100) : 0
 
   async function onUndo() {
-    if (!confirm(`Undo this import?\n\nEvery class it created is deleted — except any a student has already booked, which are kept.\nGoogle Calendar invitations already sent for Meet classes stay on the mentors' calendars.`)) return
+    if (!await ask(`Undo this import?\n\nEvery class it created is deleted, except any a student has already booked, which are kept.\nGoogle Calendar invitations already sent for Meet classes stay on the mentors' calendars.`, 'Undo import')) return
     try {
       const r = await undo.mutateAsync(jobId)
       toast.success('Import undone', `${r.deleted} classes removed${r.kept ? `, ${r.kept} kept because they have bookings or have started` : ''}.`)
@@ -542,69 +478,58 @@ function JobPanel({ jobId, onNew }: { jobId: string; onNew: () => void }) {
   }
 
   return (
-    <section className="rounded-2xl p-6" style={card}>
+    <section className={BOX}>
       <div className="flex items-center gap-3">
-        {busy ? <Loader2 className="h-5 w-5 animate-spin" style={{ color: '#93C5FD' }} />
-          : job.status === 'undone' ? <Undo2 className="h-5 w-5" style={muted} />
-          : job.failed ? <AlertTriangle className="h-5 w-5" style={{ color: '#FBBF24' }} />
-          : <CheckCircle2 className="h-5 w-5" style={{ color: '#34D399' }} />}
-        <h2 className="text-base font-bold text-white">
+        {busy ? <Loader2 className="h-5 w-5 animate-spin text-k-link" />
+          : job.status === 'undone' ? <Undo2 className="h-5 w-5 text-k-mute" />
+          : job.failed ? <AlertTriangle className="h-5 w-5 text-k-amber" />
+          : <CheckCircle2 className="h-5 w-5 text-k-green" />}
+        <h2 className="text-base font-bold text-k-ink">
           {busy ? 'Creating classes…' : job.status === 'undone' ? 'Import undone'
             : job.status === 'interrupted' ? 'Import interrupted' : job.failed ? 'Import finished with problems' : 'Import complete'}
         </h2>
-        <span className="ml-auto text-xs" style={muted}>{job.fileName}</span>
+        <span className="ml-auto text-[13px] text-k-mute">{job.fileName}</span>
       </div>
-      <div className="mt-4 h-2 overflow-hidden rounded-full" style={{ background: 'rgba(255,255,255,0.08)' }}>
-        <div className="h-full rounded-full transition-all" style={{ width: `${pct}%`, background: 'linear-gradient(90deg,#0057b8,#2F6BFF)' }} />
+      <div className="mt-4 h-2 overflow-hidden rounded-full bg-k-raise">
+        <div className="h-full rounded-full bg-k-blue transition-all" style={{ width: `${pct}%` }} />
       </div>
-      <p className="mt-2 text-sm text-white">
-        {job.done} of {job.total} · <span style={{ color: '#34D399' }}>{job.created} created</span>
-        {job.skipped > 0 && <span style={muted}> · {job.skipped} already existed</span>}
-        {job.failed > 0 && <span style={{ color: '#F87171' }}> · {job.failed} failed</span>}
+      <p className="mt-2">
+        {job.done} of {job.total}: <span className="text-k-green">{job.created} created</span>
+        {job.skipped > 0 && <span className="text-k-mute">, {job.skipped} already existed</span>}
+        {job.failed > 0 && <span className="text-k-red">, {job.failed} failed</span>}
       </p>
-      {job.failures.length > 0 && (
-        <ul className="mt-3 space-y-1 rounded-lg p-3 text-xs" style={{ background: 'rgba(248,113,113,0.08)' }}>
-          {job.failures.map((f, i) => <li key={i} style={{ color: '#FCA5A5' }}>{fmtKey(f.dateKey)} · {f.title} — {f.error}</li>)}
-        </ul>
-      )}
+      {job.failures.length > 0 && <ul className="mt-3 grid gap-1 rounded-[10px] bg-k-red-bg p-3 text-[13px] text-k-red">{job.failures.map((f, i) => <li key={i}>{fmtKey(f.dateKey)}, {f.title}: {f.error}</li>)}</ul>}
       {!busy && (
         <div className="mt-5 flex flex-wrap gap-2">
           {(job.failed > 0 || job.status === 'interrupted') && (
-            <Button onClick={() => resume.mutate(jobId)} disabled={resume.isPending}><RotateCcw className="h-4 w-4" /> Retry the rest</Button>
+            <KButton tone="main" icon={<RotateCcw size={16} />} busy={resume.isPending} onClick={() => resume.mutate(jobId)}>Retry the rest</KButton>
           )}
-          <Link href="/live-classes/timetable"><Button variant="outline-primary"><CalendarDays className="h-4 w-4" /> Open timetable</Button></Link>
-          {job.status !== 'undone' && job.created > 0 && (
-            <Button variant="ghost-danger" onClick={onUndo} disabled={undo.isPending}><Undo2 className="h-4 w-4" /> Undo this import</Button>
-          )}
-          <Button variant="ghost" onClick={onNew}>Import another file</Button>
+          <LinkButton href="/live-classes/timetable" icon={<CalendarDays size={16} />}>Open timetable</LinkButton>
+          {job.status !== 'undone' && job.created > 0 && <KButton tone="danger" icon={<Undo2 size={16} />} busy={undo.isPending} onClick={() => void onUndo()}>Undo this import</KButton>}
+          <KButton onClick={onNew}>Import another file</KButton>
         </div>
       )}
     </section>
   )
 }
 
+type Import = NonNullable<ReturnType<typeof useImportJobs>['data']>[number]
+const JOB_TONE: Record<string, KTone> = { completed: 'green', undone: 'grey' }
+const IMPORTS: GridColumn<Import>[] = [
+  { id: 'file', header: 'File', main: true, width: 260, value: j => j.fileName || 'Timetable' },
+  { id: 'course', header: 'Course', width: 250, value: j => `${j.course}${(j.courses ?? 1) > 1 ? ` and ${j.courses! - 1} more` : ''}` },
+  { id: 'started', header: 'Started', type: 'date', width: 170, value: j => isoToDatetimeLocal(j.startedAt, getActiveTimeZone()), text: j => new Date(j.startedAt).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) },
+  { id: 'created', header: 'Created', type: 'number', width: 125, value: j => j.created, text: j => `${j.created} of ${j.total}` },
+  { id: 'failed', header: 'Failed', type: 'number', width: 100, value: j => j.failed || 0, cell: j => <span className={j.failed ? 'text-k-red' : undefined}>{j.failed || 0}</span> },
+  { id: 'status', header: 'Status', width: 140, value: j => j.status, cell: j => <KStatus tone={JOB_TONE[j.status] ?? 'amber'}><span className="capitalize">{j.status}</span></KStatus> },
+]
 function RecentImports({ onOpen }: { onOpen: (id: string) => void }) {
   const { data } = useImportJobs()
   if (!data?.length) return null
   return (
-    <section className="mt-8">
-      <h2 className="mb-3 text-sm font-bold text-white">Recent imports</h2>
-      <div className="overflow-x-auto rounded-2xl" style={card}>
-        <table className="w-full text-sm">
-          <tbody>
-            {data.map(j => (
-              <tr key={j.id} style={{ borderTop: '1px solid rgba(255,255,255,0.05)' }}>
-                <td className="px-4 py-2.5 text-white">{j.fileName || 'Timetable'}</td>
-                <td className="px-4 py-2.5" style={muted}>{j.course}{(j.courses ?? 1) > 1 ? ` + ${j.courses! - 1} more` : ''}</td>
-                <td className="px-4 py-2.5" style={muted}>{new Date(j.startedAt).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}</td>
-                <td className="px-4 py-2.5 text-white">{j.created}/{j.total}{j.failed ? <span style={{ color: '#F87171' }}> · {j.failed} failed</span> : null}</td>
-                <td className="px-4 py-2.5 text-xs" style={{ color: j.status === 'completed' ? '#34D399' : j.status === 'undone' ? 'rgba(255,255,255,0.4)' : '#FBBF24' }}>{j.status}</td>
-                <td className="px-4 py-2.5 text-right"><button className="text-xs font-semibold" style={{ color: '#4d9bff' }} onClick={() => onOpen(j.id)}>Open</button></td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+    <section className="grid grid-cols-[minmax(0,1fr)] gap-3">
+      <h2 className="text-base font-bold">Recent imports</h2>
+      <DataGrid id="class-imports" label="Recent imports" rows={data} columns={IMPORTS} rowId={j => j.id} onOpen={j => { onOpen(j.id); window.scrollTo({ top: 0, behavior: 'smooth' }) }} />
     </section>
   )
 }

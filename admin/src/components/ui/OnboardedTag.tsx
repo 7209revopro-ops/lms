@@ -20,17 +20,17 @@ export function onboardedLabel(cs?: TetraCs | null): string {
 export function OnboardedTag({ cs, variant = 'chip' }: { cs?: TetraCs | null; variant?: 'chip' | 'cell' }) {
   if (!cs?.code) {
     return variant === 'cell'
-      ? <span className="text-xs" style={{ color: 'rgba(255,255,255,0.25)' }} title="Not in CS Portal">—</span>
+      ? <span className="text-xs" style={{ color: 'var(--k-mute)' }} title="Not in CS Portal">—</span>
       : null
   }
   const on = cs.onboarded === true
-  const color = on ? '#4ADE80' : '#FBBF24'
+  const color = on ? 'var(--k-green)' : 'var(--k-amber)'
   const Icon = on ? CircleCheck : Clock
   const when = on ? day(cs.onboardedAt) : ''
   return (
     <span title={on ? `Onboarded in CS Portal${when ? ` on ${when}` : ''}` : 'In CS Portal, not onboarded yet'}
-      className="inline-flex items-center gap-1 whitespace-nowrap rounded-md px-1.5 py-0.5 text-[10px] font-semibold"
-      style={{ background: `${color}14`, color, border: `1px solid ${color}38` }}>
+      className="inline-flex items-center gap-1 whitespace-nowrap rounded-md px-1.5 py-0.5 text-xs font-semibold"
+      style={{ background: `color-mix(in srgb, ${color} 8%, transparent)`, color, border: `1px solid color-mix(in srgb, ${color} 22%, transparent)` }}>
       <Icon size={10} strokeWidth={2.4} />
       {on ? `Onboarded${when ? ` · ${when}` : ''}` : 'Not onboarded'}
     </span>

@@ -30,29 +30,7 @@ export interface ExpressMembersResponse {
 }
 
 const KEYS = {
-  list: (status: ExpressMemberStatus, search?: string, page?: number) =>
-    ['admin', 'express-members', status, search ?? '', page ?? 1] as const,
   count: () => ['admin', 'express-members', 'count'] as const,
-}
-
-export function useExpressMembers(
-  status: ExpressMemberStatus = 'all',
-  search = '',
-  page   = 1,
-  perPage = 20,
-  enabled = true,
-) {
-  return useQuery({
-    queryKey: KEYS.list(status, search, page),
-    queryFn: async () => {
-      const params: Record<string, string | number> = { status, page, per_page: perPage }
-      if (search) params['search'] = search
-      const res = await api.get<ExpressMembersResponse>('/admin/express-members', { params })
-      return res.data
-    },
-    staleTime: 0,
-    enabled,
-  })
 }
 
 export function useExpressMembersCount() {

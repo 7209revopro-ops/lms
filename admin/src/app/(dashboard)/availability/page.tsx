@@ -1,17 +1,14 @@
 'use client'
 
 import { useState, useEffect } from 'react'
-import { motion, AnimatePresence } from 'framer-motion'
-import { Clock, Plus, Trash2, Save, CheckCircle, CalendarDays, CircleSlash } from 'lucide-react'
-import { PageHeader } from '@/components/ui/PageHeader'
+import { CircleSlash, Plus, Trash2 } from 'lucide-react'
 import { useMyAvailability, useUpdateMyAvailability, type AvailabilitySlot } from '@/lib/api/liveClasses'
-import { useCurrentUser } from '@/lib/api/user'
-import Spinner from '@/components/ui/Spinner'
 import { useTimeOff, useRemoveTimeOff, timeOffLabel } from '@/lib/api/mentorCalendar'
 import { TimeOffDialog } from '@/components/live-classes/TimeOffDialog'
+import { Loading, Panel } from '@/components/ui/pageParts'
+import { KButton, KIconButton, KInput, KNotice, KPageHeader, ask } from '@/components/kit'
 
 const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
-const SHORT_DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
 
 function timeToMinutes(t: string) {
   const [h, m] = t.split(':').map(Number)
@@ -32,80 +29,32 @@ function DayRow({
   onAdd:    () => void
   onRemove: (idx: number) => void
 }) {
-  /* The panel and control colours the rest of this app uses. There are no
-     theme tokens here — every surface is an inline hex — so this page had a
-     white card and near-black text sitting in a dark dashboard, which is how
-     it came to look like somebody else's screen. */
-  const PANEL   = '#1a1d2e'
-  const SURFACE = '#1e2035'
-  const BORDER  = 'rgba(255,255,255,0.12)'
-  const TEXT    = '#E8EAF2'
-
-  const inputBase = 'rounded-lg border px-2 py-1.5 text-sm outline-none focus:border-[#0057b8] focus:ring-2 focus:ring-[rgba(0,87,184,0.35)] transition-all [color-scheme:dark]'
-  const inputStyle = { background: SURFACE, borderColor: BORDER, color: TEXT }
-
   return (
-    <div className="rounded-2xl border p-4" style={{ background: PANEL, borderColor: BORDER }}>
-      <div className="flex items-center justify-between mb-3">
-        <div className="flex items-center gap-2">
-          <div className="flex h-7 w-7 items-center justify-center rounded-lg text-xs font-bold text-white"
-            style={{ background: slots.length > 0 ? 'linear-gradient(135deg,#0057b8,#003d80)' : 'rgba(255,255,255,0.14)' }}>
-            {SHORT_DAYS[day]}
-          </div>
-          <p className="text-sm font-semibold" style={{ color: TEXT }}>{DAYS[day]}</p>
-          {slots.length > 0 && (
-            <span className="rounded-full px-2 py-0.5 text-[10px] font-bold"
-              style={{ background: 'rgba(0,87,184,0.10)', color: '#0057b8' }}>
-              {slots.length} slot{slots.length > 1 ? 's' : ''}
-            </span>
-          )}
-        </div>
-        {slots.length < 3 && (
-          <button onClick={onAdd}
-            className="flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-semibold transition-colors hover:bg-[rgba(0,87,184,0.15)]"
-            style={{ color: '#0057b8', border: '1px solid rgba(0,87,184,0.25)' }}>
-            <Plus size={11} />Add slot
-          </button>
-        )}
-      </div>
-
-      {slots.length === 0 ? (
-        <p className="text-xs py-1" style={{ color: '#9CA3AF' }}>No slots — click "Add slot" to set availability</p>
-      ) : (
-        <div className="space-y-2">
-          {slots.map((slot, idx) => {
-            const invalid = timeToMinutes(slot.startTime) >= timeToMinutes(slot.endTime)
-            return (
-              <div key={idx} className="flex items-center gap-2">
-                <Clock size={12} style={{ color: '#9CA3AF', flexShrink: 0 }} />
-                <input type="time" value={slot.startTime}
-                  onChange={e => onChange(idx, 'startTime', e.target.value)}
-                  className={inputBase} style={inputStyle} />
-                <span className="text-xs" style={{ color: '#9CA3AF' }}>to</span>
-                <input type="time" value={slot.endTime}
-                  onChange={e => onChange(idx, 'endTime', e.target.value)}
-                  className={`${inputBase} ${invalid ? 'ring-2 ring-red-300 border-red-300' : ''}`}
-                  style={invalid ? { ...inputStyle, borderColor: '#EF4444' } : inputStyle} />
-                {invalid && (
-                  <span className="text-[10px] font-medium" style={{ color: '#EF4444' }}>End must be after start</span>
-                )}
-                <button onClick={() => onRemove(idx)}
-                  className="ml-auto flex h-7 w-7 items-center justify-center rounded-lg transition-colors hover:bg-[rgba(239,68,68,0.15)]"
-                  style={{ color: '#EF4444' }}>
-                  <Trash2 size={12} />
-                </button>
+    <div role="group" aria-label={DAYS[day]} className="grid gap-x-4 gap-y-2 py-3 sm:grid-cols-[130px_minmax(0,1fr)_auto] sm:items-start">
+      <p className="flex min-h-10 items-center font-semibold">{DAYS[day]}</p>
+      <div className="grid gap-2">
+        {slots.length === 0 ? <p className="flex min-h-10 items-center text-k-mute max-sm:min-h-0">No slots</p> : slots.map((slot, idx) => {
+          const invalid = timeToMinutes(slot.startTime) >= timeToMinutes(slot.endTime)
+          return (
+            <div key={idx}>
+              <div className="flex items-center gap-2">
+                <KInput type="time" aria-label={`${DAYS[day]} slot ${idx + 1} from`} value={slot.startTime} onChange={e => onChange(idx, 'startTime', e.target.value)} className="min-w-0 sm:w-[130px]" />
+                <span className="text-k-mute">to</span>
+                <KInput type="time" aria-label={`${DAYS[day]} slot ${idx + 1} to`} aria-invalid={invalid} value={slot.endTime} onChange={e => onChange(idx, 'endTime', e.target.value)} className={invalid ? 'min-w-0 border-k-red sm:w-[130px]' : 'min-w-0 sm:w-[130px]'} />
+                <KIconButton label={`Remove ${DAYS[day]} slot ${idx + 1}`} onClick={() => onRemove(idx)} className="max-md:h-11 max-md:w-11"><Trash2 size={15} /></KIconButton>
               </div>
-            )
-          })}
-        </div>
-      )}
+              {invalid && <p className="mt-1 text-[13px] text-k-red">End must be after start</p>}
+            </div>
+          )
+        })}
+      </div>
+      {slots.length < 3 && <KButton icon={<Plus size={14} />} aria-label={`Add a slot on ${DAYS[day]}`} onClick={onAdd} className="w-fit">Add slot</KButton>}
     </div>
   )
 }
 
 /* ── Page ──────────────────────────────────────────────── */
 export default function AvailabilityPage() {
-  const { data: me } = useCurrentUser()
   const { data: availability, isLoading } = useMyAvailability()
   const updateMutation = useUpdateMyAvailability()
 
@@ -160,90 +109,31 @@ export default function AvailabilityPage() {
 
   const totalSlots = slots.length
 
-  if (isLoading) {
-    return (
-      <div className="flex h-48 items-center justify-center gap-2 text-sm" style={{ color: '#9CA3AF' }}>
-        <Spinner size={16} />Loading availability…
-      </div>
-    )
-  }
+  const days = Object.values(byDay).filter(d => d.length > 0).length
+
+  if (isLoading) return <Loading text="Loading availability" />
 
   return (
-    <div>
-      {/* Header */}
-      <div className="flex items-start justify-between gap-4 mb-6">
-        <PageHeader
-          title="My Availability"
-          subtitle="Set weekly time slots when you can mentor sessions"
-          badge={{ label: 'Schedule', color: '#0057b8' }}
-        />
-        <motion.button
-          onClick={handleSave}
-          disabled={updateMutation.isPending}
-          whileHover={{ y: -1, boxShadow: '0 6px 20px rgba(0,87,184,0.28)' }}
-          whileTap={{ scale: 0.97 }}
-          className="mt-1 flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold text-white flex-shrink-0 disabled:opacity-60"
-          style={{ background: 'linear-gradient(135deg,#0057b8,#003d80)' }}>
-          {updateMutation.isPending
-            ? <><Spinner size={15} />Saving…</>
-            : saved
-            ? <><CheckCircle size={15} />Saved!</>
-            : <><Save size={15} />Save</>}
-        </motion.button>
-      </div>
-
-      {/* Info banner */}
-      <div className="mb-5 flex items-start gap-3 rounded-2xl px-4 py-3"
-        style={{ background: 'rgba(0,87,184,0.06)', border: '1px solid rgba(0,87,184,0.15)' }}>
-        <CalendarDays size={15} style={{ color: '#0057b8', marginTop: 1, flexShrink: 0 }} />
-        <div>
-          <p className="text-sm font-semibold" style={{ color: '#E8EAF2' }}>Weekly recurring schedule</p>
-          <p className="text-xs mt-0.5" style={{ color: '#6B7280' }}>
-            These slots repeat every week. Admins use them to schedule sessions that match your availability.
-            Maximum 3 slots per day.
-          </p>
+    <div className="grid max-w-3xl grid-cols-[minmax(0,1fr)] gap-5">
+      <KPageHeader title="My availability" note="The weekly times when you can mentor. They repeat every week, and admins use them to schedule sessions. At most 3 slots a day.">
+        <KButton tone="main" busy={updateMutation.isPending} onClick={handleSave}>{updateMutation.isPending ? 'Saving' : saved ? 'Saved' : 'Save'}</KButton>
+      </KPageHeader>
+      {error && <KNotice tone="red">{error}</KNotice>}
+      <Panel title="Every week" note={totalSlots > 0 ? `${totalSlots} slot${totalSlots !== 1 ? 's' : ''} across ${days} day${days !== 1 ? 's' : ''}` : 'No slots yet'}>
+        <div className="-my-3 divide-y divide-k-line">
+          {[1, 2, 3, 4, 5, 6, 0].map(day => (
+            <DayRow
+              key={day}
+              day={day}
+              slots={byDay[day] ?? []}
+              onChange={(idx, field, value) => handleChange(day, idx, field, value)}
+              onAdd={() => handleAdd(day)}
+              onRemove={(idx) => handleRemove(day, idx)}
+            />
+          ))}
         </div>
-        {totalSlots > 0 && (
-          <span className="ml-auto flex-shrink-0 rounded-xl px-2.5 py-1 text-xs font-bold"
-            style={{ background: 'rgba(0,87,184,0.12)', color: '#0057b8' }}>
-            {totalSlots} slot{totalSlots !== 1 ? 's' : ''}
-          </span>
-        )}
-      </div>
-
-      {/* Error */}
-      <AnimatePresence>
-        {error && (
-          <motion.p initial={{ opacity: 0, y: -4 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}
-            className="mb-4 rounded-xl px-4 py-2.5 text-sm"
-            style={{ background: 'rgba(239,68,68,0.08)', color: '#EF4444', border: '1px solid rgba(239,68,68,0.20)' }}>
-            {error}
-          </motion.p>
-        )}
-      </AnimatePresence>
-
-      {/* Day rows */}
-      <div className="grid gap-3">
-        {[1, 2, 3, 4, 5, 6, 0].map(day => (
-          <DayRow
-            key={day}
-            day={day}
-            slots={byDay[day] ?? []}
-            onChange={(idx, field, value) => handleChange(day, idx, field, value)}
-            onAdd={() => handleAdd(day)}
-            onRemove={(idx) => handleRemove(day, idx)}
-          />
-        ))}
-      </div>
-
+      </Panel>
       <TimeOffSection />
-
-      {/* Summary */}
-      {totalSlots > 0 && (
-        <p className="mt-4 text-xs" style={{ color: '#9CA3AF' }}>
-          {totalSlots} slot{totalSlots !== 1 ? 's' : ''} across {Object.values(byDay).filter(d => d.length > 0).length} day{Object.values(byDay).filter(d => d.length > 0).length !== 1 ? 's' : ''}
-        </p>
-      )}
     </div>
   )
 }
@@ -256,35 +146,23 @@ function TimeOffSection() {
   const { data: offs, isLoading } = useTimeOff('me')
   const remove = useRemoveTimeOff()
   const [open, setOpen] = useState(false)
-  const BORDER = 'rgba(255,255,255,0.12)'
   return (
-    <div className="mt-8 rounded-2xl border p-4" style={{ background: '#1a1d2e', borderColor: BORDER }}>
-      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-        <div>
-          <p className="text-sm font-semibold" style={{ color: '#E8EAF2' }}>Not available</p>
-          <p className="text-xs" style={{ color: '#9CA3AF' }}>Leave, an appointment, a day off — nobody can book you then, from the LMS, the CS Portal or the CRMs. Times Dubai.</p>
-        </div>
-        <button onClick={() => setOpen(true)} className="flex items-center gap-1 rounded-lg px-3 py-1.5 text-xs font-semibold"
-          style={{ color: '#FBBF24', border: '1px solid rgba(251,191,36,0.35)' }}>
-          <CircleSlash size={12} />Mark not available
-        </button>
-      </div>
-      {isLoading ? <p className="text-xs" style={{ color: '#9CA3AF' }}>Loading…</p>
-        : !offs?.length ? <p className="text-xs" style={{ color: '#9CA3AF' }}>Nothing marked — you can be booked in your free hours.</p>
+    <Panel title="Not available" note="Leave, an appointment or a day off. Nobody can book you then, from the LMS, the CS Portal or the CRMs. Times are Dubai time."
+      action={<KButton icon={<CircleSlash size={15} />} onClick={() => setOpen(true)}>Mark not available</KButton>}>
+      {isLoading ? <p className="text-k-mute">Loading</p>
+        : !offs?.length ? <p className="text-k-mute">Nothing marked. You can be booked in your free hours.</p>
         : (
-          <ul className="space-y-2">
+          <ul className="-my-2 divide-y divide-k-line">
             {offs.map(t => (
-              <li key={t.id} className="flex items-center justify-between gap-2 rounded-lg px-3 py-2 text-sm" style={{ background: 'rgba(251,191,36,0.08)', color: '#FDE68A' }}>
-                <span>{timeOffLabel(t, TZ)}{t.reason ? <span className="ml-2 text-xs" style={{ color: '#9CA3AF' }}>{t.reason}</span> : null}{t.createdByName ? <span className="ml-2 text-xs" style={{ color: '#6B7280' }}>marked by {t.createdByName}</span> : null}</span>
-                <button disabled={remove.isPending} onClick={() => { if (confirm(`Take away "${timeOffLabel(t, TZ)}"? You can be booked then again.`)) remove.mutate({ mentorId: 'me', id: t.id }) }}
-                  className="flex h-7 w-7 items-center justify-center rounded-lg hover:bg-[rgba(239,68,68,0.15)]" style={{ color: '#EF4444' }} aria-label="Take it away">
-                  <Trash2 size={12} />
-                </button>
+              <li key={t.id} className="flex items-center justify-between gap-2 py-2">
+                <div className="min-w-0"><p className="font-medium">{timeOffLabel(t, TZ)}</p>{(t.reason || t.createdByName) && <p className="break-words text-[13px] text-k-mute">{[t.reason, t.createdByName && `marked by ${t.createdByName}`].filter(Boolean).join(', ')}</p>}</div>
+                <KIconButton label={`Take away ${timeOffLabel(t, TZ)}`} disabled={remove.isPending} className="max-md:h-11 max-md:w-11"
+                  onClick={async () => { if (await ask(`Take away "${timeOffLabel(t, TZ)}"? You can be booked then again.`, 'Take away')) remove.mutate({ mentorId: 'me', id: t.id }) }}><Trash2 size={15} /></KIconButton>
               </li>
             ))}
           </ul>
         )}
       {open && <TimeOffDialog mentorId="me" mentorName="you" tz={TZ} onClose={() => setOpen(false)} />}
-    </div>
+    </Panel>
   )
 }

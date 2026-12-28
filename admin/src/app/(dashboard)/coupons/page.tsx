@@ -1,14 +1,13 @@
 'use client'
 
-import { useState } from 'react'
-import { motion, AnimatePresence } from 'framer-motion'
-import { Tag, Plus, Pencil, Trash2, ChevronLeft, ChevronRight, X, Check } from 'lucide-react'
-import { useAdminCoupons, type AdminCoupon } from '@/lib/api/stats'
+import { useMemo, useState } from 'react'
+import { Pencil, Plus, Power, Trash2 } from 'lucide-react'
+import type { AdminCoupon } from '@/lib/api/stats'
 import { api } from '@/lib/axios'
 import { useQueryClient } from '@tanstack/react-query'
-import Spinner from '@/components/ui/Spinner'
-import { useQueryState } from '@/lib/useQueryState'
+import { isoToDatetimeLocal } from '@/lib/timezone'
 import { useToast } from '@/store/ui.store'
+import { DataGrid, KButton, KDialog, KEmpty, KField, KIconButton, KInput, KMenu, KNotice, KPageHeader, KSelect, KStatus, ask, useServerRows, type GridColumn } from '@/components/kit'
 
 /* ─── Create / Edit form ──────────────────────────── */
 interface CouponFormState {
@@ -27,27 +26,21 @@ const EMPTY_FORM: CouponFormState = {
   expiresAt:     '',
 }
 
-function CouponFormModal({
-  initial,
-  onClose,
-}: {
-  initial?: AdminCoupon
-  onClose: () => void
-}) {
-  const qc     = useQueryClient()
-  const [form, setForm] = useState<CouponFormState>(
-    initial
-      ? {
-          code:          initial.code,
-          discountType:  initial.discountType,
-          discountValue: String(initial.discountValue),
-          maxUses:       String(initial.maxUses),
-          expiresAt:     initial.expiresAt ? initial.expiresAt.slice(0, 10) : '',
-        }
-      : EMPTY_FORM,
-  )
+function CouponForm({ open, initial, onClose }: { open: boolean; initial?: AdminCoupon; onClose: () => void }) {
+  const qc = useQueryClient()
+  const [start] = useState<CouponFormState>(() => initial
+    ? {
+        code:          initial.code,
+        discountType:  initial.discountType,
+        discountValue: String(initial.discountValue),
+        maxUses:       String(initial.maxUses),
+        expiresAt:     initial.expiresAt ? initial.expiresAt.slice(0, 10) : '',
+      }
+    : EMPTY_FORM)
+  const [form, setForm] = useState(start)
   const [saving, setSaving] = useState(false)
   const [error,  setError]  = useState<string | null>(null)
+  const set = (part: Partial<CouponFormState>) => setForm(f => ({ ...f, ...part }))
 
   const handleSave = async () => {
     setSaving(true)
@@ -60,12 +53,9 @@ function CouponFormModal({
         maxUses:       Number(form.maxUses),
         expiresAt:     form.expiresAt ? new Date(form.expiresAt).toISOString() : undefined,
       }
-      if (initial) {
-        await api.patch(`/admin/coupons/${initial.id}`, payload)
-      } else {
-        await api.post('/admin/coupons', payload)
-      }
-      qc.invalidateQueries({ queryKey: ['admin', 'coupons'] })
+      if (initial) await api.patch(`/admin/coupons/${initial.id}`, payload)
+      else         await api.post('/admin/coupons', payload)
+      void qc.invalidateQueries({ queryKey: ['admin', 'coupons'] })
       onClose()
     } catch (err: any) {
       setError(err?.response?.data?.error?.message ?? 'Failed to save')
@@ -73,111 +63,63 @@ function CouponFormModal({
       setSaving(false)
     }
   }
-
-  const field = (label: string, node: React.ReactNode) => (
-    <label className="space-y-1.5">
-      <span className="block text-[11px] font-semibold uppercase tracking-widest"
-        style={{ color: 'rgba(255,255,255,0.4)' }}>{label}</span>
-      {node}
-    </label>
-  )
-
-  const inputCls = "w-full rounded-xl px-3 py-2.5 text-sm text-white outline-none"
-  /* colorScheme: 'dark' — this style dresses a native <select> and a native
-     type="date"; without it both open light-mode chrome inside a dark modal
-     and the date field's picker glyph is drawn dark-on-dark. */
-  const inputStyle = { background: 'rgba(255,255,255,0.06)', border: '1px solid rgba(255,255,255,0.1)', colorScheme: 'dark' as const }
+  /* A press outside the box must not lose what was typed. */
+  const leave = async () => { if (JSON.stringify(form) === JSON.stringify(start) || await ask('Leave without saving? What you typed will be lost.', 'Leave', 'Keep editing')) onClose() }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4"
-      style={{ background: 'rgba(0,0,0,0.6)', backdropFilter: 'blur(4px)' }}>
-      <motion.div initial={{ scale: 0.95, opacity: 0 }} animate={{ scale: 1, opacity: 1 }}
-        className="w-full max-w-md rounded-2xl p-6 space-y-5"
-        style={{ background: '#1A1D2E', border: '1px solid rgba(255,255,255,0.1)' }}>
-
-        <div className="flex items-center justify-between">
-          <h2 className="text-base font-bold text-white">{initial ? 'Edit coupon' : 'New coupon'}</h2>
-          <button onClick={onClose} className="rounded-lg p-1.5 hover:bg-white/10">
-            <X size={16} style={{ color: 'rgba(255,255,255,0.5)' }} />
-          </button>
-        </div>
-
-        {field('Code', (
-          <input value={form.code} onChange={e => setForm(f => ({ ...f, code: e.target.value.toUpperCase() }))}
-            placeholder="SUMMER20" className={inputCls} style={inputStyle} disabled={!!initial} />
-        ))}
-
+    <KDialog open={open} onClose={() => void leave()} title={initial ? 'Edit coupon' : 'New coupon'} small
+      footer={<><KButton onClick={onClose}>Cancel</KButton><KButton tone="main" busy={saving} onClick={() => void handleSave()}>{saving ? 'Saving' : 'Save'}</KButton></>}>
+      <div className="grid gap-4">
+        <KField label="Code" hint={initial ? 'The code cannot be changed.' : undefined}>
+          <KInput value={form.code} onChange={e => set({ code: e.target.value.toUpperCase() })} placeholder="SUMMER20" disabled={!!initial} />
+        </KField>
         <div className="grid grid-cols-2 gap-3">
-          {field('Type', (
-            <select value={form.discountType}
-              onChange={e => setForm(f => ({ ...f, discountType: e.target.value as 'percent' | 'fixed' }))}
-              className={inputCls} style={inputStyle}>
+          <KField label="Type">
+            <KSelect value={form.discountType} onChange={e => set({ discountType: e.target.value as 'percent' | 'fixed' })}>
               <option value="percent">Percent (%)</option>
               <option value="fixed">Fixed amount</option>
-            </select>
-          ))}
+            </KSelect>
+          </KField>
           {/* A fixed amount is in the ACADEMY's currency, not USD (N-01). Say so
               on the label, because the number is otherwise ambiguous and the
               old "$" was wrong for every gateway actually in use. */}
-          {field(
-            form.discountType === 'fixed' && initial?.currency
-              ? `Value (${initial.currency})`
-              : 'Value',
-            (
-              <input type="number" value={form.discountValue}
-                onChange={e => setForm(f => ({ ...f, discountValue: e.target.value }))}
-                placeholder={form.discountType === 'percent' ? '20' : '100'}
-                className={inputCls} style={inputStyle} min={0} />
-            ))}
+          <KField label={form.discountType === 'fixed' && initial?.currency ? `Value (${initial.currency})` : 'Value'}>
+            <KInput type="number" min={0} value={form.discountValue} onChange={e => set({ discountValue: e.target.value })} placeholder={form.discountType === 'percent' ? '20' : '100'} />
+          </KField>
+          <KField label="Most uses" hint="0 means no limit">
+            <KInput type="number" min={0} value={form.maxUses} onChange={e => set({ maxUses: e.target.value })} />
+          </KField>
+          <KField label="Expires" hint="Optional">
+            <KInput type="date" value={form.expiresAt} onChange={e => set({ expiresAt: e.target.value })} />
+          </KField>
         </div>
-
-        <div className="grid grid-cols-2 gap-3">
-          {field('Max uses (0=unlimited)', (
-            <input type="number" value={form.maxUses}
-              onChange={e => setForm(f => ({ ...f, maxUses: e.target.value }))}
-              className={inputCls} style={inputStyle} min={0} />
-          ))}
-          {field('Expires (optional)', (
-            <input type="date" value={form.expiresAt}
-              onChange={e => setForm(f => ({ ...f, expiresAt: e.target.value }))}
-              className={inputCls} style={inputStyle} />
-          ))}
-        </div>
-
-        {error && <p className="text-xs" style={{ color: '#F87171' }}>{error}</p>}
-
-        <div className="flex justify-end gap-2 pt-2">
-          <button onClick={onClose} className="rounded-xl px-4 py-2 text-sm font-semibold transition-colors hover:bg-white/[0.08]"
-            style={{ color: 'rgba(255,255,255,0.5)' }}>Cancel</button>
-          <button onClick={handleSave} disabled={saving}
-            className="flex items-center gap-1.5 rounded-xl px-4 py-2 text-sm font-bold text-white transition-all disabled:opacity-60"
-            style={{ background: 'linear-gradient(135deg, #0057b8, #003d80)' }}>
-            {saving ? <Spinner size={13} /> : <Check size={13} />}
-            {saving ? 'Saving…' : 'Save'}
-          </button>
-        </div>
-      </motion.div>
-    </div>
+        {error && <KNotice tone="red">{error}</KNotice>}
+      </div>
+    </KDialog>
   )
 }
 
+/* Fixed amounts are in the owning academy's currency, not USD (N-01). */
+const discountOf = (c: AdminCoupon) => (c.discountType === 'percent' ? `${c.discountValue}%` : c.currency ? `${c.currency} ${c.discountValue}` : `${c.discountValue}, no currency`)
+
 /* ─── Page ────────────────────────────────────────── */
 export default function AdminCouponsPage() {
-  const [page, setPage] = useQueryState('page', 1)   // in the address bar: a reload keeps the page
-  const [modal, setModal] = useState<'create' | AdminCoupon | null>(null)
+  /* `n` makes each opening a fresh form; the old one keeps its words while it leaves the screen. */
+  const [form, setForm] = useState<{ n: number; open: boolean; coupon?: AdminCoupon }>({ n: 0, open: false })
+  const openForm = (coupon?: AdminCoupon) => setForm(f => ({ n: f.n + 1, open: true, coupon }))
   const [deleting, setDeleting] = useState<string | null>(null)
   const qc = useQueryClient()
 
-  const { data, isLoading } = useAdminCoupons(page)
+  const server = useServerRows<AdminCoupon>({ id: 'coupons', queryKey: ['admin', 'coupons'], url: '/admin/coupons' })
   const toast = useToast()
 
   /* `catch {}` ate the failure. An admin killing a coupon that is being
-     abused clicked the Active badge, saw nothing change, and had no way to
+     abused pressed Deactivate, saw nothing change, and had no way to
      know the code was still live - the one case where silence is expensive. */
   const handleToggle = async (coupon: AdminCoupon) => {
     try {
       await api.patch(`/admin/coupons/${coupon.id}`, { isActive: !coupon.isActive })
-      qc.invalidateQueries({ queryKey: ['admin', 'coupons'] })
+      void qc.invalidateQueries({ queryKey: ['admin', 'coupons'] })
     } catch {
       toast.error(
         coupon.isActive ? 'Could not deactivate the coupon' : 'Could not activate the coupon',
@@ -187,141 +129,52 @@ export default function AdminCouponsPage() {
   }
 
   const handleDelete = async (coupon: AdminCoupon) => {
-    if (!confirm(`Delete coupon "${coupon.code}"? This cannot be undone.`)) return
+    if (!await ask(`Delete coupon "${coupon.code}"? This cannot be undone.`, 'Delete')) return
     setDeleting(coupon.id)
     try {
       await api.delete(`/admin/coupons/${coupon.id}`)
-      qc.invalidateQueries({ queryKey: ['admin', 'coupons'] })
+      void qc.invalidateQueries({ queryKey: ['admin', 'coupons'] })
     } catch (err: any) {
-      alert(err?.response?.data?.error?.message ?? 'Delete failed')
+      toast.error('Delete failed', err?.response?.data?.error?.message)
     } finally {
       setDeleting(null)
     }
   }
 
+  const columns = useMemo<GridColumn<AdminCoupon>[]>(() => [
+    { id: 'code', header: 'Code', main: true, width: 200, value: c => c.code, cell: c => <span className="font-mono">{c.code}</span> },
+    {
+      id: 'discount', header: 'Discount', width: 190, value: discountOf,
+      /* A coupon with no currency on record is refused at checkout, so
+         flag it here rather than rendering a misleading figure. */
+      cell: c => c.discountType === 'percent' || c.currency ? discountOf(c) : <span className="flex items-center gap-2">{c.discountValue}<KStatus tone="amber">No currency</KStatus></span>,
+    },
+    { id: 'used', header: 'Used', type: 'number', width: 100, value: c => c.usedCount },
+    { id: 'max', header: 'Most uses', type: 'number', width: 120, value: c => (c.maxUses > 0 ? c.maxUses : null), text: c => (c.maxUses > 0 ? String(c.maxUses) : 'No limit') },
+    { id: 'expires', header: 'Expires', type: 'date', width: 140, value: c => (c.expiresAt ? isoToDatetimeLocal(c.expiresAt) : ''), text: c => (c.expiresAt ? new Date(c.expiresAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : 'Never') },
+    { id: 'status', header: 'Status', width: 120, value: c => (c.isActive ? 'Active' : 'Inactive'), cell: c => <KStatus tone={c.isActive ? 'green' : 'grey'}>{c.isActive ? 'Active' : 'Inactive'}</KStatus> },
+    {
+      id: 'actions', header: 'Actions', noFilter: true, width: 110, value: () => '',
+      cell: c => (
+        <span className="flex items-center gap-1" onClick={e => e.stopPropagation()}>
+          <KIconButton label={`Edit ${c.code}`} onClick={() => openForm(c)}><Pencil size={15} /></KIconButton>
+          <KMenu label={`More actions for ${c.code}`} items={[
+            { label: c.isActive ? 'Deactivate' : 'Activate', icon: <Power size={16} />, onSelect: () => void handleToggle(c) },
+            { label: 'Delete', icon: <Trash2 size={16} />, danger: true, disabled: deleting === c.id, onSelect: () => void handleDelete(c) },
+          ]} />
+        </span>
+      ),
+    },
+  ], [deleting]) // eslint-disable-line react-hooks/exhaustive-deps
+
   return (
-    <div className="space-y-6">
-      {/* Header */}
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-2xl font-bold text-white" style={{ fontFamily: 'Bricolage Grotesque, sans-serif' }}>
-            Coupons
-          </h1>
-          <p className="mt-1 text-sm" style={{ color: 'rgba(255,255,255,0.4)' }}>
-            Create and manage promotional discount codes.
-          </p>
-        </div>
-        <button onClick={() => setModal('create')}
-          className="flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-bold text-white transition-all hover:opacity-90"
-          style={{ background: 'linear-gradient(135deg, #0057b8, #003d80)' }}>
-          <Plus size={14} />New coupon
-        </button>
-      </div>
-
-      {/* Table */}
-      <div className="overflow-hidden rounded-2xl" style={{ background: 'rgba(255,255,255,0.025)', border: '1px solid rgba(255,255,255,0.07)' }}>
-        <table className="w-full text-xs">
-          <thead>
-            <tr style={{ borderBottom: '1px solid rgba(255,255,255,0.06)' }}>
-              {['Code', 'Discount', 'Uses', 'Expires', 'Status', ''].map(h => (
-                <th key={h} className="px-4 py-3 text-left font-semibold"
-                  style={{ color: 'rgba(255,255,255,0.4)' }}>{h}</th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {isLoading ? (
-              <tr><td colSpan={6} className="py-16 text-center">
-                <Spinner size={18} variant="muted" />
-              </td></tr>
-            ) : !data?.coupons.length ? (
-              <tr><td colSpan={6} className="py-16 text-center text-sm" style={{ color: 'rgba(255,255,255,0.3)' }}>
-                No coupons yet. Create one to get started.
-              </td></tr>
-            ) : data.coupons.map((c, i) => (
-              <motion.tr key={c.id}
-                initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: i * 0.03 }}
-                style={{ borderBottom: '1px solid rgba(255,255,255,0.04)' }}>
-                <td className="px-4 py-3">
-                  <span className="font-mono font-bold text-white">{c.code}</span>
-                </td>
-                <td className="px-4 py-3 text-white font-semibold">
-                  {/* Fixed amounts are in the owning academy's currency, not USD (N-01).
-                      A coupon with no currency on record is refused at checkout, so
-                      flag it here rather than rendering a misleading figure. */}
-                  {c.discountType === 'percent'
-                    ? `${c.discountValue}%`
-                    : c.currency
-                      ? `${c.currency} ${c.discountValue}`
-                      : `${c.discountValue} ⚠️`}
-                </td>
-                <td className="px-4 py-3 tabular-nums" style={{ color: 'rgba(255,255,255,0.6)' }}>
-                  {c.usedCount}{c.maxUses > 0 ? ` / ${c.maxUses}` : ''}
-                </td>
-                <td className="px-4 py-3" style={{ color: 'rgba(255,255,255,0.5)' }}>
-                  {c.expiresAt
-                    ? new Date(c.expiresAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
-                    : 'Never'}
-                </td>
-                <td className="px-4 py-3">
-                  <button onClick={() => handleToggle(c)}
-                    className="rounded-lg px-2 py-0.5 text-[11px] font-semibold transition-colors"
-                    style={{
-                      background: c.isActive ? 'rgba(74,222,128,0.15)' : 'rgba(255,255,255,0.06)',
-                      color:      c.isActive ? '#4ADE80' : 'rgba(255,255,255,0.4)',
-                    }}>
-                    {c.isActive ? 'Active' : 'Inactive'}
-                  </button>
-                </td>
-                <td className="px-4 py-3">
-                  <div className="flex items-center gap-1">
-                    <button onClick={() => setModal(c)}
-                      className="rounded-lg p-1.5 transition-colors hover:bg-white/[0.08]">
-                      <Pencil size={12} style={{ color: 'rgba(255,255,255,0.5)' }} />
-                    </button>
-                    <button onClick={() => handleDelete(c)}
-                      disabled={deleting === c.id}
-                      className="rounded-lg p-1.5 transition-colors hover:bg-white/[0.08] disabled:opacity-40">
-                      {deleting === c.id
-                        ? <Spinner size={12} />
-                        : <Trash2 size={12} style={{ color: '#F87171' }} />}
-                    </button>
-                  </div>
-                </td>
-              </motion.tr>
-            ))}
-          </tbody>
-        </table>
-
-        {data?.meta && data.meta.total_pages > 1 && (
-          <div className="flex items-center justify-between px-4 py-3"
-            style={{ borderTop: '1px solid rgba(255,255,255,0.06)' }}>
-            <p className="text-[11px]" style={{ color: 'rgba(255,255,255,0.35)' }}>
-              Page {data.meta.page} of {data.meta.total_pages}
-            </p>
-            <div className="flex gap-1">
-              <button disabled={!data.meta.has_prev} onClick={() => setPage(p => p - 1)}
-                className="rounded-lg p-1.5 disabled:opacity-30 hover:bg-white/[0.05]">
-                <ChevronLeft size={14} style={{ color: 'white' }} />
-              </button>
-              <button disabled={!data.meta.has_next} onClick={() => setPage(p => p + 1)}
-                className="rounded-lg p-1.5 disabled:opacity-30 hover:bg-white/[0.05]">
-                <ChevronRight size={14} style={{ color: 'white' }} />
-              </button>
-            </div>
-          </div>
-        )}
-      </div>
-
-      {/* Modal */}
-      <AnimatePresence>
-        {modal !== null && (
-          <CouponFormModal
-            initial={modal === 'create' ? undefined : modal}
-            onClose={() => setModal(null)}
-          />
-        )}
-      </AnimatePresence>
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-5">
+      <KPageHeader title="Coupons" note="Create and manage promotional discount codes.">
+        <KButton tone="main" icon={<Plus size={16} />} onClick={() => openForm()}>New coupon</KButton>
+      </KPageHeader>
+      <DataGrid id="coupons" label="Coupons" server={server} columns={columns} rowId={c => c.id} onOpen={openForm}
+        exportName="coupons" empty={<KEmpty title="No coupons yet" body="Create one to get started." />} />
+      <CouponForm key={form.n} open={form.open} initial={form.coupon} onClose={() => setForm(f => ({ ...f, open: false }))} />
     </div>
   )
 }

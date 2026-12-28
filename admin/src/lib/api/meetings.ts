@@ -36,6 +36,12 @@ export function useMentorMeetings(params: MeetingParams) {
   })
 }
 
+/** One page of them, for the Bookings page's table. */
+export const readMeetings = (params: MeetingParams) => async (page: number, perPage: number) => {
+  const res = await api.get<{ data: { items: MentorMeetingRow[] }; meta?: { total_count: number } }>('/admin/meetings', { params: { ...params, page, per_page: perPage } })
+  return { rows: res.data.data.items, total: res.data.meta?.total_count ?? res.data.data.items.length }
+}
+
 /* ── The Live Classes week / day calendar (2026-11-18) ─────────────────────────────────────────────────────────────
    Every meeting in a span, not a page of them: /admin/meetings answers 200 at a time, so this walks the pages (a week
    of an academy is a few dozen). Cancelled ones are left out — the calendar shows what still takes the hour. */

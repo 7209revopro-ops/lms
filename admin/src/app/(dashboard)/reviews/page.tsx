@@ -1,144 +1,84 @@
 'use client'
 
-import { motion } from 'framer-motion'
+import { useMemo, useState } from 'react'
 import Link from 'next/link'
-import { Star, MessageSquare, ChevronLeft, ChevronRight, Trash2 } from 'lucide-react'
-import { PageHeader } from '@/components/ui/PageHeader'
-import { useAdminReviews, useDeleteReview, type AdminReview } from '@/lib/api/reviews'
+import { MessageSquare, Star, Trash2 } from 'lucide-react'
+import { useDeleteReview, type AdminReview } from '@/lib/api/reviews'
 import { useToast } from '@/store/ui.store'
-import Spinner from '@/components/ui/Spinner'
-import { useQueryState } from '@/lib/useQueryState'
+import { isoToDatetimeLocal } from '@/lib/timezone'
 import { AvatarImg } from '@/components/ui/AvatarImg'
-import { CsTag } from '@/components/ui/CsTag'
+import { CsTag, csName, csTeam } from '@/components/ui/CsTag'
+import { DataGrid, KButton, KDialog, KEmpty, KIconButton, KPageHeader, ask, useServerRows, type GridColumn } from '@/components/kit'
 
-function reviewer(r: AdminReview) {
-  return typeof r.userId === 'object' && r.userId !== null ? r.userId : null
-}
-function course(r: AdminReview) {
-  return typeof r.courseId === 'object' && r.courseId !== null ? r.courseId : null
-}
+const reviewer = (r: AdminReview) => (typeof r.userId === 'object' && r.userId !== null ? r.userId : null)
+const course = (r: AdminReview) => (typeof r.courseId === 'object' && r.courseId !== null ? r.courseId : null)
+const fmtDate = (d: string) => new Date(d).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
+const NEWEST = { id: 'date', dir: 'desc' } as const   // the order the server gives
 
-function fmtDate(d: string) {
-  return new Date(d).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
-}
+const Stars = ({ n }: { n: number }) => (
+  <span role="img" aria-label={`${n} out of 5`} className="inline-flex items-center gap-0.5 text-k-amber">
+    {[1, 2, 3, 4, 5].map(s => <Star key={s} size={14} fill={s <= n ? 'currentColor' : 'transparent'} aria-hidden />)}
+  </span>
+)
+const Student = ({ r }: { r: AdminReview }) => (
+  <span className="flex min-w-0 items-center gap-2.5">
+    <span className="grid h-8 w-8 flex-none place-items-center overflow-hidden rounded-full bg-k-tint text-xs font-bold text-k-link">
+      <AvatarImg src={reviewer(r)?.avatarUrl} className="h-full w-full object-cover" fallback={<span>{reviewer(r)?.name?.[0] ?? '?'}</span>} />
+    </span>
+    <span className="truncate">{reviewer(r)?.name ?? 'Student'}</span>
+  </span>
+)
+const CourseLink = ({ r }: { r: AdminReview }) => { const c = course(r); return c ? <Link href={`/courses/${c.id}/edit`} className="font-semibold text-k-link hover:underline">{c.title}</Link> : <span className="text-k-mute">—</span> }
 
 export default function ReviewsPage() {
-  const [page, setPage] = useQueryState('page', 1)   // in the address bar: a reload keeps the page
-  const { data, isLoading } = useAdminReviews({ page, per_page: 12 })
-  const del   = useDeleteReview()
-  const toast = useToast()
+  const server  = useServerRows<AdminReview>({ id: 'reviews', queryKey: ['admin', 'reviews'], url: '/admin/reviews' })
+  const del     = useDeleteReview()
+  const toast   = useToast()
+  const [open, setOpen] = useState(false)
+  const [shown, setShown] = useState<AdminReview | null>(null)   // stays while the panel leaves the screen
 
   const onDelete = async (r: AdminReview) => {
-    if (!confirm('Delete this review? This action cannot be undone.')) return
+    if (!await ask('Delete this review? This action cannot be undone.', 'Delete')) return
     try {
       await del.mutateAsync(r.id)
+      setOpen(false)
       toast.success('Review deleted')
     } catch (err: any) {
       toast.error('Could not delete review', err?.response?.data?.error?.message)
     }
   }
 
+  const columns = useMemo<GridColumn<AdminReview>[]>(() => [
+    { id: 'student', header: 'Student', main: true, width: 190, value: r => reviewer(r)?.name ?? 'Student', cell: r => <Student r={r} /> },
+    { id: 'rating', header: 'Rating', type: 'number', width: 120, value: r => r.rating, cell: r => <Stars n={r.rating} /> },
+    { id: 'comment', header: 'Comment', width: 290, value: r => r.comment, cell: r => r.comment ? <span title={r.comment} className="max-sm:line-clamp-4">{r.comment}</span> : <span className="text-k-mute">—</span> },
+    { id: 'course', header: 'Course', width: 185, value: r => course(r)?.title, cell: r => <CourseLink r={r} /> },
+    { id: 'date', header: 'Date', type: 'date', width: 130, value: r => isoToDatetimeLocal(r.createdAt), text: r => fmtDate(r.createdAt) },
+    { id: 'actions', header: 'Actions', noFilter: true, width: 90, value: () => '', cell: r => <span onClick={e => e.stopPropagation()}><KIconButton label={`Delete the review by ${reviewer(r)?.name ?? 'a student'}`} disabled={del.isPending} onClick={() => void onDelete(r)} className="text-k-red max-md:h-11 max-md:w-11"><Trash2 size={15} /></KIconButton></span> },
+    { id: 'email', header: 'Email', width: 230, value: r => reviewer(r)?.email },
+    { id: 'cs', header: 'CS and team', width: 190, value: r => [csName(reviewer(r)?.tetraCs), csTeam(reviewer(r)?.tetraCs)].filter(Boolean).join(', '), cell: r => <CsTag cs={reviewer(r)?.tetraCs} variant="cell" /> },
+  ], [del.isPending]) // eslint-disable-line react-hooks/exhaustive-deps
+
   return (
-    <div>
-      <PageHeader
-        title="Reviews"
-        subtitle="Every review students have submitted, newest first"
-        badge={{ label: 'Moderation', color: '#FACC15' }}
-      />
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-5">
+      <KPageHeader title="Reviews" note="Every review students have submitted, newest first." />
+      <DataGrid id="reviews" label="Reviews" server={server} sort={NEWEST} columns={columns} rowId={r => r.id} onOpen={r => { setShown(r); setOpen(true) }}
+        exportName="reviews" empty={<KEmpty icon={<MessageSquare size={26} />} title="No reviews submitted yet" />} />
 
-      {isLoading && (
-        <div className="flex items-center justify-center gap-2 py-16 text-sm" style={{ color: 'rgba(255,255,255,0.4)' }}>
-          <Spinner size={14} />Loading…
-        </div>
-      )}
-
-      {!isLoading && data?.docs.length === 0 && (
-        <div className="flex flex-col items-center justify-center gap-3 py-20 text-sm" style={{ color: 'rgba(255,255,255,0.35)' }}>
-          <div className="flex h-12 w-12 items-center justify-center rounded-2xl" style={{ background: 'rgba(255,255,255,0.05)' }}>
-            <MessageSquare size={20} style={{ color: 'rgba(255,255,255,0.2)' }} />
+      <KDialog side open={open} onClose={() => setOpen(false)} title={`Review by ${shown ? reviewer(shown)?.name ?? 'a student' : ''}`}
+        footer={shown && <KButton tone="danger" icon={<Trash2 size={15} />} busy={del.isPending} onClick={() => void onDelete(shown)}>Delete</KButton>}>
+        {shown && (
+          <div className="grid gap-3">
+            <div className="flex flex-wrap items-center gap-3"><Stars n={shown.rating} /><span className="text-k-mute">{fmtDate(shown.createdAt)}</span></div>
+            <p className="whitespace-pre-line break-words leading-relaxed">{shown.comment || <span className="text-k-mute">No comment written.</span>}</p>
+            <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1.5 border-t border-k-line pt-3">
+              <dt className="text-k-mute">Course</dt><dd><CourseLink r={shown} /></dd>
+              <dt className="text-k-mute">Email</dt><dd className="break-words">{reviewer(shown)?.email ?? '—'}</dd>
+              <dt className="text-k-mute">CS</dt><dd><CsTag cs={reviewer(shown)?.tetraCs} variant="cell" /></dd>
+            </dl>
           </div>
-          <p>No reviews submitted yet.</p>
-        </div>
-      )}
-
-      <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
-        {data?.docs.map((r, i) => {
-          const u = reviewer(r)
-          const c = course(r)
-          return (
-            <motion.div key={r.id}
-              initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.025 }}
-              className="rounded-2xl p-4 transition-colors hover:bg-white/[0.02]"
-              style={{ background: 'rgba(255,255,255,0.025)', border: '1px solid rgba(255,255,255,0.07)' }}>
-              <div className="flex items-start justify-between gap-3">
-                <div className="flex items-center gap-2.5 min-w-0">
-                  <div className="flex h-9 w-9 flex-shrink-0 items-center justify-center overflow-hidden rounded-full"
-                    style={{ background: 'rgba(0,87,184,0.15)', border: '1px solid rgba(0,87,184,0.25)' }}>
-                    <AvatarImg src={u?.avatarUrl}
-                      className="h-full w-full object-cover"
-                      fallback={<span className="text-xs font-bold" style={{ color: '#0057b8' }}>{u?.name?.[0] ?? '?'}</span>} />
-                  </div>
-                  <div className="min-w-0">
-                    <p className="truncate text-sm font-semibold text-white">{u?.name ?? 'Student'}</p>
-                    {u?.email && (
-                      <p className="truncate text-[11px]" style={{ color: 'rgba(255,255,255,0.35)' }}>{u.email}</p>
-                    )}
-                    <CsTag cs={u?.tetraCs} />
-                  </div>
-                </div>
-                <div className="flex items-center gap-0.5 flex-shrink-0">
-                  {[1,2,3,4,5].map(s => (
-                    <Star key={s} size={13} fill={s <= r.rating ? '#FACC15' : 'transparent'}
-                      style={{ color: '#FACC15' }} />
-                  ))}
-                </div>
-              </div>
-
-              {r.comment && (
-                <p className="mt-2.5 text-sm leading-relaxed" style={{ color: 'rgba(255,255,255,0.7)' }}>
-                  {r.comment}
-                </p>
-              )}
-
-              <div className="mt-3 flex items-center justify-between text-[11px]"
-                style={{ borderTop: '1px solid rgba(255,255,255,0.05)', paddingTop: 10, color: 'rgba(255,255,255,0.4)' }}>
-                <div className="flex items-center gap-2">
-                  <span>{fmtDate(r.createdAt)}</span>
-                  <button onClick={() => onDelete(r)} disabled={del.isPending}
-                    className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 transition-colors hover:bg-red-500/10 disabled:opacity-40"
-                    style={{ color: 'rgba(248,113,113,0.85)' }}>
-                    <Trash2 size={10} />Delete
-                  </button>
-                </div>
-                {c && (
-                  <Link href={`/courses/${c.id}/edit`} className="font-semibold transition-opacity hover:opacity-70"
-                    style={{ color: '#0057b8' }}>
-                    {c.title} →
-                  </Link>
-                )}
-              </div>
-            </motion.div>
-          )
-        })}
-      </div>
-
-      {data && data.meta.total_pages > 1 && (
-        <div className="mt-6 flex items-center justify-center gap-2">
-          <button onClick={() => setPage(p => Math.max(1, p - 1))} disabled={!data.meta.has_prev}
-            className="flex h-8 items-center gap-1 rounded-xl px-3 text-xs font-semibold transition-colors hover:bg-white/[0.08] disabled:opacity-30"
-            style={{ color: 'rgba(255,255,255,0.6)', background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.08)' }}>
-            <ChevronLeft size={12} />Previous
-          </button>
-          <span className="text-xs" style={{ color: 'rgba(255,255,255,0.4)' }}>
-            Page {page} of {data.meta.total_pages}
-          </span>
-          <button onClick={() => setPage(p => p + 1)} disabled={!data.meta.has_next}
-            className="flex h-8 items-center gap-1 rounded-xl px-3 text-xs font-semibold transition-colors hover:bg-white/[0.08] disabled:opacity-30"
-            style={{ color: 'rgba(255,255,255,0.6)', background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.08)' }}>
-            Next<ChevronRight size={12} />
-          </button>
-        </div>
-      )}
+        )}
+      </KDialog>
     </div>
   )
 }

@@ -1,6 +1,6 @@
 'use client'
 import { useQuery, useMutation, useQueryClient, keepPreviousData } from '@tanstack/react-query'
-import { api, apiGet, apiPost, apiDelete } from '@/lib/axios'
+import { apiGet, apiPost, apiDelete } from '@/lib/axios'
 
 /* Duplicate student accounts — found by a shared phone number, merged into
    one by a super admin (backend services/accountMerge.service.ts). */
@@ -58,7 +58,6 @@ const KEYS = {
   list:    (dismissed: boolean) => ['admin', 'duplicates', 'list', dismissed] as const,
   compare: (ids: string[]) => ['admin', 'duplicates', 'compare', ...ids] as const,
   preview: (p: string, s: string, picks: Picks) => ['admin', 'duplicates', 'preview', p, s, picks] as const,
-  merges:  (page: number) => ['admin', 'duplicates', 'merges', page] as const,
 }
 
 export function useDuplicateGroups(dismissed = false) {
@@ -136,18 +135,6 @@ export function useUndismissGroup() {
   return useMutation({
     mutationFn: (key: string) => apiDelete<{ key: string }>(`/admin/duplicates/dismiss/${encodeURIComponent(key)}`),
     onSuccess:  () => qc.invalidateQueries({ queryKey: KEYS.all }),
-  })
-}
-
-export function useMergeHistory(page = 1) {
-  return useQuery({
-    queryKey: KEYS.merges(page),
-    queryFn: async () => {
-      const res = await api.get<{ success: true; data: MergeRecord[]; meta: { total_count: number; total_pages: number; page: number } }>(
-        '/admin/duplicates/merges', { params: { page, per_page: 20 } })
-      return res.data
-    },
-    staleTime: 0,
   })
 }
 

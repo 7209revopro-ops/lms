@@ -1,15 +1,16 @@
 'use client'
 
-import { useMemo, useState } from 'react'
-import { MonitorSmartphone, Check, X, RotateCcw, ShieldCheck, Lock, Unlock } from 'lucide-react'
+import { useState } from 'react'
+import { Check, X, RotateCcw } from 'lucide-react'
 import {
-  useDevices, useApproveDevice, useRevokeDevice, useDeviceLimit, useSetDeviceLimit,
+  useApproveDevice, useRevokeDevice, useDeviceLimit, useSetDeviceLimit,
   type DeviceView,
 } from '@/lib/api/devices'
 import { useCurrentUser } from '@/lib/api/user'
 import { useToast } from '@/store/ui.store'
-import Spinner from '@/components/ui/Spinner'
 import { CsTag } from '@/components/ui/CsTag'
+import { DataGrid, KButton, KEmpty, KPageHeader, KStatus, KPager, KSwitch, useServerRows, type GridColumn, type KTone } from '@/components/kit'
+import { csColumn, dayText, errorText, stamp } from '@/components/viewers/parts'
 
 function timeAgo(iso: string): string {
   const then = new Date(iso).getTime()
@@ -21,25 +22,7 @@ function timeAgo(iso: string): string {
   const d = Math.floor(h / 24); return d < 30 ? `${d}d ago` : new Date(iso).toLocaleDateString()
 }
 
-const STATUS_META: Record<DeviceView['status'], { label: string; color: string; bg: string }> = {
-  approved: { label: 'approved', color: '#10B981', bg: 'rgba(16,185,129,0.14)' },
-  pending:  { label: 'pending',  color: '#D97706', bg: 'rgba(217,119,6,0.14)'  },
-  revoked:  { label: 'revoked',  color: '#6B7280', bg: 'rgba(107,114,128,0.14)' },
-}
-
-function StatusBadge({ status, isMain }: { status: DeviceView['status']; isMain: boolean }) {
-  const m = STATUS_META[status]
-  return (
-    <span className="inline-flex items-center gap-1.5">
-      <span className="inline-flex items-center rounded-lg px-2 py-0.5 text-[11px] font-semibold capitalize"
-        style={{ background: m.bg, color: m.color }}>{m.label}</span>
-      {isMain && (
-        <span className="inline-flex items-center gap-0.5 rounded-lg px-1.5 py-0.5 text-[10px] font-semibold"
-          style={{ background: 'rgba(0,87,184,0.12)', color: '#0057b8' }}><ShieldCheck size={9} />main</span>
-      )}
-    </span>
-  )
-}
+const STATUS: Record<DeviceView['status'], readonly [KTone, string]> = { approved: ['green', 'Approved'], pending: ['amber', 'Pending'], revoked: ['grey', 'Revoked'] }
 
 /* The master switch.
 
@@ -66,87 +49,41 @@ function LimitSwitch() {
       const next = await setLimit.mutateAsync(!enabled)
       toast.success(next.enabled
         ? 'Device limit is back on'
-        : 'Device limit is off — students can sign in on any device')
+        : 'Device limit is off: students can sign in on any device')
     } catch (err: unknown) {
-      const msg = (err as { response?: { data?: { error?: { message?: string } } } })
-        ?.response?.data?.error?.message
-      toast.error(msg ?? 'Could not change the setting.')
+      toast.error(errorText(err) ?? 'Could not change the setting.')
     }
   }
 
   if (isLoading) return null
 
   return (
-    <section
-      className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border p-4"
-      style={enabled
-        ? { borderColor: 'rgba(16,185,129,0.28)', background: 'rgba(16,185,129,0.05)' }
-        : { borderColor: 'rgba(217,119,6,0.35)',  background: 'rgba(217,119,6,0.07)' }}
-    >
-      <div className="flex min-w-0 items-start gap-3">
-        <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg"
-          style={enabled
-            ? { background: 'rgba(16,185,129,0.14)', color: '#10B981' }
-            : { background: 'rgba(217,119,6,0.14)',  color: '#D97706' }}>
-          {enabled ? <Lock size={15} /> : <Unlock size={15} />}
-        </span>
-        <div className="min-w-0">
-          <p className="text-[14px] font-semibold text-white">
-            {enabled ? 'Two-device limit is ON' : 'Two-device limit is OFF'}
-          </p>
-          <p className="mt-0.5 text-[12px] text-gray-500">
-            {enabled
-              ? 'Students are held to two approved devices. New devices appear below for approval.'
-              : 'Students can sign in on any device. Nothing is blocked and no new device requests are recorded.'}
-          </p>
-          {state?.updatedByName && (
-            <p className="mt-1 text-[11px] text-gray-400">
-              Last changed by {state.updatedByName}
-              {state.updatedAt ? ` · ${timeAgo(state.updatedAt)}` : ''}
-            </p>
-          )}
-          {!isSuper && (
-            <p className="mt-1 text-[11px] text-gray-400">
-              Only a super admin can change this — it applies to every academy.
-            </p>
-          )}
-        </div>
+    <section aria-label="Two-device limit" className="flex items-start justify-between gap-4 rounded-[14px] border border-k-line bg-k-card p-4">
+      <div className="min-w-0">
+        <p className="flex flex-wrap items-center gap-2 font-semibold">Two-device limit <KStatus tone={enabled ? 'green' : 'amber'}>{enabled ? 'On' : 'Off'}</KStatus></p>
+        <p className="mt-1 text-[13px] text-k-mute">
+          {enabled
+            ? 'Students are held to two approved devices. New devices appear below for approval.'
+            : 'Students can sign in on any device. Nothing is blocked and no new device requests are recorded.'}
+          {state?.updatedByName && ` Last changed by ${state.updatedByName}${state.updatedAt ? `, ${timeAgo(state.updatedAt)}` : ''}.`}
+          {!isSuper && ' Only a super admin can change this. It applies to every academy.'}
+        </p>
       </div>
-
-      <button
-        type="button"
-        onClick={flip}
-        disabled={!isSuper || setLimit.isPending}
-        title={isSuper
-          ? (enabled ? 'Turn the limit off' : 'Turn the limit back on')
-          : 'Only a super admin can change this'}
-        aria-pressed={enabled}
-        aria-label="Two-device limit"
-        className="relative inline-flex h-7 w-12 shrink-0 items-center rounded-full transition-colors disabled:cursor-not-allowed disabled:opacity-50"
-        style={{ background: enabled ? '#10B981' : '#D1D5DB' }}
-      >
-        <span
-          className="inline-block h-5 w-5 transform rounded-full bg-white shadow transition-transform"
-          style={{ transform: enabled ? 'translateX(26px)' : 'translateX(4px)' }}
-        />
-      </button>
+      <span title={isSuper ? (enabled ? 'Turn the limit off' : 'Turn the limit back on') : 'Only a super admin can change this'} className="flex min-h-11 flex-none items-center">
+        <KSwitch label="Two-device limit" checked={enabled} disabled={!isSuper || setLimit.isPending} onChange={() => void flip()} />
+      </span>
     </section>
   )
 }
 
 export default function DevicesPage() {
-  const { data: devices = [], isLoading, isError } = useDevices('all')
+  const server = useServerRows<DeviceView>({ id: 'devices', queryKey: ['admin', 'devices'], url: '/admin/devices' })
+  /* The ones waiting have a list of their own, whatever page the table is on. */
+  const waiting = useServerRows<DeviceView>({ id: 'devices-waiting', queryKey: ['admin', 'devices', 'waiting'], url: '/admin/devices', params: { status: 'pending' }, pageKey: 'wpage' }), pending = waiting.rows
   const approve = useApproveDevice()
   const revoke = useRevokeDevice()
   const toast = useToast()
   const [busy, setBusy] = useState<string | null>(null)
-
-  const pending = useMemo(() => devices.filter(d => d.status === 'pending'), [devices])
-  const approvedByUser = useMemo(() => {
-    const map = new Map<string, number>()
-    for (const d of devices) if (d.status === 'approved') map.set(d.userId, (map.get(d.userId) ?? 0) + 1)
-    return map
-  }, [devices])
 
   async function act(id: string, action: 'approve' | 'revoke') {
     setBusy(id)
@@ -155,138 +92,66 @@ export default function DevicesPage() {
       else await revoke.mutateAsync(id)
       toast.success(action === 'approve' ? 'Device approved' : 'Device revoked')
     } catch (err: unknown) {
-      const msg = (err as { response?: { data?: { error?: { message?: string } } } })?.response?.data?.error?.message
-      toast.error(msg ?? 'Could not update the device.')
+      toast.error(errorText(err) ?? 'Could not update the device.')
     } finally {
       setBusy(null)
     }
   }
 
-  if (isLoading) return <div className="flex min-h-[40vh] items-center justify-center"><Spinner /></div>
-  if (isError) return <div className="p-6 text-[14px] text-red-600">Could not load devices. Try again.</div>
+  const buttons = (d: DeviceView) => {
+    const atLimit = d.ownerApproved >= 2
+    if (d.status === 'approved') return <KButton small disabled={busy === d.id} icon={<X size={14} />} onClick={() => void act(d.id, 'revoke')} className="max-md:min-h-11">Revoke</KButton>
+    return <>
+      <KButton small disabled={busy === d.id || atLimit} title={atLimit ? "Revoke one of this student's devices first" : undefined} icon={d.status === 'pending' ? <Check size={14} className="text-k-green" /> : <RotateCcw size={14} />}
+        onClick={() => void act(d.id, 'approve')} className="max-md:min-h-11">{d.status === 'pending' ? 'Approve' : 'Approve again'}</KButton>
+      {d.status === 'pending' && <KButton small tone="danger" disabled={busy === d.id} icon={<X size={14} />} onClick={() => void act(d.id, 'revoke')} className="max-md:min-h-11">Deny</KButton>}
+    </>
+  }
+
+  const columns: GridColumn<DeviceView>[] = [
+    { id: 'name', header: 'Student', main: true, width: 200, value: d => d.name ?? d.email },
+    { id: 'device', header: 'Device', width: 190, value: d => d.label ?? 'Unknown device' },
+    { id: 'status', header: 'Status', width: 185, value: d => STATUS[d.status][1] + (d.isMain ? ', main' : ''), cell: d => <span className="flex items-center gap-1.5"><KStatus tone={STATUS[d.status][0]}>{STATUS[d.status][1]}</KStatus>{d.isMain && <KStatus tone="blue">Main</KStatus>}</span> },
+    { id: 'seen', header: 'Last seen', type: 'date', width: 130, value: d => stamp(d.lastSeenAt), text: d => dayText(d.lastSeenAt), cell: d => (d.lastSeenAt ? <span title={new Date(d.lastSeenAt).toLocaleString()}>{timeAgo(d.lastSeenAt)}</span> : <span className="text-k-mute">—</span>) },
+    { id: 'actions', header: 'Actions', noFilter: true, width: 210, value: () => '', cell: d => <span className="flex items-center gap-1.5" onClick={e => e.stopPropagation()}>{buttons(d)}</span> },
+    { id: 'email', header: 'Email', width: 240, value: d => d.email },
+    { id: 'phone', header: 'Phone', width: 150, value: d => d.phone },
+    { id: 'ip', header: 'IP address', width: 140, value: d => d.ip },
+    { id: 'asked', header: 'Added', type: 'date', width: 130, value: d => stamp(d.createdAt), text: d => dayText(d.createdAt) },
+    csColumn<DeviceView>(),
+  ]
 
   return (
-    <div className="mx-auto flex max-w-5xl flex-col gap-8 p-6">
-      <div className="flex items-center gap-3">
-        <span className="flex h-10 w-10 items-center justify-center rounded-xl" style={{ background: 'rgba(0,87,184,0.10)', color: '#0057b8' }}>
-          <MonitorSmartphone size={20} />
-        </span>
-        <div>
-          <h1 className="text-[20px] font-bold text-white">Devices</h1>
-          <p className="text-[13px] text-gray-500">
-            Students may use two devices. The first is auto-approved; a second needs your approval here.
-            Revoking a device frees a slot and ends its session within minutes.
-          </p>
-        </div>
-      </div>
-
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-5">
+      <KPageHeader title="Devices" note="Students may use two devices. The first is approved by itself, a second needs your approval here. Revoking a device frees a place and ends its session within minutes." />
       <LimitSwitch />
 
-      {/* Pending requests */}
-      <section className="flex flex-col gap-3">
-        <h2 className="text-[14px] font-semibold text-white">
-          Pending requests{pending.length ? ` (${pending.length})` : ''}
-        </h2>
-        {pending.length === 0 ? (
-          <div className="rounded-2xl border border-gray-100 bg-white p-6 text-[13px] text-gray-500">
-            No devices waiting for approval.
-          </div>
-        ) : (
-          <ul className="flex list-none flex-col gap-2">
-            {pending.map(d => {
-              const atLimit = (approvedByUser.get(d.userId) ?? 0) >= 2
-              return (
-                <li key={d.id} className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border p-4"
-                  style={{ borderColor: 'rgba(217,119,6,0.3)', background: 'rgba(217,119,6,0.04)' }}>
+      {!waiting.loading && !waiting.error && (
+        <section className="grid grid-cols-[minmax(0,1fr)] gap-2.5">
+          <h2 className="text-base font-bold">Waiting for approval{waiting.total ? ` (${waiting.total})` : ''}</h2>
+          {pending.length === 0 ? <p className="rounded-[14px] border border-k-line bg-k-card p-4 text-k-mute">No devices waiting for approval.</p> : (
+            <ul className="divide-y divide-k-line rounded-[14px] border border-k-line bg-k-card">
+              {pending.map(d => (
+                <li key={d.id} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
                   <div className="min-w-0">
-                    <p className="text-[14px] font-semibold text-white">
-                      {d.name ?? d.email}
-                      {d.phone && <span className="font-normal text-gray-500"> · {d.phone}</span>}
-                    </p>
-                    <p className="mt-0.5 text-[12px] text-gray-500">
-                      {d.email} · {d.label ?? 'Unknown device'}{d.ip ? ` · ${d.ip}` : ''} · requested {timeAgo(d.createdAt)}
-                      {atLimit && ' · already has 2 approved'}
-                    </p>
+                    <p className="font-semibold">{d.name ?? d.email}</p>
+                    <p className="break-words text-[13px] text-k-mute">{[d.email, d.phone, d.label ?? 'Unknown device', d.ip].filter(Boolean).join(', ')}. Asked {timeAgo(d.createdAt)}.</p>
+                    {d.ownerApproved >= 2 && <p className="text-[13px] font-semibold text-k-amber">Already has two approved devices. Revoke one of them first.</p>}
                     <CsTag cs={d.tetraCs} />
                   </div>
-                  <div className="flex shrink-0 items-center gap-2">
-                    <button
-                      disabled={busy === d.id || atLimit}
-                      onClick={() => act(d.id, 'approve')}
-                      title={atLimit ? 'Revoke one of this student\'s devices first' : undefined}
-                      className="inline-flex h-8 items-center gap-1.5 rounded-lg px-3 text-[13px] font-semibold text-white transition disabled:opacity-40"
-                      style={{ background: '#10B981' }}>
-                      <Check size={14} /> Approve
-                    </button>
-                    <button
-                      disabled={busy === d.id}
-                      onClick={() => act(d.id, 'revoke')}
-                      className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-gray-100 px-3 text-[13px] font-semibold text-gray-600 transition hover:bg-gray-200 disabled:opacity-40">
-                      <X size={14} /> Deny
-                    </button>
-                  </div>
+                  <div className="flex flex-none items-center gap-2">{buttons(d)}</div>
                 </li>
-              )
-            })}
-          </ul>
-        )}
-      </section>
+              ))}
+            </ul>
+          )}
+          <KPager id="devices-waiting" label="devices waiting" server={waiting} />
+        </section>
+      )}
 
-      {/* All devices */}
-      <section className="flex flex-col gap-3">
-        <h2 className="text-[14px] font-semibold text-white">All devices</h2>
-        <div className="overflow-hidden rounded-2xl border border-gray-100 bg-white">
-          <table className="w-full border-collapse text-left">
-            <thead>
-              <tr className="border-b border-gray-100 text-[11px] font-semibold uppercase tracking-wide text-gray-400">
-                <th className="px-4 py-3">Student</th>
-                <th className="px-4 py-3">Device</th>
-                <th className="px-4 py-3">Status</th>
-                <th className="px-4 py-3">Last seen</th>
-                <th className="px-4 py-3 text-right">Action</th>
-              </tr>
-            </thead>
-            <tbody>
-              {devices.length === 0 ? (
-                <tr><td colSpan={5} className="px-4 py-6 text-center text-[13px] text-gray-400">No devices yet.</td></tr>
-              ) : devices.map(d => {
-                const atLimit = (approvedByUser.get(d.userId) ?? 0) >= 2
-                return (
-                  <tr key={d.id} className="border-b border-gray-50 last:border-b-0">
-                    <td className="px-4 py-3 align-top">
-                      <p className="text-[13px] font-medium text-white">{d.name ?? d.email}</p>
-                      <p className="text-[12px] text-gray-500">{d.email}{d.phone ? ` · ${d.phone}` : ''}</p>
-                      <CsTag cs={d.tetraCs} />
-                    </td>
-                    <td className="px-4 py-3 align-top text-[13px] text-gray-700">
-                      {d.label ?? 'Unknown device'}
-                      {d.ip && <span className="block text-[12px] text-gray-400">{d.ip}</span>}
-                    </td>
-                    <td className="px-4 py-3 align-top"><StatusBadge status={d.status} isMain={d.isMain} /></td>
-                    <td className="px-4 py-3 align-top text-[13px] text-gray-500">{d.lastSeenAt ? timeAgo(d.lastSeenAt) : '—'}</td>
-                    <td className="px-4 py-3 text-right align-top">
-                      {d.status === 'approved' ? (
-                        <button disabled={busy === d.id} onClick={() => act(d.id, 'revoke')}
-                          className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-gray-100 px-3 text-[13px] font-semibold text-gray-600 transition hover:bg-gray-200 disabled:opacity-40">
-                          <X size={14} /> Revoke
-                        </button>
-                      ) : d.status === 'revoked' ? (
-                        <button disabled={busy === d.id || atLimit} onClick={() => act(d.id, 'approve')}
-                          title={atLimit ? 'Student already has 2 approved devices' : undefined}
-                          className="inline-flex h-8 items-center gap-1.5 rounded-lg px-3 text-[13px] font-semibold text-white transition disabled:opacity-40"
-                          style={{ background: '#10B981' }}>
-                          <RotateCcw size={14} /> Re-approve
-                        </button>
-                      ) : (
-                        <span className="text-[13px] text-gray-300">—</span>
-                      )}
-                    </td>
-                  </tr>
-                )
-              })}
-            </tbody>
-          </table>
-        </div>
+      <section className="grid grid-cols-[minmax(0,1fr)] gap-2.5">
+        <h2 className="text-base font-bold">All devices</h2>
+        <DataGrid id="devices" label="Devices" server={server} columns={columns} rowId={d => d.id}
+          exportName="devices" empty={<KEmpty title="No devices yet" />} />
       </section>
     </div>
   )

@@ -20,24 +20,8 @@ export interface DeviceView {
   createdAt:  string
   approvedAt: string | null
   lastSeenAt: string | null
-}
-
-const KEYS = {
-  list: (status: string) => ['admin', 'devices', status] as const,
-}
-
-/** All student devices (pending first), or one status. */
-export function useDevices(status: DeviceStatus | 'all' = 'all') {
-  return useQuery({
-    queryKey: KEYS.list(status),
-    queryFn: async () => {
-      const params: Record<string, string> = {}
-      if (status !== 'all') params['status'] = status
-      const res = await api.get<{ success: true; data: DeviceView[] }>('/admin/devices', { params })
-      return res.data.data
-    },
-    staleTime: 20_000,
-  })
+  /** How many approved devices this student has in all. */
+  ownerApproved: number
 }
 
 export function useApproveDevice() {

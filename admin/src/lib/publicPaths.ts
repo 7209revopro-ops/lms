@@ -16,4 +16,7 @@
    /sso belongs here for the same reason as /login etc: somebody arriving
    from the Root portal has no session yet, by definition — the one route
    whose entire job is to establish a session cannot itself require one. */
-export const PUBLIC_PATHS = new Set(['/login', '/forgot-password', '/reset-password', '/sso'])
+export const PUBLIC_PATHS = new Set(['/login', '/forgot-password', '/reset-password', '/sso',
+  /* The redesign's parts on made-up data. Development only: in production the page itself is a 404. */
+  ...(process.env.NODE_ENV === 'development' ? ['/design'] : []),
+])
