@@ -105,6 +105,16 @@ export interface VerificationPending {
   verificationRequired: true
 }
 
+/* Forex sign-up never makes an account (2026-12-28): a Forex student's account comes from the
+   finance-approved enrolment (POST /integrations/finance/enrolment) or a staff add in admin, so the
+   full sign-up form with a Forex programme only completes an account that already exists. The
+   programme ids are the form's (client/src/lib/programs.ts: forex-beginner / -intermediate / -advanced).
+   The quick (express) form picks no programme, so it is left as it was. */
+const wantsForex = (programs?: string[] | null) =>
+  (programs ?? []).some(p => /^forex\b/i.test(String(p).trim()))
+const NO_ACCOUNT_MESSAGE =
+  "We couldn't find an account for this email. Your account is made when your enrolment is approved — please contact Delta or your salesperson."
+
 export class AuthError extends Error {
   constructor(
     public readonly code: string,
@@ -196,6 +206,9 @@ export class AuthService {
         409,
       )
     }
+
+    /* 2. No account and a Forex programme picked (an older full form, with a password): no new account. */
+    if (wantsForex(dto.enrollmentApplication?.programs)) throw new AuthError('NO_ACCOUNT', NO_ACCOUNT_MESSAGE, 404)
 
     /* 3. Determine signup type:
           - explicit flag from client takes priority
@@ -326,6 +339,10 @@ export class AuthService {
       logger.info({ userId: user.id, reopened }, 'Sign-up with a verified code: existing account updated')
       return { user: toSafeUser(user), tokens }
     }
+
+    /* No account on this email and a Forex programme picked: sign-up does not create one (the code proved
+       the address, so saying so tells only its owner). Other programmes still sign up as before. */
+    if (wantsForex(app.programs)) throw new AuthError('NO_ACCOUNT', NO_ACCOUNT_MESSAGE, 404)
 
     const orgSlug = dto.organizationSlug ?? (app.homeCountry === 'India' ? 'bangalore' : 'dubai')
     const orgDoc = await OrganizationModel.findOne({ slug: orgSlug }).select('_id').lean()
