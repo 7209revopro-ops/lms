@@ -77,7 +77,7 @@ export default function ClassDetail() {
           <Body>{t('classes.minutes', { mins: lc.durationMins })}{lc.language ? ` · ${lc.language}` : ''}</Body>
           <Body>
             {lc.isOnline === false
-              ? `${t('classes.inPerson')}${lc.location ? ` · ${lc.location}` : ''}${lc.room ? ` · ${lc.room}` : ''}`
+              ? t('classes.inPerson')
               : internal ? (interactive ? t('classes.viaRoom') : t('classes.viaStream')) : t('classes.viaMeet')}
           </Body>
           {lc.description ? <Body muted>{lc.description}</Body> : null}

@@ -153,7 +153,7 @@ export function ClassCard({ lc, booking, hasOther, heldTwin, now, onPress }: {
             {lc.instructor?.name && <Meta icon="person-outline" text={lc.instructor.name} />}
             <Meta icon={inPerson ? 'location-outline' : 'videocam-outline'}
               text={inPerson
-                ? [lc.location, lc.room].filter(Boolean).join(' · ') || t('classes.inPerson')
+                ? t('classes.inPerson')
                 : `${t('classes.onlineLabel')}${lc.language ? ` · ${lc.language}` : ''}`} />
           </View>
         </View>
