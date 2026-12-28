@@ -275,8 +275,9 @@ export function EditStudentModal({ user, onClose, onSuccess }: Props) {
   const [localBlocked, setLocalBlocked] = useState<Record<string, Set<string>>>({})
   const [expandedEnrollments, setExpandedEnrollments] = useState<Set<string>>(new Set())
 
-  /* All courses for the "add" picker */
-  const { data: coursesData } = useCourses({ per_page: 200 })
+  /* All courses for the "add" picker — real courses only: programmes' hidden "Program: …" courses are left out, as
+     on the Courses page (2026-12-28). Students join a programme from the Programmes page. */
+  const { data: coursesData } = useCourses({ per_page: 200, programs: 'exclude' })
   const allCourses = coursesData?.docs ?? []
   const [addCourseId, setAddCourseId] = useState('')
 
