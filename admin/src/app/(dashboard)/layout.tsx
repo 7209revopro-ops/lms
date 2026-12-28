@@ -16,6 +16,7 @@ import { Toaster } from '@/components/ui/Toaster'
 import { ChatNotifier } from '@/components/chat/ChatNotifier'
 import { InstallPopup } from '@/components/pwa/InstallPopup'
 import { AdminGuard } from '@/components/auth/AdminGuard'
+import { KeptFilters } from '@/components/layout/KeptFilters'
 import { RootPortalHistoryBridge } from '@/components/RootPortalHistoryBridge'
 import { MeetingOutcomeGate } from '@/components/meetings/MeetingOutcomeGate'
 import { ClassOutcomeGate } from '@/components/live-classes/ClassOutcomeGate'
@@ -40,7 +41,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
      topbar (a sibling, not a child of <main>) can follow the same number,
      and the CSS transition keeps the collapse/expand slide. */
   return (
-    <AdminGuard>
+    <AdminGuard><KeptFilters>
       <RootPortalHistoryBridge />
       <div
         /* --dock: how much of a phone's bottom the bar takes. Anything fixed to the bottom, or as tall as the screen, allows for it. */
@@ -76,6 +77,6 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
         <MeetingOutcomeGate />
         <ClassOutcomeGate />
       </div>
-    </AdminGuard>
+    </KeptFilters></AdminGuard>
   )
 }

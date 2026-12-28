@@ -5,8 +5,8 @@
 
    - a column is dragged by its heading to move it and by its edge to size it;
      its menu sorts, filters, freezes and hides it. The layout is remembered
-     per table in this browser. Filters are not: rows missing because of
-     something ticked last week look like lost data;
+     per table in this browser, and so are the filters (the user,
+     2026-12-28), until removed: each stays in sight above the table;
    - a cell is reached with the arrow keys, opened with a double click, Enter,
      F2 or by typing, and saved with Enter or Tab. Only columns given `edit`
      open, and one cell is saved at a time through the page's own API call, so
@@ -19,14 +19,16 @@
 ───────────────────────────────────────────────────────────── */
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent as RPointer, type ReactNode } from 'react'
 import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, ChevronDown, ChevronLeft, ChevronRight, Columns3, Download, EyeOff, Filter, Loader2, Pencil, Pin, PinOff, Undo2, X } from 'lucide-react'
+import { usePathname } from 'next/navigation'
 import { cn } from '@/lib/utils'
+import { keepView, keptView } from '@/lib/keptViews'
 import { useIsMobile } from '@/hooks/useIsMobile'
 import { KButton, KEmpty, KIconButton, KInput, KSearch, KSelect } from './controls'
 import { AnimatePresence, motion } from 'framer-motion'
 import { SPRING } from './motion'
 import { KPopover } from './overlays'
 import { SIZES, usePageSize, type PageSize, type ServerRows } from './server-rows'
-import { conditionOn, filterOn, filterRows, isBlank, labelOf, mergeOrder, sortRows, toCsv, valuesOf, type ColumnFilter, type FilterOp, type Filters, type LogicColumn, type Sort } from './grid-logic'
+import { readFilters, conditionOn, filterOn, filterRows, isBlank, labelOf, mergeOrder, sortRows, toCsv, valuesOf, type ColumnFilter, type FilterOp, type Filters, type LogicColumn, type Sort } from './grid-logic'
 
 export interface CellEdit<T> {
   kind: 'text' | 'number' | 'date' | 'select'
@@ -87,8 +89,11 @@ export function DataGrid<T>(props: Props<T>) {
   useEffect(() => { try { const l: unknown = JSON.parse(localStorage.getItem(store(id)) ?? 'null'); if (isLayout(l)) setLayoutState({ ...l, sort: l.sort ?? null }) } catch { /* unreadable: the page's own layout */ } }, [id])
   const setLayout = useCallback((up: (l: Layout) => Layout) => setLayoutState(l => { const n = up(l); try { localStorage.setItem(store(id), JSON.stringify(n)) } catch { /* not kept */ } return n }), [id])
 
-  const [own, setOwn] = useState<Filters>({})
-  const filters = props.filters ?? own, setFilters = props.onFilters ?? setOwn
+  /* By page too: the students of one course are not filtered by what was ticked on another. */
+  const [own, setOwn] = useState<Filters>({}), keptAs = `#${id}@${usePathname()}`
+  useEffect(() => { setOwn(readFilters(keptView(keptAs))) }, [keptAs])
+  const keepOwn = (f: Filters) => { setOwn(f); keepView(keptAs, Object.keys(f).length ? JSON.stringify(f) : '') }
+  const filters = props.filters ?? own, setFilters = props.onFilters ?? keepOwn
   const setFilter = (cid: string, f: ColumnFilter | undefined) => { const n = { ...filters }; if (f && (f.picked || f.op)) n[cid] = f; else delete n[cid]; setFilters(n) }
 
   const phone = useIsMobile(640)

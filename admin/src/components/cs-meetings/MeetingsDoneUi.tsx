@@ -12,9 +12,9 @@
        went, and Converted: an approved course payment linked to it, or naming
        its mentor as who held it, after it.
 ───────────────────────────────────────────────────────────── */
-import { useState } from 'react'
 import { Loader2 } from 'lucide-react'
 import { csError, useMeetingCommissions, useMeetingsDone, type CommissionRow, type MeetingDoneRow } from '@/lib/api/csMeetings'
+import { useQueryState } from '@/lib/useQueryState'
 import { StatTile } from '@/components/ui/pageParts'
 import { DataGrid, KEmpty, KSearch, KSelect, KStatus, type GridColumn, type KTone } from '@/components/kit'
 import { STAGE_LABEL, StageBadge, dubaiAt, when } from './MeetingRequestsUi'
@@ -50,8 +50,9 @@ const COMMISSION: GridColumn<CommissionRow>[] = [
 const NO_COMMISSION: CommissionRow[] = [], NO_MEETINGS: MeetingDoneRow[] = []
 
 export function MeetingCommissionTab({ days }: { days: Days }) {
-  const [mentor, setMentor] = useState('all')
-  const [search, setSearch] = useState('')
+  /* Not the Meetings tab's `mentor` and `q`: that one is an email, this an id. */
+  const [mentor, setMentor] = useQueryState('cmentor', 'all')
+  const [search, setSearch] = useQueryState('cq', '', { history: 'replace' })
   const { data, isLoading, isFetching, error, refetch } = useMeetingCommissions(days, mentor)
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] gap-4">
@@ -103,9 +104,9 @@ const MEETINGS: GridColumn<MeetingDoneRow>[] = [
 
 /** A Chief: the team's student meetings, how each went, and Converted. */
 export function TeamMeetingsTab({ days }: { days: Days }) {
-  const [status, setStatus] = useState('held')
-  const [mentor, setMentor] = useState('all')
-  const [search, setSearch] = useState('')
+  const [status, setStatus] = useQueryState('status', 'held')
+  const [mentor, setMentor] = useQueryState('mentor', 'all')
+  const [search, setSearch] = useQueryState('q', '', { history: 'replace' })
   const { data, isLoading, isFetching, error, refetch } = useMeetingsDone({ ...days, status, mentor }, true)
   const rows = data?.rows ?? NO_MEETINGS, converted = rows.filter(r => r.converted).length
   return (

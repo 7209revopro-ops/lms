@@ -19,8 +19,12 @@
    render and the first client render agree (defaults), and several setters
    called in one handler (setStatus(x); setPage(1)) compose — each reads the
    address as the previous one left it.
+
+   Leaving the page keeps them too (2026-12-28): the last filters set on a page
+   are remembered (lib/keptViews.ts) and put back when it is opened with none.
 ───────────────────────────────────────────────────────────── */
 import { useCallback, useMemo, useSyncExternalStore } from 'react'
+import { keepView, keptView } from '@/lib/keptViews'
 
 type Value = string | number | boolean
 const EVENT = 'querystatechange'
@@ -51,12 +55,32 @@ export function setQueryParams(next: Record<string, Value | null | undefined>, h
   commit(sp, history)
 }
 
-function commit(sp: URLSearchParams, history: 'push' | 'replace') {
+/* Where somebody was, or a pop-up, rather than what they filtered by: a reload keeps these, coming back does not — a
+   calendar left on a week in March must open on this week, and Send message must never open with last time's course. */
+const PLACES = ['page', 'lpage', 'date', 'day', 'week', 'month', 'new', 'add', 'students', 'courseId']
+const filtersIn = (search: string): string => { const sp = new URLSearchParams(search); for (const k of PLACES) sp.delete(k); return sp.toString() }
+
+/** Remember the filters in the address as this page's. */
+export function keepQuery(): void { keepView(`?${window.location.pathname}`, filtersIn(window.location.search)) }
+/** This page's remembered filters into an address that has nothing in it. */
+export function bringBackQuery(): void {
+  if (window.location.search) return
+  const kept = keptView(`?${window.location.pathname}`)
+  if (!kept) return
+  window.history.replaceState(window.history.state, '', `${window.location.pathname}?${kept}${window.location.hash}`)
+  window.dispatchEvent(new Event(EVENT))
+}
+
+/** Write the whole query string. */
+export function commit(sp: URLSearchParams, history: 'push' | 'replace') {
   const qs = sp.toString()
   const url = `${window.location.pathname}${qs ? `?${qs}` : ''}${window.location.hash}`
   if (url === `${window.location.pathname}${window.location.search}${window.location.hash}`) return
+  const before = filtersIn(window.location.search)
   if (history === 'replace') window.history.replaceState(window.history.state, '', url)
   else window.history.pushState(window.history.state, '', url)
+  /* Closing a pop-up or turning a page changes no filter, so it must not replace what is kept. */
+  if (filtersIn(window.location.search) !== before) keepQuery()
   window.dispatchEvent(new Event(EVENT))
 }
 

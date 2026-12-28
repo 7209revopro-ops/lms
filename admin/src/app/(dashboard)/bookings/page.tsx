@@ -18,7 +18,7 @@ import { hasJoined, joinedLabel } from '@/lib/attendance'
 import { CsTag, csLabel, csName, csTeam } from '@/components/ui/CsTag'
 import { MeetingsView } from '@/components/bookings/MeetingsView'
 import { StatTiles } from '@/components/courses/StatTiles'
-import { useQueryState } from '@/lib/useQueryState'
+import { commit, useQueryState } from '@/lib/useQueryState'
 import { useSettled } from '@/hooks/useSettled'
 import { KFilters, DataGrid, KButton, KEmpty, KIconButton, KInput, KMenu, KPageHeader, KSearch, KSegment, KSelect, KStatus, KTabs, ask, useServerRows, type GridColumn, type KTone } from '@/components/kit'
 import { useIsMobile } from '@/hooks/useIsMobile'
@@ -307,8 +307,9 @@ export default function BookingsPage() {
     const sp = new URLSearchParams(window.location.search)
     for (const k of ['from', 'to', 'status', 'delivery', 'sort', 'unmarked', 'course', 'instructor', 'lang', 'q']) sp.delete(k)
     /* Only non-defaults, so a clean view has a clean URL. */
-    sp.set('from', toYMD(dateFrom))
-    sp.set('to',   toYMD(dateTo))
+    /* The usual range moves with the day, so it is not written: kept from last week it would still be last week's. */
+    if (toYMD(dateFrom) !== toYMD(addDays(new Date(), -30))) sp.set('from', toYMD(dateFrom))
+    if (toYMD(dateTo)   !== toYMD(addDays(new Date(),  90))) sp.set('to',   toYMD(dateTo))
     if (statusFilter)             sp.set('status', statusFilter)
     if (deliveryFilter !== 'all') sp.set('delivery', deliveryFilter)
     if (sort !== 'scheduledStart') sp.set('sort', sort)
@@ -317,10 +318,7 @@ export default function BookingsPage() {
     if (instructorFilter)         sp.set('instructor', instructorFilter)
     if (langFilter)               sp.set('lang', langFilter)
     if (search.trim())            sp.set('q', search.trim())
-    const next = `${window.location.pathname}?${sp.toString()}`
-    if (next !== window.location.pathname + window.location.search) {
-      window.history.replaceState(null, '', next)
-    }
+    commit(sp, 'replace')
   }, [hydrated, dateFrom, dateTo, statusFilter, deliveryFilter, sort, needsMarking,
       courseFilter, instructorFilter, langFilter, search])
 

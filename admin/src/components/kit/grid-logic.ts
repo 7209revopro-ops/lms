@@ -28,6 +28,15 @@ export function conditionOn(f: ColumnFilter | undefined): boolean {
   if (!f?.op) return false
   return f.op === 'between' ? !!(f.a?.trim() || f.b?.trim()) : !!f.a?.trim()
 }
+/** Filters as they were kept, leaving out anything that is not one. */
+export function readFilters(kept: string): Filters {
+  let got: unknown
+  try { got = JSON.parse(kept || '{}') } catch { return {} }
+  if (!got || typeof got !== 'object' || Array.isArray(got)) return {}
+  const words = (v: unknown) => v === undefined || typeof v === 'string'
+  return Object.fromEntries(Object.entries(got as Filters).filter(([, f]) => !!f && typeof f === 'object' && words(f.op) && words(f.a) && words(f.b)
+    && (f.picked === undefined || (Array.isArray(f.picked) && f.picked.every(p => typeof p === 'string')))))
+}
 export const filterOn = (f: ColumnFilter | undefined): boolean => !!f && (f.picked !== undefined || conditionOn(f))
 
 function meets<T>(c: LogicColumn<T>, row: T, f: ColumnFilter): boolean {

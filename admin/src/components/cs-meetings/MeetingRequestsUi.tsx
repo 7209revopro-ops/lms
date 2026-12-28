@@ -15,6 +15,7 @@ import { useState } from 'react'
 import { CalendarClock, X } from 'lucide-react'
 import { useToast } from '@/store/ui.store'
 import { useSettled } from '@/hooks/useSettled'
+import { useQueryState } from '@/lib/useQueryState'
 import { isoToDatetimeLocal } from '@/lib/timezone'
 import {
   csError, useAskForMeeting, useMeetingRequestReview, useMeetingStudents, useMyMeetingRequests, useStudentMeetingHistory, useTakeBackRequest,
@@ -251,8 +252,8 @@ const MINE = columnsFor(false), TO_DECIDE = columnsFor(true)
     count, and the table; a row opens the request. */
 export function MeetingRequestInbox({ readOnly = false }: { readOnly?: boolean }) {
   const res = useMyMeetingRequests()
-  const [q, setQ] = useState('')
-  const [tab, setTab] = useState('all')
+  const [q, setQ] = useQueryState('q', '', { history: 'replace' })
+  const [tab, setTab] = useQueryState('tab', 'all')
   const [opened, setOpened] = useState<MeetingRequest | null>(null), [open, setOpen] = useState(false)
   const all = res.data?.requests ?? NONE, counts = res.data?.counts ?? {}
   return (
