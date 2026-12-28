@@ -1,9 +1,10 @@
 'use client'
 
+import Link from 'next/link'
 import { motion } from 'framer-motion'
 import {
   Sparkles, Clock, Target, ListChecks, AlertCircle,
-  BookOpen, Lightbulb,
+  BookOpen, Lightbulb, ChevronRight,
 } from 'lucide-react'
 import { useAINotes } from '@/lib/api/aiNotes'
 import Spinner from '@/components/ui/Spinner'
@@ -22,7 +23,15 @@ const DIFFICULTY_STYLE: Record<string, { text: string; bg: string; border: strin
   mixed:        { text: '#6366F1', bg: 'rgba(99,102,241,0.10)', border: 'rgba(99,102,241,0.25)' },
 }
 
-export function AINotesPanel({ slug }: { slug: string }) {
+/* sectionStarts (2026-12-28): each section's first lesson, keyed by its title in lower case — null when the
+   section has no lessons yet. A study-order row whose section has a lesson opens it (only when `linkable`: an
+   enrolled student); a row whose section is empty says so instead of "Plan ~0 minutes for the 0 lesson". A row
+   whose title matches no section (renamed since the notes were made) stays as it was. */
+export function AINotesPanel({ slug, sectionStarts, linkable = false }: {
+  slug: string
+  sectionStarts?: Record<string, string | null>
+  linkable?: boolean
+}) {
   const { data: notes, isLoading, isError } = useAINotes(slug)
 
   return (
@@ -135,12 +144,12 @@ export function AINotesPanel({ slug }: { slug: string }) {
                   </span>
                 </div>
                 <ol className="space-y-2.5">
-                  {notes.studyOrder.map((s, i) => (
-                    <motion.li key={s.title}
-                      initial={{ opacity: 0, x: -8 }} animate={{ opacity: 1, x: 0 }}
-                      transition={{ delay: 0.25 + i * 0.04 }}
-                      className="flex gap-3 rounded-xl bg-[var(--color-bg-surface)] p-3"
-                      style={{ border: '1px solid var(--color-border)' }}>
+                  {notes.studyOrder.map((s, i) => {
+                    const key   = s.title.trim().toLowerCase()
+                    const known = !!sectionStarts && key in sectionStarts
+                    const start = known ? sectionStarts![key] : null
+                    const tip   = known && !start ? 'No lessons in this section yet.' : s.tip
+                    const inner = (<>
                       <div className="flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-lg text-xs font-bold"
                         style={{ background: 'rgba(0,87,184,0.10)', color: 'var(--color-primary)' }}>{i + 1}</div>
                       <div className="min-w-0 flex-1">
@@ -150,10 +159,22 @@ export function AINotesPanel({ slug }: { slug: string }) {
                             <span className="flex-shrink-0 text-[11px]" style={{ color: 'var(--color-text-muted)' }}>{fmtMins(s.minutes)}</span>
                           )}
                         </div>
-                        <p className="mt-1 text-xs leading-relaxed" style={{ color: 'var(--color-text-secondary)' }}>{s.tip}</p>
+                        <p className="mt-1 text-xs leading-relaxed" style={{ color: 'var(--color-text-secondary)' }}>{tip}</p>
                       </div>
-                    </motion.li>
-                  ))}
+                      {linkable && start && <ChevronRight size={15} className="mt-1.5 flex-shrink-0" style={{ color: 'var(--color-text-muted)' }} />}
+                    </>)
+                    return (
+                      <motion.li key={s.title}
+                        initial={{ opacity: 0, x: -8 }} animate={{ opacity: 1, x: 0 }}
+                        transition={{ delay: 0.25 + i * 0.04 }}
+                        className="overflow-hidden rounded-xl bg-[var(--color-bg-surface)]"
+                        style={{ border: '1px solid var(--color-border)' }}>
+                        {linkable && start
+                          ? <Link href={`/learn/${slug}/${start}`} className="flex gap-3 p-3 transition-opacity hover:opacity-80">{inner}</Link>
+                          : <div className="flex gap-3 p-3">{inner}</div>}
+                      </motion.li>
+                    )
+                  })}
                 </ol>
               </div>
             )}

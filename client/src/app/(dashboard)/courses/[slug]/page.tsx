@@ -307,12 +307,35 @@ function CourseDetailInner({ slug }: { slug: string }) {
               <h2 className="text-base font-bold" style={{ color: 'var(--color-text-primary)', fontFamily: 'Bricolage Grotesque, sans-serif' }}>
                 Course curriculum
               </h2>
-              <span className="text-xs" style={{ color: 'var(--color-text-muted)' }}>
-                {totalLessons} lessons · {lessons.filter(l => l.isFree).length} free preview
-              </span>
+              {totalLessons > 0 && (
+                <span className="text-xs" style={{ color: 'var(--color-text-muted)' }}>
+                  {totalLessons} lessons · {lessons.filter(l => l.isFree).length} free preview
+                </span>
+              )}
             </div>
             <div className="space-y-2">
-              {curriculum.map((s, i) => {
+              {totalLessons === 0 ? (
+                /* No lessons: the course is taught in its live classes. Its sections are the modules those classes
+                   open, so they are named here rather than listed as empty sections (2026-12-28). */
+                <div className="rounded-xl bg-[var(--color-bg-surface)] px-4 py-4"
+                  style={{ border: '1px solid var(--color-border)' }}>
+                  <div className="flex items-center gap-2 text-sm font-semibold" style={{ color: 'var(--color-text-primary)' }}>
+                    <Video size={14} style={{ color: 'var(--color-primary)' }} />
+                    This course is taught in your live classes.
+                  </div>
+                  {curriculum.length > 0 && (
+                    <div className="mt-3 flex flex-wrap items-center gap-1.5">
+                      <span className="text-xs" style={{ color: 'var(--color-text-muted)' }}>Its modules:</span>
+                      {curriculum.map(s => (
+                        <span key={s.section} className="rounded-lg px-2.5 py-1 text-xs font-medium"
+                          style={{ background: 'rgba(0,87,184,0.08)', color: 'var(--color-primary)', border: '1px solid rgba(0,87,184,0.16)' }}>
+                          {s.section}
+                        </span>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              ) : curriculum.map((s, i) => {
                 const totalSecs = s.lessons.reduce((acc, l) => acc + l.durationMins, 0)
                 return (
                   <motion.div key={i} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }}
@@ -392,7 +415,11 @@ function CourseDetailInner({ slug }: { slug: string }) {
           <LiveClassesPanel slug={course.slug} isEnrolled={isEnrolled} />
 
           {/* AI Study Notes */}
-          <AINotesPanel slug={course.slug} />
+          {/* A course with no lessons (taught in live classes) has nothing to study from, so no notes (2026-12-28). */}
+          {totalLessons > 0 && (
+            <AINotesPanel slug={course.slug} linkable={isEnrolled}
+              sectionStarts={Object.fromEntries(curriculum.map(s => [s.section.trim().toLowerCase(), s.lessons[0]?.id ?? null]))} />
+          )}
 
           {/* Reviews */}
           <div className="mt-10">
@@ -693,7 +720,7 @@ function CourseDetailInner({ slug }: { slug: string }) {
                   { icon: BookOpen, label: 'Lectures',       value: `${totalLessons} lessons` },
                   { icon: Globe,    label: 'Language',       value: course.language },
                   { icon: Users,    label: 'Students',       value: course.enrolledCount.toLocaleString() },
-                ].map(({ icon: Icon, label, value }) => (
+                ].filter(r => totalLessons > 0 || (r.label !== 'Total duration' && r.label !== 'Lectures')).map(({ icon: Icon, label, value }) => (
                   <div key={label} className="flex items-center justify-between text-sm">
                     <div className="flex items-center gap-2" style={{ color: 'var(--color-text-muted)' }}>
                       <Icon size={13} />{label}
