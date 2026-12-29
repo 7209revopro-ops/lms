@@ -4,7 +4,7 @@ import { useState, useEffect, useRef, Suspense } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
 import Link from 'next/link'
-import {
+import { Milestone,
   Search, Bell, X, MessageSquare, BookOpen,
   GraduationCap, Heart, Sparkles, Trophy,
   Settings, Clock, Star, Users, Video, Flame, Menu, ShoppingCart, Map, CalendarDays, LifeBuoy,
@@ -31,6 +31,7 @@ import { AvatarImg } from '@/components/ui/AvatarImg'
 const SIDEBAR_TABS = [
   { label: 'Schedule',    href: '/class-bookings', icon: CalendarDays },
   { label: 'My Learning', href: '/my-learning',    icon: GraduationCap },
+  { label: 'Your Journey', href: '/journey',        icon: Milestone },
   { label: 'My Bookings', href: '/my-bookings',    icon: Ticket },
   { label: 'Rate Classes', href: '/reviews',       icon: Star },
   { label: 'Messages',     href: '/messages',      icon: MessageCircle },
@@ -46,6 +47,7 @@ const SIDEBAR_TABS = [
 const TOPBAR_TABS = [
   { label: 'Class Schedule', href: '/class-bookings', icon: CalendarDays },
   { label: 'My Learning',    href: '/my-learning',    icon: GraduationCap },
+  { label: 'Your Journey',  href: '/journey',        icon: Milestone },
   /* The seats you hold, next to the place you take them. This row is the ONLY
      navigation a desktop window gets - the hamburger that opens the drawer is
      `lg:hidden` - so a page missing from here is a page reachable only by
@@ -630,7 +632,7 @@ export function ClientTopbar() {
             <ThemeToggle />
 
             {/* Profile */}
-            <Link href="/settings">
+            <Link href="/profile">
               <div className="flex cursor-pointer items-center gap-2.5 rounded-xl px-0 py-1 transition-colors hover:bg-[var(--color-hover)] sm:px-2">
                 <div className="flex h-11 w-11 items-center justify-center overflow-hidden rounded-full text-xs font-bold text-white ring-2 ring-blue-100 lg:h-9 lg:w-9"
                   style={{ background: 'var(--color-primary)' }}>
@@ -699,8 +701,15 @@ export function ClientTopbar() {
                   animate={{ opacity: 1, y: 0 }}
                   transition={{ type: 'spring', stiffness: 320, damping: 26, delay: 0.05 + i * 0.04 }}
                   className="relative flex h-[44px] items-center gap-1.5 px-3.5 sm:px-4 cursor-pointer select-none">
-                  <span className="whitespace-nowrap text-sm font-medium transition-colors"
-                    style={{ color: active ? 'var(--color-text-primary)' : 'var(--color-text-muted)', fontWeight: active ? 600 : 400 }}>
+                  {/* The dock's sliding grey pill, as in the mobile app. */}
+                  {active && (
+                    <motion.div layoutId="tab-underline"
+                      className="absolute inset-x-0.5 inset-y-[5px] rounded-full"
+                      style={{ background: 'color-mix(in srgb, var(--color-text-primary) 8%, transparent)' }}
+                      transition={{ type: 'spring', stiffness: 420, damping: 34 }} />
+                  )}
+                  <span className="relative whitespace-nowrap text-sm transition-colors"
+                    style={{ color: active ? 'var(--color-primary-on-surface)' : 'var(--color-text-secondary)', fontWeight: active ? 700 : 500 }}>
                     {tab.label}
                   </span>
                   {(() => {
@@ -708,18 +717,12 @@ export function ClientTopbar() {
                     const badge = tab.href === '/messages' ? (chatUnread ? (chatUnread > 9 ? '9+' : chatUnread) : undefined) : tab.badge
                     return badge ? (
                     <span aria-label={`${badge} unread`}
-                      className="flex h-4 w-4 items-center justify-center rounded-full text-[9px] font-bold text-white"
+                      className="relative flex h-4 w-4 items-center justify-center rounded-full text-[9px] font-bold text-white"
                       style={{ background: 'var(--color-primary)' }}>
                       <span aria-hidden="true">{badge}</span>
                     </span>
                     ) : null
                   })()}
-                  {active && (
-                    <motion.div layoutId="tab-underline"
-                      className="absolute bottom-0 left-0 right-0 h-[2.5px] rounded-full"
-                      style={{ background: 'var(--color-primary)' }}
-                      transition={{ type: 'spring', stiffness: 500, damping: 35 }} />
-                  )}
                 </motion.div>
               </Link>
             )

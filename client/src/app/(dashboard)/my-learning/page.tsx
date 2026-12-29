@@ -1,5 +1,11 @@
 'use client'
 
+import { ModuleJourney } from '@/components/home/ModuleJourney'
+import { NextClassCard } from '@/components/home/NextClassCard'
+import { HomeHeader, DailyQuests, BadgeShelf, ExploreTiles, JourneyEntry, ComingUp, SectionHeader, useUpcomingBookings } from '@/components/home/AppHome'
+import { useMyStreak } from '@/lib/api/streaks'
+import { useMyAchievements } from '@/lib/api/achievements'
+import { CourseCover } from '@/components/ui/CourseCover'
 import { useMemo, useState } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import Link from 'next/link'
@@ -8,9 +14,6 @@ import {
 } from 'lucide-react'
 import { useMyEnrollments, type MyEnrollment } from '@/lib/api/enrollments'
 import type { Course } from '@/types/index'
-import { StreakWidget } from '@/components/ui/StreakWidget'
-import { JourneyBar } from '@/components/class-schedule/JourneyBar'
-import { useRouter } from 'next/navigation'
 import Spinner from '@/components/ui/Spinner'
 import { titleCase } from '@/lib/titleCase'
 
@@ -32,11 +35,13 @@ function bucketOf(e: MyEnrollment): 'not_started' | 'in_progress' | 'completed' 
 }
 
 export default function MyLearningPage() {
-  const router = useRouter()
   const [activeTab, setActiveTab] = useState<StatusTab>('All Status')
   const [search, setSearch] = useState('')
 
   const { data: enrollments, isLoading } = useMyEnrollments()
+  const { data: streak } = useMyStreak()
+  const { data: achievements } = useMyAchievements()
+  const { list: upcoming } = useUpcomingBookings()
 
   const continuing = useMemo(
     () => (enrollments ?? []).filter(e => bucketOf(e) === 'in_progress').slice(0, 4),
@@ -68,11 +73,18 @@ export default function MyLearningPage() {
 
   return (
     <div className="space-y-8">
-      {/* ── Your journey: a level opens that course's classes on the Schedule ── */}
-      <div className="-mb-3"><JourneyBar onPickCourse={id => router.push(`/class-bookings?view=courses&course=${id}`)} /></div>
-
-      {/* ── Streak widget ───────────────────────────── */}
-      <StreakWidget />
+      {/* ── The app's home screen: header, quests, next class, journey, badges ── */}
+      <HomeHeader />
+      <DailyQuests streak={streak} booked={upcoming.length > 0} />
+      <section className="space-y-3">
+        <SectionHeader title="Your next class" action={{ label: 'All bookings', href: '/my-bookings' }} />
+        <NextClassCard />
+      </section>
+      <ModuleJourney />
+        <JourneyEntry />
+      {!!achievements?.items.length && <BadgeShelf items={achievements.items} />}
+      <ComingUp rows={upcoming.slice(1)} />
+      <ExploreTiles />
 
       {/* ── Continue Learning ───────────────────────── */}
       {continuing.length > 0 && (
@@ -189,9 +201,7 @@ function ContinueCard({ enrollment }: { enrollment: MyEnrollment }) {
         <div className="relative h-40 w-full flex-shrink-0 overflow-hidden rounded-xl sm:h-28 sm:w-32">
           {course.thumbnailUrl
             ? <img src={course.thumbnailUrl} alt={course.title} className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105" />
-            : <div className="flex h-full w-full items-center justify-center" style={{ background: 'var(--color-bg-subtle)' }}>
-                <BookOpen size={26} style={{ color: 'var(--color-text-muted)' }} />
-              </div>}
+            : <CourseCover id={course.id} />}
           <div className="absolute inset-0 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity"
             style={{ background: 'rgba(17,24,39,0.4)' }}>
             <div className="flex h-10 w-10 items-center justify-center rounded-full"
@@ -265,11 +275,7 @@ function EnrollmentCard({ enrollment }: { enrollment: MyEnrollment }) {
           {course.thumbnailUrl
             ? <img src={course.thumbnailUrl} alt=""
                 className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.04]" />
-            : <div className="flex h-full w-full items-center justify-center">
-                {/* strokeWidth matches the global lucide set — the placeholder
-                    used to render heavier than every other icon on the page. */}
-                <BookOpen size={30} strokeWidth={1.75} style={{ color: 'var(--color-text-muted)' }} />
-              </div>}
+            : <CourseCover id={course.id} />}
 
           <div className="absolute inset-0 flex items-center justify-center opacity-0 transition-opacity duration-200 group-hover:opacity-100"
             style={{ background: 'rgba(13,15,26,0.32)' }}>

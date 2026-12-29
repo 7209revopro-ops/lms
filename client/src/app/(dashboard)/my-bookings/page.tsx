@@ -1057,7 +1057,7 @@ export default function MyBookingsPage() {
 
       {/* ── Header ─────────────────────────────────────────────── */}
       <motion.header
-        className="mb-5"
+        className="mb-5 hero-teal"
         initial={reduce ? false : { opacity: 0, y: -8 }}
         animate={{ opacity: 1, y: 0, transition: SPRING }}
       >

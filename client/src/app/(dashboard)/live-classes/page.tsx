@@ -576,7 +576,7 @@ export default function LiveClassesPage() {
     <div className="mx-auto max-w-6xl">
       {/* Header */}
       <motion.div initial={{ opacity: 0, y: -8 }} animate={{ opacity: 1, y: 0 }}
-        className="mb-6 flex flex-wrap items-end justify-between gap-4">
+        className="mb-6 hero-teal flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold" style={{ color: 'var(--color-text-primary)', fontFamily: 'Bricolage Grotesque, sans-serif' }}>
             Live Classes
@@ -694,9 +694,9 @@ export default function LiveClassesPage() {
                   onChange={e => setLanguageFilter(e.target.value)}
                   className="rounded-xl px-3 py-2 text-xs font-semibold outline-none transition-all"
                   style={{
-                    background: languageFilter ? 'var(--color-text-primary)' : '#fff',
-                    color: languageFilter ? '#fff' : 'var(--color-text-muted)',
-                    border: languageFilter ? '1px solid var(--color-text-primary)' : '1px solid var(--color-border)',
+                    background: languageFilter ? 'var(--color-primary)' : 'var(--color-bg-surface)',
+                    color: languageFilter ? '#fff' : 'var(--color-text-secondary)',
+                    border: languageFilter ? '1px solid var(--color-primary-hover)' : '1px solid var(--color-border)',
                   }}>
                   <option value="">All Languages</option>
                   {/* From lib/languages. This filter offered Tamil while the

@@ -1,5 +1,6 @@
 'use client'
 
+import { CourseCover } from '@/components/ui/CourseCover'
 import { Suspense } from 'react'
 import { useSearchParams } from 'next/navigation'
 import Link from 'next/link'
@@ -28,9 +29,7 @@ function ResultCard({ course, index }: { course: Course; index: number }) {
             {course.thumbnailUrl
               ? <img src={course.thumbnailUrl} alt={course.title}
                   className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105" />
-              : <div className="flex h-full w-full items-center justify-center" style={{ background: 'var(--color-bg-page)' }}>
-                  <BookOpen size={26} style={{ color: 'var(--color-text-muted)' }} />
-                </div>}
+              : <CourseCover id={course.id} />}
           </div>
           <div className="p-3">
             <p className="line-clamp-2 text-sm font-bold leading-snug" style={{ color: 'var(--color-text-primary)' }}>{course.title}</p>

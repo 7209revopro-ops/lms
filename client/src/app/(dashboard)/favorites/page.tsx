@@ -1,5 +1,6 @@
 'use client'
 
+import { CourseCover } from '@/components/ui/CourseCover'
 import Link from 'next/link'
 import { motion } from 'framer-motion'
 import { Heart, BookOpen, Star, Users, Clock } from 'lucide-react'
@@ -83,9 +84,7 @@ export default function FavoritesPage() {
                   <div className="relative h-36 overflow-hidden">
                     {course.thumbnailUrl
                       ? <img src={course.thumbnailUrl} alt={course.title} className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105" />
-                      : <div className="flex h-full w-full items-center justify-center" style={{ background: 'var(--color-bg-page)' }}>
-                          <BookOpen size={26} style={{ color: 'var(--color-text-muted)' }} />
-                        </div>}
+                      : <CourseCover id={course.id} />}
                     <div className="absolute top-2 right-2">
                       <FavoriteButton courseId={course.id} variant="icon" />
                     </div>

@@ -37,7 +37,8 @@ const config: Config = {
       },
       borderRadius: {
         xs: '4px', sm: '6px', md: '10px',
-        lg: '14px', xl: '14px', '2xl': '14px', full: '14px',
+        /* The mobile app's corners: fields 16, cards 22, hero cards 28; round is round. */
+        lg: '12px', xl: '16px', '2xl': '22px', '3xl': '28px', full: '9999px',
       },
       animation: {
         'fade-up':    'fade-up 0.3s ease forwards',

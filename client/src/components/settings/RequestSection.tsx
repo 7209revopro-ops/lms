@@ -179,7 +179,7 @@ function CountrySelect({ value, onChange, placeholder = 'Select country' }: {
         {open && (
           <motion.div initial={{ opacity: 0, y: -8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }}
             transition={{ duration: 0.15 }}
-            className="absolute z-50 mt-1 w-full overflow-hidden rounded-xl bg-[var(--color-bg-surface)] shadow-xl"
+            className="pop-sheet absolute z-50 mt-1 w-full overflow-hidden rounded-xl bg-[var(--color-bg-surface)] shadow-xl"
             style={{ border: '1px solid var(--color-border)', maxHeight: 260 }}>
             <div className="flex items-center gap-2 border-b px-3 py-2" style={{ borderColor: 'var(--color-border)' }}>
               <Search size={13} style={{ color: 'var(--color-text-muted)' }} />
@@ -234,7 +234,7 @@ function OptionSelect({ value, onChange, options, placeholder = 'Select…' }: {
         {open && (
           <motion.div initial={{ opacity: 0, y: -8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }}
             transition={{ duration: 0.15 }}
-            className="absolute z-50 mt-1 w-full overflow-hidden rounded-xl bg-[var(--color-bg-surface)] shadow-xl"
+            className="pop-sheet absolute z-50 mt-1 w-full overflow-hidden rounded-xl bg-[var(--color-bg-surface)] shadow-xl"
             style={{ border: '1px solid var(--color-border)' }}>
             {options.map(opt => (
               <button key={opt} type="button"
