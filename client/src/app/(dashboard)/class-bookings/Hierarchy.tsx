@@ -916,18 +916,14 @@ const PRIMARY_STYLE: React.CSSProperties = {
 function JoinArea({ lc, now, held, live }: {
   lc: LiveClass; now: number; held: boolean; live: boolean
 }) {
-  const where = [lc.location, lc.room].filter(Boolean).join(' · ')
-
   /* In person — there is nothing to join; the room is the answer. The titles
      differ by context because the booked card has already said "Reserved" in
      a chip above this, and saying it twice is not reassurance. */
   if (lc.isOnline === false) {
     return (
       <ActionNote tint={SC.booked} icon={<MapPin size={12} strokeWidth={2} />}
-        title={live ? 'On now — in person' : 'In person'}
-        body={live
-          ? (where ? <>Your seat is reserved. Go to <strong>{where}</strong>.</> : 'Your seat is reserved. Go to your classroom.')
-          : (where ? <>This class is at <strong>{where}</strong>.</> : 'Your academy will tell you the room.')} />
+        title={live ? 'On now — offline' : 'Offline'}
+        body={live ? 'Your seat is reserved. Go to your classroom.' : 'This class is offline (in person).'} />
     )
   }
 
@@ -1354,7 +1350,6 @@ function SessionCard({
   const taken  = Math.min(100, Math.max(0, Math.round(((cap - left) / cap) * 100)))
   const scarce = left > 0 && left <= 3
 
-  const where    = [lc.location, lc.room].filter(Boolean).join(' · ')
   const language = lc.language
   const time     = fmtTime(lc.scheduledStart)
   /* The same shape the flat list's toast uses — "Tomorrow, 9:00 PM". */
@@ -1409,7 +1404,7 @@ function SessionCard({
             beside the badge a phone cut "Online + Offline" to "Onli…". */}
         <p className="-mt-1 flex min-w-0 items-center gap-1 text-xs font-medium" style={{ color: 'var(--color-text-muted)' }}>
           {offline ? <MapPin size={12} strokeWidth={2.25} className="flex-shrink-0" /> : <Video size={12} strokeWidth={2.25} className="flex-shrink-0" />}
-          <span className="truncate">{fmtLength(lc.durationMins || 60)} · {offline ? (where || 'In person') : lc.location ? 'Online + Offline' : 'Online'}</span>
+          <span className="truncate">{fmtLength(lc.durationMins || 60)} · {offline ? 'Offline' : lc.location ? 'Online + Offline' : 'Online'}</span>
         </p>
 
         {/* ── which class this is ── */}

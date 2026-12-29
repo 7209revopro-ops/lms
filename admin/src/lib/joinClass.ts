@@ -1,5 +1,6 @@
 'use client'
 import { api } from '@/lib/axios'
+import { DEMO_SAYS, inDemo } from '@/lib/demo'
 
 /* Handing a class over to the meeting platform.
  *
@@ -24,6 +25,7 @@ export interface HandoffResponse {
 }
 
 export async function redirectToClass(liveClassId: string, opts: { visible?: boolean } = {}): Promise<never | void> {
+  if (inDemo()) throw new Error(DEMO_SAYS)
   const res = await api.post<{ success: true; data: HandoffResponse }>(
     `/admin/live-classes/${liveClassId}/handoff`,
     opts,

@@ -14,6 +14,7 @@ import { validate } from '@/middleware/validate.middleware.ts'
 import { OrderService } from '@/services/order.service.ts'
 import { AuthService } from '@/services/auth.service.ts'
 import { logger } from '@/utils/logger.ts'
+import { applyFinanceCancellation } from '@/services/financeCancellation.service.ts'
 import { PAYMENT_ACCESS_STATUSES, SALE_ACADEMIES, SALES_CRMS, type PaymentAccessStatus, type SaleAcademy, type SalesCrm } from '@/models/schema.ts'
 
 const router = Router()
@@ -342,6 +343,46 @@ router.post('/finance/enrolment/access', validate(financeAccessSchema), async (r
     }
     logger.info({ invoiceId, paymentStatus, access }, 'Finance enrolment access updated')
     sendSuccess(res, access, access.changed ? 'Access updated' : 'Access unchanged')
+  } catch (err) { next(err) }
+})
+
+/* ────────────────────────────────────────────────────────────────────────────
+   POST /integrations/finance/enrolment/cancellation   (Delta Finance → LMS)
+   ────────────────────────────────────────────────────────────────────────────
+   Finance cancelled a paid enrolment — a refund — or undid that (2026-12-25).
+   cancelled: true drops every active enrolment from the invoice (its bundle's
+   other courses too, under `<invoiceId>:<slug>`); false puts back the ones this
+   dropped. Never touches another invoice's, or one somebody else dropped.
+   Idempotent: finance queues and retries. See services/financeCancellation.
+
+   404 when this LMS has no enrolment from that invoice: finance stops retrying.
+──────────────────────────────────────────────────────────────────────────── */
+const financeCancellationSchema = z.object({
+  invoiceId: z.string().min(1).max(200),
+  cancelled: z.boolean(),
+})
+
+router.post('/finance/enrolment/cancellation', validate(financeCancellationSchema), async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const secret = String(process.env['FINANCE_S2S_SECRET'] ?? '')
+    if (!secret) {
+      res.status(503).json({ success: false, error: { code: 'INTEGRATION_DISABLED', message: 'Finance integration is not configured' } })
+      return
+    }
+    if (!secretOk(req.headers['x-finance-secret'], secret)) {
+      logger.warn('Finance enrolment cancellation: invalid or missing X-Finance-Secret')
+      res.status(401).json({ success: false, error: { code: 'UNAUTHORISED', message: 'Bad secret' } })
+      return
+    }
+
+    const { invoiceId, cancelled } = req.body as { invoiceId: string; cancelled: boolean }
+    const result = await applyFinanceCancellation(invoiceId, cancelled)
+    if (!result) {
+      res.status(404).json({ success: false, error: { code: 'UNKNOWN_ENROLMENT', message: 'No enrolment here came from that invoice' } })
+      return
+    }
+    logger.info({ invoiceId, cancelled, changed: result.changed }, 'Finance enrolment cancellation applied')
+    sendSuccess(res, result, cancelled ? (result.changed ? 'Enrolments closed' : 'Already closed') : (result.changed ? 'Enrolments reopened' : 'Nothing to reopen'))
   } catch (err) { next(err) }
 })
 

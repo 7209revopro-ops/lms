@@ -11,6 +11,7 @@ import { useState } from 'react'
 import { Loader2, Star, UserRound } from 'lucide-react'
 import { fetchReviewFeed, instructorReviewKeys, useReviewFeed, type FeedReview, type InstructorLeaderboardRow, type ReviewFeedFilters, type ReviewRange } from '@/lib/api/instructorReviews'
 import { useSettled } from '@/hooks/useSettled'
+import { useQueryState } from '@/lib/useQueryState'
 import { isoToDatetimeLocal } from '@/lib/timezone'
 import { StatTile } from '@/components/ui/pageParts'
 import { KFilters, DataGrid, KButton, KDialog, KEmpty, KSearch, KSelect, useServerRows, type GridColumn } from '@/components/kit'
@@ -56,12 +57,12 @@ const COLUMNS: GridColumn<FeedReview>[] = [
 ]
 
 export function AllReviews({ range, mentors, myId }: { range: ReviewRange; mentors: InstructorLeaderboardRow[]; myId: string | null }) {
-  const [mine, setMine] = useState(false)
-  const [instructor, setInstructor] = useState('')
-  const [rating, setRating] = useState('')
-  const [kind, setKind] = useState('')
-  const [withComment, setWithComment] = useState(false)
-  const [search, setSearch] = useState('')
+  const [mine, setMine] = useQueryState('mine', false)
+  const [instructor, setInstructor] = useQueryState('mentor', '')
+  const [rating, setRating] = useQueryState('stars', '')
+  const [kind, setKind] = useQueryState('kind', '')
+  const [withComment, setWithComment] = useQueryState('words', false)
+  const [search, setSearch] = useQueryState('q', '', { history: 'replace' })
   const [shown, setShown] = useState<FeedReview | null>(null), [open, setOpen] = useState(false)
   const filters: ReviewFeedFilters = { ...range, instructor: mine && myId ? myId : instructor, rating, kind, withComment, q: useSettled(search.trim()) }
   const server = useServerRows<FeedReview>({ id: 'instructor-reviews-all', queryKey: instructorReviewKeys.feed({}).slice(0, 3), params: { ...filters },

@@ -1,5 +1,6 @@
 'use client'
 
+import { isProgramCourse } from '@/lib/api/courses'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { useQueryState } from '@/lib/useQueryState'
@@ -137,7 +138,7 @@ export default function RecordingsPage() {
       <div className="flex flex-wrap items-center gap-2.5">
         <KSearch label="Search by class title" value={search} onChange={setSearch} className="max-sm:min-w-[150px] max-sm:flex-1 sm:w-64" />
         <KFilters on={[courseId, sectionId, language, instructorId, from || to].filter(Boolean).length} onClear={clearAll}>
-        {pick('Course', 'All courses', courseId, v => { setCourseId(v); setSectionId('') }, (choices?.courses ?? []).map(c => ({ value: c.id, label: c.title })))}
+        {pick('Course', 'All courses', courseId, v => { setCourseId(v); setSectionId('') }, (choices?.courses ?? []).filter(c => !isProgramCourse(c.title)).map(c => ({ value: c.id, label: c.title })))}
         {pick('Module', courseId ? 'All modules' : 'Module, pick a course first', sectionId, setSectionId, (choices?.sections ?? []).map(x => ({ value: x.id, label: x.title })), !courseId)}
         {pick('Language', 'All languages', language, setLanguage, (choices?.languages ?? []).map(l => ({ value: l, label: l })))}
         {pick('Instructor', 'All instructors', instructorId, setInstructorId, (choices?.instructors ?? []).map(u => ({ value: u.id, label: u.name })))}

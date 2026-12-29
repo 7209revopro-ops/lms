@@ -1140,13 +1140,15 @@ export async function getMentorMeetingForPortal(input: {
   meetingId?: string
   actorEmail?: string
   actorIsRootAdmin?: boolean
+  /** Either academy's meeting — an LMS super admin, who works in both (Mentor Calendar, 2026-12-29). */
+  anyAcademy?: boolean
 }) {
   const org = await resolveOrg(input.remoteOrgId)
   const { MentorMeetingModel, UserModel } = await import('@/models/schema.ts')
 
   const meeting = await MentorMeetingModel.findOne({
     _id: String(input.meetingId ?? ''),
-    organizationId: org._id,
+    ...(input.anyAcademy === true ? {} : { organizationId: org._id }),
     cancelledAt: null,
   }).lean()
   if (!meeting) throw httpError('No such meeting', 404)
@@ -1472,7 +1474,8 @@ export async function cancelMentorMeetingForPortal(input: {
 /**
  * One live class in full, for the portal's calendar.
  *
- * Only this academy's own. A class belonging to the other one already appears
+ * Only this academy's own — or, from the LMS's Mentor Calendar (2026-12-29), any for a super admin, who works in
+ * both, and for the mentor who teaches it (`anyAcademy`, `viewerId`). A class belonging to the other one already appears
  * on that calendar as an hour that is taken and nothing more — the time is
  * shared so nobody books over it, the subject is not, and opening it would
  * undo that in one click.
@@ -1487,6 +1490,8 @@ export async function getClassForPortal(input: {
   classId?: string
   /** Each student's booking and address too — the CS Portal's only (its "Send join link"); the sales CRM gets names. */
   contacts?: boolean
+  anyAcademy?: boolean
+  viewerId?: string
 }): Promise<Record<string, unknown>> {
   const org = await resolveOrg(input.remoteOrgId)
   const { LiveClassModel, UserModel, CourseModel } = await import('@/models/schema.ts')
@@ -1500,12 +1505,14 @@ export async function getClassForPortal(input: {
       'type', 'provider', 'meetingUrl', 'googleMeetCode', 'recordingUrl',
       'recordingDurationSecs', 'mentorNotes', 'sessionCapacity', 'bookedCount',
       'startedAt', 'endedAt', 'viewerCount', 'isOnline', 'location', 'room',
-      'courseId', 'instructorId', 'organizationId', 'instructorJoinedAt', 'pod',
+      'courseId', 'instructorId', 'coInstructorIds', 'organizationId', 'instructorJoinedAt', 'pod',
     ].join(' '))
     .lean()
 
   if (!live) throw httpError('No such class', 404)
-  if (String(live.organizationId ?? '') !== String(org._id)) {
+  const teaches = !!input.viewerId
+    && [live.instructorId, ...((live as { coInstructorIds?: unknown[] }).coInstructorIds ?? [])].map(String).includes(input.viewerId)
+  if (String(live.organizationId ?? '') !== String(org._id) && input.anyAcademy !== true && !teaches) {
     /* The same answer as one that does not exist. Saying "another academy has
        this" would confirm what the calendar deliberately withholds. */
     throw httpError('No such class', 404)

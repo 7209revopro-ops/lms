@@ -9,6 +9,7 @@ import { useEffect, useState } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { Download, Share, SquarePlus, X } from 'lucide-react'
 import { useInstallOffer, promptInstall } from '@/lib/pwaInstall'
+import { inDemo } from '@/lib/demo'
 
 const KEY = 'delta-admin-install-snooze'
 const WEEK = 7 * 86_400_000
@@ -20,7 +21,7 @@ export function InstallPopup() {
   const [ready, setReady] = useState(false)
   const [closed, setClosed] = useState(false)
   useEffect(() => {
-    if (snoozed()) return
+    if (snoozed() || inDemo()) return
     const t = setTimeout(() => setReady(true), 4000)
     return () => clearTimeout(t)
   }, [])

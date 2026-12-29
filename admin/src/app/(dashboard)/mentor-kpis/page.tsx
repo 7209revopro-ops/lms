@@ -2,6 +2,7 @@
 import { useState } from 'react'
 import { ArrowLeft } from 'lucide-react'
 import { useCurrentUser } from '@/lib/api/user'
+import { useQueryState } from '@/lib/useQueryState'
 import { kpiError, useMentorKpis, useMyKpis, useTeamKpis } from '@/lib/api/mentorKpis'
 import { KpiNotice, MentorMonthView, TeamTable, dubaiMonth, kpiMonths, monthLabel, when } from '@/components/mentor-kpis/MentorKpiViews'
 import { Loading } from '@/components/ui/pageParts'
@@ -20,7 +21,7 @@ export default function MentorKpisPage() {
   const role = user?.role ?? ''
   const isMentor = role === 'instructor'
   const isTeam = TEAM_ROLES.includes(role)
-  const [month, setMonth] = useState(dubaiMonth())
+  const [month, setMonth] = useQueryState('month', dubaiMonth())
   const [view, setView] = useState<string | null>(null)
   const own = useMyKpis(month, isMentor && !view)
   const team = useTeamKpis(month, isTeam && !view)

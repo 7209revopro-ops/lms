@@ -197,6 +197,18 @@ export interface IUser extends Document {
   /* Made by a guest checkout on /explore (name, email, phone, country only) and not yet through the
      full registration form. Approved on payment all the same — this only asks for the rest. */
   registrationDue?: boolean
+  /* Made or filled in from a sales CRM's client details form, once staff there verified it
+     (services/clientSignup.service.ts). */
+  crmSignup?: {
+    /** The CRM's own id for the form: a retry is the same signup. */
+    ref: string
+    at:  Date
+    /** This signup made the account. */
+    made?: boolean
+    /** Its academy is only the CRM's own so far: the sale decides (order.service provisionFinanceEnrolment). */
+    academyOpen?: boolean
+    welcomedAt?:  Date
+  }
   /* Merged into another account (services/accountMerge.service.ts): this one is
      closed, and signing in with its email lands in that one. */
   mergedInto?: Types.ObjectId
@@ -323,6 +335,10 @@ const UserSchema = new Schema<IUser>(
     rejectionReason:              { type: String },
     fullRegistrationSubmittedAt:  { type: Date },
     registrationDue:              { type: Boolean },
+    crmSignup: {
+      type: new Schema({ ref: String, at: Date, made: Boolean, academyOpen: Boolean, welcomedAt: Date }, { _id: false }),
+      default: undefined,
+    },
     mergedInto:                   { type: Schema.Types.ObjectId, ref: 'User', index: true },
     mergedAt:                     { type: Date },
     secondaryEmails: {
@@ -944,6 +960,8 @@ export interface IEnrollment extends Document {
   certificateId?:  string   // generated cert UUID
   blockedLessons:  Types.ObjectId[]  // lessons blocked by admin/instructor
   paymentAccess?:  { status?: PaymentAccessStatus; invoiceId?: string; updatedAt?: Date }
+  /* Closed because finance cancelled the invoice (2026-12-25): when, and the status to go back to on an undo. */
+  financeCancellation?: { at: Date; prevStatus: EnrollmentStatus } | null
   feeSummary?:     EnrollmentFeeSummary
   salesCrm?:       SalesCrm
   organizationId?: Types.ObjectId
@@ -972,6 +990,20 @@ const EnrollmentSchema = new Schema<IEnrollment>(
       status:    { type: String, enum: PAYMENT_ACCESS_STATUSES },
       invoiceId: { type: String },
       updatedAt: { type: Date },
+    },
+    /* Set only by finance (services/financeCancellation.service.ts, 2026-12-25):
+       the invoice was cancelled — a refund — so the enrolment was dropped.
+       `prevStatus` is what an undo of the cancellation puts back; an enrolment
+       without it was dropped by somebody else and finance leaves it alone. */
+    financeCancellation: {
+      type: new Schema(
+        {
+          at:         { type: Date, required: true },
+          prevStatus: { type: String, enum: ['active', 'completed', 'dropped'], required: true },
+        },
+        { _id: false },
+      ),
+      default: undefined,
     },
     /* Set only by finance provisioning: what the enrolment cost and what was
        paid, as finance approved it. See EnrollmentFeeSummary. */

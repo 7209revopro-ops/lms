@@ -1,6 +1,8 @@
 import { google, type calendar_v3 } from 'googleapis'
 import * as fs from 'fs'
 import * as path from 'path'
+import { randomBytes } from 'node:crypto'
+import { isDemoChild } from '@/demo/child.ts'
 
 function makeOAuth2Client() {
   const clientId     = process.env.GOOGLE_CLIENT_ID
@@ -339,6 +341,62 @@ export async function setMeetAutoRecordFor(
   }
 }
 
+/* ── A cancelled class's room (2026-12-28) ────────────────────────────────
+   Google cannot delete a Meet room, and a cancelled class's room was left
+   OPEN: anyone holding the meet.google.com link (from an email, a WhatsApp
+   message, a bookmark) still walked straight in. On cancel the room is now
+   LOCKED — access RESTRICTED, so anyone not invited has to knock and only a
+   host can let them in — and any call running in it is ENDED. Un-cancelling
+   puts back the access rooms are made with (GOOGLE_MEET_ACCESS_TYPE).
+   Addressed as its owner, by the same rule as setMeetAutoRecordFor.
+   Best-effort: the cancel itself never waits on or fails for Google. */
+export type MeetRoomRef = { meetSpace?: MeetSpaceRecord | null; googleMeetCode?: string | null; instructorEmail?: string | null }
+
+function meetRoomOwner(room: MeetRoomRef): { auth: Requester; spaceName: string } | null {
+  if (room.meetSpace?.name && room.meetSpace.host) {
+    return { auth: makeServiceAccountAuth(room.meetSpace.host) as unknown as Requester, spaceName: room.meetSpace.name }
+  }
+  if (!room.googleMeetCode) return null
+  const domain   = process.env.GOOGLE_WORKSPACE_DOMAIN ?? 'deltagroups.ae'
+  const internal = !!room.instructorEmail && room.instructorEmail.toLowerCase().endsWith(`@${domain}`)
+  const auth     = internal ? makeServiceAccountAuth(room.instructorEmail!) : makeOAuth2Client()
+  return { auth: auth as unknown as Requester, spaceName: `spaces/${room.googleMeetCode}` }
+}
+
+/** Lock the room and end any call in it (`closed` true), or put its usual access back (`closed` false).
+    Returns what was done, for the log. Never throws. */
+export async function setMeetRoomClosed(
+  room: MeetRoomRef,
+  closed = true,
+  owner: (r: MeetRoomRef) => { auth: Requester; spaceName: string } | null = meetRoomOwner,
+): Promise<{ access: string | null; ended: boolean | null; error?: string }> {
+  let o: ReturnType<typeof meetRoomOwner>
+  try { o = owner(room) } catch (err) { return { access: null, ended: null, error: describeGoogleError(err) } }
+  if (!o) return { access: null, ended: null, error: 'no Meet room' }
+  const want = closed ? 'RESTRICTED' : desiredMeetAccess()
+  let access: string | null = null
+  const errors: string[] = []
+  if (want) {
+    try {
+      await o.auth.request({ url: `${MEET_API}/${o.spaceName}?updateMask=config.accessType`, method: 'PATCH', data: { config: { accessType: want } } })
+      access = want
+    } catch (err) { errors.push(`access: ${describeGoogleError(err)}`) }
+  }
+  let ended: boolean | null = null
+  if (closed) {
+    try {
+      await o.auth.request({ url: `${MEET_API}/${o.spaceName}:endActiveConference`, method: 'POST', data: {} })
+      ended = true
+    } catch (err: any) {
+      const status = err?.response?.status ?? err?.status
+      /* Nobody in the room: Google answers that there is no active conference. Nothing to end. */
+      if (status === 400 || status === 404 || status === 412) ended = false
+      else errors.push(`end call: ${describeGoogleError(err)}`)
+    }
+  }
+  return { access, ended, ...(errors.length ? { error: errors.join('; ') } : {}) }
+}
+
 export interface MeetSpaceRecord {
   name:             string
   host:             string
@@ -578,6 +636,9 @@ export async function createGoogleMeetLink(opts: {
   /* Students join as viewers — live classes pass meetJoinAsViewer(). */
   joinAsViewer?:        boolean
 }): Promise<CreatedMeet> {
+  /* The demo reaches no Google: a made-up room, at an address nobody has. */
+  if (isDemoChild()) { const code = randomBytes(5).toString('hex'); return { meetingUrl: `https://meet.lms-demo.example/${code}`, meetingCode: code, accessType: 'OPEN' } }
+
   const WORKSPACE_DOMAIN     = process.env.GOOGLE_WORKSPACE_DOMAIN ?? 'deltagroups.ae'
   const instructorIsInternal = opts.instructorEmail?.endsWith(`@${WORKSPACE_DOMAIN}`) ?? false
 

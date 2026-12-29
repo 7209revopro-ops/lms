@@ -26,6 +26,10 @@ export const courseKeys = {
   students: (id: string, p: object) => ['admin', 'courses', 'students', id, p] as const,
 }
 
+/** A programme's hidden course (backend program.service.ts names it "Program: …"): not one to offer in a course picker.
+ *  Where the list comes from /admin/courses, ask with programs: 'exclude' instead. */
+export const isProgramCourse = (title?: string | null) => /^Program: /.test(title ?? '')
+
 /* ─── List ───────────────────────────────────────── */
 export function useCourses(params: {
   page?: number; per_page?: number; search?: string; status?: string; sort?: string; program?: string

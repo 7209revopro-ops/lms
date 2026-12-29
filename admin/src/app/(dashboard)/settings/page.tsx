@@ -4,6 +4,7 @@ import { useState } from 'react'
 import Link from 'next/link'
 import { Check, ChevronRight, ExternalLink } from 'lucide-react'
 import { useAdminStats } from '@/lib/api/stats'
+import { inDemo } from '@/lib/demo'
 import { EmailNotificationsSection } from '@/components/settings/EmailNotificationsSection'
 import { Panel, StatTile } from '@/components/ui/pageParts'
 import { KButton, KInput, KNotice, KPageHeader, KStatus } from '@/components/kit'
@@ -65,7 +66,7 @@ export default function AdminSettingsPage() {
   const [saved, setSaved] = useState(false)
 
   const savePlatform = (key: string, value: string) => {
-    if (typeof window !== 'undefined') localStorage.setItem(key, value)
+    if (typeof window !== 'undefined' && !inDemo()) localStorage.setItem(key, value)
     setSaved(true)
     setTimeout(() => setSaved(false), 2000)
   }

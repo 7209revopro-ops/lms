@@ -25,7 +25,7 @@ export class ProgressService {
     }
 
     /* Must be enrolled */
-    const enrollment = await this.enrollRepo.findByUserCourse(userId, lesson.courseId)
+    const enrollment = await this.enrollRepo.findAccessByUserCourse(userId, lesson.courseId)
     if (!enrollment) {
       throw new EnrollmentError('NOT_ENROLLED', 'You must enroll in the course first', 403)
     }
@@ -75,7 +75,7 @@ export class ProgressService {
     const lesson = await LessonModel.findById(lessonId).select('courseId').exec()
     if (!lesson) return
 
-    const enrollment = await this.enrollRepo.findByUserCourse(userId, lesson.courseId)
+    const enrollment = await this.enrollRepo.findAccessByUserCourse(userId, lesson.courseId)
     if (!enrollment) return  // silent for watch-time pings if unenrolled
 
     await this.progressRepo.addWatchTime(userId, lessonId, lesson.courseId, secs, position)

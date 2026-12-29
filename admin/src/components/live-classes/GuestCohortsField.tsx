@@ -43,7 +43,7 @@ function useCoursesOfOrg(orgId: string | undefined) {
     queryFn: async () => {
       const res = await api.get<{ success: true; data: Array<{ id: string; title: string }> }>(
         '/admin/courses',
-        { params: { per_page: 200 }, headers: { 'X-Organization-Id': orgId! } },
+        { params: { per_page: 200, programs: 'exclude' }, headers: { 'X-Organization-Id': orgId! } },
       )
       return res.data.data
     },

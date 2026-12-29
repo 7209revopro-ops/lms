@@ -1,6 +1,7 @@
 'use client'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { apiGet, api, clearAccessToken } from '@/lib/axios'
+import { inDemo, leaveDemo } from '@/lib/demo'
 
 /* ── Staff email-notification preferences ───────────────
    Opt-out model: a key that is absent means "send". The one exception is
@@ -105,4 +106,6 @@ export function useUpdateEmailPrefs() {
 export function logout(): Promise<void> {
   /* The Bearer token goes with the session, whatever the server answered (lib/axios.ts). */
   return api.post('/admin/auth/logout').then(() => {/* no-op */}).catch(() => {/* best-effort */}).finally(clearAccessToken)
+    /* Out of the demo is a full page load to the sign-in page; whoever asked has nothing left to do. */
+    .then(() => { if (inDemo()) { leaveDemo(); return new Promise<void>(() => {}) } })
 }

@@ -582,6 +582,27 @@ export async function sendCourseInvite(to: string, name: string, link: string, c
   })
 }
 
+/* A client whose details a sales CRM verified (2026-12-29): their account is ready; the course opens with the sale. */
+export async function sendVerifiedClientWelcome(to: string, name: string, link: string): Promise<void> {
+  const subject = 'Welcome to Delta — your student account is ready'
+  const loginUrl = `${process.env['CLIENT_URL'] ?? 'http://localhost:3000'}/login`
+  const html = wrap(subject, `
+    <h2 style="margin:0 0 16px;font-size:20px;font-weight:700;color:#0D0F1A">Welcome to Delta International</h2>
+    <p>Hi ${escapeHtml(name)},</p>
+    <p>Your details have been checked and your <strong>student account is ready</strong>. There is no sign-up form to fill in and no password to remember.</p>
+    <p style="margin:24px 0">
+      <a href="${escapeHtml(sanitiseUrl(link))}" style="display:inline-block;background:#0057b8;background:linear-gradient(135deg,#0057b8,#2F6BFF);color:#fff;font-weight:600;padding:12px 24px;border-radius:12px;text-decoration:none">
+        Open my account
+      </a>
+    </p>
+    <p>Your course opens here once your enrolment is confirmed. We will email you when it does.</p>
+    <p style="font-size:12px;color:#6B7280">The button signs you in once and works for 7 days. After that, sign in at <a href="${escapeHtml(sanitiseUrl(loginUrl))}" style="color:#0057b8">${escapeHtml(loginUrl)}</a> with this email address: we send you a code.</p>
+  `, `You're receiving this because you gave your details to Delta to enrol.
+              If this wasn't you, please tell us by replying to this email.`)
+  await sender.send({ urgent: true, to, subject, html,
+    text: `Hi ${name},\n\nYour details have been checked and your Delta student account is ready. Open it: ${link}\n\nYour course opens there once your enrolment is confirmed. We will email you when it does.\n\nThe link signs you in once and works for 7 days. After that, sign in at ${loginUrl} with this email address: we send you a code.` })
+}
+
 /* Passwordless sign-in code (email → OTP login). Mirrors the reset email's
    shell so it reads as the same sender. The code expires in 10 minutes. */
 /* An admin set this student's password (POST /admin/users/:id/set-password) — the new password, as the user chose

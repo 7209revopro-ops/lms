@@ -1,7 +1,7 @@
 /* node --test src/components/kit/grid-logic.test.mjs */
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { filterRows, sortRows, valuesOf, toCsv, mergeOrder, filterOn } from './grid-logic.ts'
+import { filterRows, sortRows, valuesOf, toCsv, mergeOrder, filterOn, readFilters } from './grid-logic.ts'
 
 const cols = [
   { id: 'name', header: 'Name', value: r => r.name },
@@ -54,4 +54,12 @@ test('export: quotes doubled, formulas made harmless, numbers left alone', () =>
 test('saved order survives columns added and removed', () => {
   assert.deepEqual(mergeOrder(['c', 'gone', 'a'], ['a', 'b', 'c']), ['c', 'a', 'b'])
   assert.deepEqual(mergeOrder(undefined, ['a', 'b']), ['a', 'b'])
+})
+test('kept filters come back as they were; anything broken is left out', () => {
+  const kept = { name: { picked: ['Wave', ''] }, seats: { op: 'between', a: '1', b: '9' }, at: { picked: [] } }
+  assert.deepEqual(readFilters(JSON.stringify(kept)), kept)
+  assert.deepEqual(readFilters(''), {})
+  assert.deepEqual(readFilters('{oops'), {})
+  assert.deepEqual(readFilters('[1]'), {})
+  assert.deepEqual(readFilters(JSON.stringify({ a: null, b: { picked: 'x' }, c: { op: 3 }, seats: { op: 'gte', a: '5' } })), { seats: { op: 'gte', a: '5' } })
 })

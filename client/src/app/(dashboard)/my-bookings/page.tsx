@@ -595,7 +595,7 @@ function BookingRow({ row, now }: { row: Row; now: number }) {
             </Meta>
           ) : (
             <Meta icon={<MapPin size={11} strokeWidth={2} className="flex-shrink-0" style={{ color: 'var(--color-text-muted)' }} />}>
-              {row.place ?? 'In person'}
+              Offline
             </Meta>
           )}
         </div>

@@ -39,7 +39,7 @@ const requireLessonEnrollment = async (req: Request, _res: Response, next: NextF
     const lesson = await LessonModel.findById(lessonId).select('courseId isFree').lean().exec()
     if (!lesson) throw new TranscriptError('NOT_FOUND', 'Lesson not found', 404)
     if (lesson.isFree) { next(); return }
-    const enrolled = await enrollRepo.findByUserCourse(req.user!.id, lesson.courseId)
+    const enrolled = await enrollRepo.findAccessByUserCourse(req.user!.id, lesson.courseId)
     if (!enrolled) throw new TranscriptError('NOT_ENROLLED', 'You must be enrolled in this course', 403)
     next()
   } catch (err) { next(err) }
@@ -77,7 +77,7 @@ router.get('/:id/play-url', optionalAuthenticate, async (req: Request, res: Resp
 
     if (!lesson.isFree) {
       if (!req.user) throw new TranscriptError('UNAUTHENTICATED', 'Login required to watch this lesson', 401)
-      const enrollment = await enrollRepo.findByUserCourse(req.user.id, lesson.courseId)
+      const enrollment = await enrollRepo.findAccessByUserCourse(req.user.id, lesson.courseId)
       if (!enrollment) throw new TranscriptError('NOT_ENROLLED', 'You must be enrolled in this course', 403)
       /* A paid /explore buyer opens lessons once the registration form is in (utils/registrationGate.ts). */
       if (req.user.role === 'student' && await registrationOutstanding(req.user.id)) {

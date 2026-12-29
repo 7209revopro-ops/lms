@@ -52,7 +52,7 @@ export function middleware(req: NextRequest) {
      root URL with ?sso=TOKEN (middleware would otherwise drop the param).
      Otherwise carry the page as ?from=, so signing in lands back on it —
      a mentor's WhatsApp "Start class" link must survive a sign-in. */
-  if (!PUBLIC_PATHS.has(pathname) && !hasToken) {
+  if (!PUBLIC_PATHS.has(pathname) && !hasToken && !req.cookies.get('lms_demo_s')?.value) {   // or a demo sign-in: lib/demo.ts
     const loginUrl = new URL('/login', req.url)
     const ssoParam = req.nextUrl.searchParams.get('sso')
     if (ssoParam) loginUrl.searchParams.set('sso', ssoParam)

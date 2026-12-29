@@ -42,7 +42,7 @@ const GREEN = '52,211,153'
 export function CreateOfflineClassModal({ onClose, onSuccess, categoryProgram, prefillDate }: Props) {
   const backdrop = useBackdropClose(onClose)
   const createMutation = useCreateLiveClass()
-  const { data: coursesData,     isLoading: loadingCourses }     = useCourses({ per_page: 200, ...(categoryProgram ? { program: categoryProgram } : {}) })
+  const { data: coursesData,     isLoading: loadingCourses }     = useCourses({ per_page: 200, programs: 'exclude', ...(categoryProgram ? { program: categoryProgram } : {}) })
 
   /* Archived courses are not offered for a new class (2026-10-25): a class put on an old copy (the archived
      Bangalore duplicates) belongs to the wrong academy and shows the wrong time. */

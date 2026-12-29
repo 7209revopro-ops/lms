@@ -4,6 +4,7 @@ import { usePathname } from 'next/navigation'
 import { useUIStore } from '@/store/ui.store'
 import { AdminSidebar } from '@/components/layout/AdminSidebar'
 import { AdminTopbar } from '@/components/layout/AdminTopbar'
+import { DemoNotice } from '@/components/layout/DemoNotice'
 import { AppMenu, AppTabs } from '@/components/layout/AppMenu'
 import { AppDock } from '@/components/layout/AppDock'
 import { PageFade } from '@/components/layout/PageFade'
@@ -15,6 +16,7 @@ import { Toaster } from '@/components/ui/Toaster'
 import { ChatNotifier } from '@/components/chat/ChatNotifier'
 import { InstallPopup } from '@/components/pwa/InstallPopup'
 import { AdminGuard } from '@/components/auth/AdminGuard'
+import { KeptFilters } from '@/components/layout/KeptFilters'
 import { RootPortalHistoryBridge } from '@/components/RootPortalHistoryBridge'
 import { MeetingOutcomeGate } from '@/components/meetings/MeetingOutcomeGate'
 import { ClassOutcomeGate } from '@/components/live-classes/ClassOutcomeGate'
@@ -39,7 +41,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
      topbar (a sibling, not a child of <main>) can follow the same number,
      and the CSS transition keeps the collapse/expand slide. */
   return (
-    <AdminGuard>
+    <AdminGuard><KeptFilters>
       <RootPortalHistoryBridge />
       <div
         /* --dock: how much of a phone's bottom the bar takes. Anything fixed to the bottom, or as tall as the screen, allows for it. */
@@ -54,6 +56,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
 
         <main className="min-h-dvh pb-[var(--dock,0px)] pt-[60px] transition-[margin-left] duration-300 ease-out lg:ml-[var(--admin-sb)]">
           {!oldFrame && <AppTabs />}
+          <DemoNotice />
           <PageFade>{redesigned ? (
             <KitRoot className="grid min-h-[calc(100dvh-60px-var(--dock,0px))] grid-cols-[minmax(0,1fr)] content-start gap-5 px-4 py-5 sm:px-6 sm:py-6">
               <NoDepartmentNotice kit />
@@ -74,6 +77,6 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
         <MeetingOutcomeGate />
         <ClassOutcomeGate />
       </div>
-    </AdminGuard>
+    </KeptFilters></AdminGuard>
   )
 }

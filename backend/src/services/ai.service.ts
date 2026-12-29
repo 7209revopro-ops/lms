@@ -221,7 +221,7 @@ Description: ${description?.trim() || 'not provided'}`
        blockedLessons actually stores section/module IDs (legacy misnomer). */
     if (lessonId && Types.ObjectId.isValid(lessonId)) {
       const lesson   = await LessonModel.findById(lessonId).lean().exec()
-      const enrolled = lesson ? await this.enrollRepo.findByUserCourse(userId, lesson.courseId) : null
+      const enrolled = lesson ? await this.enrollRepo.findAccessByUserCourse(userId, lesson.courseId) : null
       const blockedIds = (enrolled?.blockedLessons ?? []).map(bid => String(bid))
       const blocked    = !!lesson?.sectionId && blockedIds.includes(String(lesson.sectionId))
       if (lesson && (enrolled || lesson.isFree) && !blocked) {

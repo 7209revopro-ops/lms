@@ -393,11 +393,11 @@ function ClassCard({group,bookingMap,onClick}: {
             <span className="truncate text-[11px] sm:text-[10px]" style={{color: 'var(--color-text-muted)'}}>{instructor.name}</span>
           </div>
         )}
-        {isOffline&&(first as any)?.location&&(
+        {isOffline&&(
           <div className="flex items-center gap-1.5">
             <MapPin size={9} style={{color: '#34D399'}} className="flex-shrink-0"/>
             <span className="truncate text-[11px] sm:text-[10px]" style={{color: 'var(--color-success)'}}>
-              {(first as any).location}{(first as any).room?` · ${(first as any).room}`:''}
+              Offline
             </span>
           </div>
         )}
@@ -492,9 +492,9 @@ function SlotModal({group,bookingMap,onBook,onCancel,bookPending,cancelPending,o
                   {moduleTitle}
                 </p>
               )}
-              {isOff&&sAny?.location&&(
+              {isOff&&(
                 <p className="mt-1 flex items-center gap-1 text-[11px]" style={{color: 'var(--color-success)'}}>
-                  <MapPin size={9}/>{sAny.location}{sAny.room?` · ${sAny.room}`:''}
+                  <MapPin size={9}/>Offline
                 </p>
               )}
               <div className="mt-2 flex flex-wrap gap-1.5">
@@ -571,9 +571,7 @@ function SlotModal({group,bookingMap,onBook,onCancel,bookPending,cancelPending,o
                           <div className="rounded-xl px-3 py-2.5 text-[11px] leading-relaxed"
                             style={{background:'rgba(5,150,105,0.08)',color: '#064E3B',border:'1px solid rgba(5,150,105,0.18)'}}>
                             <MapPin size={11} className="mr-1.5 inline" style={{color: 'var(--color-success)'}} strokeWidth={3}/>
-                            Your seat is reserved. This class is in person
-                            {sAny?.location?<> at <strong>{sAny.location}</strong></>:null}
-                            {sAny?.room?<> · {sAny.room}</>:null}.
+                            Your seat is reserved. This class is offline (in person).
                           </div>
                         ):sel.type==='internal'?(
                           <Link href={`/live-classes/${sel.id}/watch`}

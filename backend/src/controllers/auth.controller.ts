@@ -19,6 +19,8 @@ import {
 } from '@/utils/authCookies.ts'
 import { currentSessionToken, issueSession, isMobileClient, mobileDeviceId, presentedRefreshToken, wantsBearer } from '@/utils/mobileClient.ts'
 import { refreshTtl } from '@/utils/refreshTtl.ts'
+import { isDemoChild } from '@/demo/child.ts'
+import { demoRefresh, demoSignIn } from '@/demo/session.ts'
 
 /* ─────────────────────────────────────────────────────
    AuthController
@@ -308,6 +310,13 @@ export class AuthController {
      does not change which portal they belong in. */
   adminSsoLogin = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
+      if (isDemoChild()) {
+        const demo = await demoSignIn(String(req.body.token ?? ''))
+        if (!demo) throw new AuthError('INVALID_SSO_TOKEN', 'This demo link has been used or has expired. Open the LMS again from Root.', 401)
+        setAdminAuthCookies(res, demo.tokens, { bearer: true })
+        sendSuccess(res, { user: demo.user, access_token: demo.tokens.access_token }, 'Signed in successfully')
+        return
+      }
       const result = await this.service.ssoLogin(String(req.body.token ?? ''), sessionMeta(req), 'admin')
       if (result.user.role === 'student') {
         res.status(403).json({
@@ -383,7 +392,12 @@ export class AuthController {
         res.status(401).json({ success: false, error: { code: 'NO_REFRESH_TOKEN', message: 'No refresh token' } })
         return
       }
-      const tokens = await this.service.refresh(rawToken, sessionMeta(req), 'admin')
+      const tokens = isDemoChild() ? await demoRefresh(rawToken) : await this.service.refresh(rawToken, sessionMeta(req), 'admin')
+      if (!tokens) {
+        clearAdminAuthCookies(res)
+        res.status(401).json({ success: false, error: { code: 'INVALID_REFRESH_TOKEN', message: 'The demo has closed. Open it again from Root.' } })
+        return
+      }
       const { role } = await verifyAccessToken(tokens.access_token)
       if (role === 'student') {
         /* The refresh already rotated the stored token, so the cookies still

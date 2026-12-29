@@ -617,7 +617,7 @@ function SessionCard({ s, blocked, pendingReg, now }: { s: Dated; blocked: boole
   const shown = displayStatus(effective, lc, now)
   const live = shown === 'live'
   const offline = lc.isOnline === false
-  const where = offline ? [lc.location, lc.room].filter(Boolean).join(' · ') || t('schedule.inPerson') : t('schedule.online')
+  const where = offline ? t('schedule.inPerson') : t('schedule.online')
   const [clock, ampm] = fmtTime(lc.scheduledStart).split(' ')
 
   const cap = lc.sessionCapacity

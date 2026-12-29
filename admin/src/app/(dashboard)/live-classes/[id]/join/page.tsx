@@ -20,6 +20,7 @@ import { useRouter } from 'next/navigation'
 import { ArrowLeft, Clock, MapPin, XCircle, Link2Off } from 'lucide-react'
 import { useLiveClassById, markInstructorJoined, type LiveClass } from '@/lib/api/liveClasses'
 import Spinner from '@/components/ui/Spinner'
+import { DEMO_SAYS, inDemo } from '@/lib/demo'
 
 const OPENS_BEFORE_MS = 15 * 60_000
 
@@ -52,6 +53,7 @@ function verdictFor(live: LiveClass, now: number): Verdict {
   if (!live.meetingUrl) {
     return { kind: 'note', icon: 'link', title: 'No meeting link yet', body: 'Ask an admin to add the link for this class.' }
   }
+  if (inDemo()) return { kind: 'note', icon: 'link', title: 'This class would open now', body: DEMO_SAYS }
   return { kind: 'meet', url: live.meetingUrl }
 }
 

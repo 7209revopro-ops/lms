@@ -52,12 +52,21 @@ import { errorMiddleware, notFoundMiddleware } from '@/middleware/error.middlewa
 import { logger } from '@/utils/logger.ts'
 import apiRouter from '@/routes/index.ts'
 import assetProxyRouter from '@/routes/assets.routes.ts'
+import { isDemoChild } from '@/demo/child.ts'
+import { DEMO_PREFIX, demoDoor } from '@/demo/inside.ts'
+import { demoGuard } from '@/demo/session.ts'
 
 const app = express()
 const isProd = process.env.NODE_ENV === 'production'
 
 /* ─── Trust proxy (for correct IP behind reverse proxy) */
 app.set('trust proxy', 1)
+
+/* ─── The demo inside this server (demo/inside.ts) ─────
+   A demo person's requests go whole to the demo, before
+   anything here reads them. */
+if (isDemoChild()) app.use(demoGuard)
+else app.use(DEMO_PREFIX, demoDoor)
 
 /* ─── Security headers (helmet) ──────────────────────
    Sets X-Content-Type-Options, X-Frame-Options,

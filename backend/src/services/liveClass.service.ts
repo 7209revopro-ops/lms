@@ -9,7 +9,7 @@ import { EnrollmentRepository } from '@/repositories/enrollment.repository.ts'
    is kept for any caller that genuinely needs a standalone announcement. */
 import { queueDigestItem } from '@/jobs/digest.job.ts'
 import * as muxSvc from '@/services/mux.service.ts'
-import { fetchMeetRecordingUrl, syncMeetSpace, effectiveMeetEmail, createGoogleMeetLink, staffMeetCohosts, meetJoinAsViewer, type MeetSpaceRecord, type CreatedMeet } from '@/services/googleMeet.service.ts'
+import { fetchMeetRecordingUrl, syncMeetSpace, effectiveMeetEmail, createGoogleMeetLink, staffMeetCohosts, meetJoinAsViewer, setMeetRoomClosed, type MeetSpaceRecord, type CreatedMeet } from '@/services/googleMeet.service.ts'
 import { STUDENT_JOIN_GRACE_MS } from '@/utils/liveStatus.ts'
 import { logger } from '@/utils/logger.ts'
 import { env } from '@/config/env.ts'
@@ -1566,9 +1566,32 @@ export class LiveClassService {
       }
     }
 
+    /* Cancelled: lock its Meet room and end any call in it, so the meet.google.com link stops letting people
+       in (2026-12-28). Un-cancelled: open it again. Fire-and-forget, like the sync above. */
+    const meetRoomWas = current as { status?: string; meetSpace?: MeetSpaceRecord; googleMeetCode?: string; instructorId?: unknown; isOnline?: boolean } | null
+    const roomCancelled = input.status === 'cancelled' && meetRoomWas?.status !== 'cancelled'
+    const roomReopened  = meetRoomWas?.status === 'cancelled' && input.status != null && input.status !== 'cancelled'
+    if ((roomCancelled || roomReopened) && (meetRoomWas?.meetSpace || meetRoomWas?.googleMeetCode)) {
+      void this.#setMeetRoomClosed(id, meetRoomWas!, roomCancelled)
+    }
+
     /* Moved, cancelled, gone offline or to another mentor: its HRMS pod follows (services/classPod.service.ts). */
     kickClassPod(id)
     return updated
+  }
+
+  /* Lock (or reopen) a class's Meet room as its owner. Never throws; the outcome is logged. */
+  async #setMeetRoomClosed(id: string, cls: { meetSpace?: MeetSpaceRecord; googleMeetCode?: string; instructorId?: unknown }, closed: boolean): Promise<void> {
+    try {
+      const instructor = cls.instructorId
+        ? await UserModel.findById((cls.instructorId as { _id?: unknown })?._id ?? cls.instructorId).select('email').lean() as { email?: string } | null
+        : null
+      const r = await setMeetRoomClosed({ meetSpace: cls.meetSpace, googleMeetCode: cls.googleMeetCode, instructorEmail: instructor?.email }, closed)
+      if (r.error) logger.warn({ classId: id, closed, ...r }, 'meet room lock after cancel did not fully go through')
+      else logger.info({ classId: id, closed, ...r }, closed ? 'meet room locked after cancel' : 'meet room reopened')
+    } catch (err) {
+      logger.warn({ err, classId: id, closed }, 'meet room lock after cancel failed')
+    }
   }
 
   /* Push one change to a co-hosted Meet and record what now holds. */
@@ -1844,6 +1867,12 @@ export class LiveClassService {
     /* Cleanup Mux stream if internal */
     if (live.type === 'internal' && live.muxLiveStreamId) {
       await muxSvc.deleteLiveStream(live.muxLiveStreamId)
+    }
+
+    /* The class is gone: lock its Meet room and end any call in it (see #setMeetRoomClosed). */
+    const room = live as unknown as { status?: string; meetSpace?: MeetSpaceRecord; googleMeetCode?: string; instructorId?: unknown }
+    if (room.status !== 'cancelled' && room.status !== 'ended' && (room.meetSpace || room.googleMeetCode)) {
+      void this.#setMeetRoomClosed(id, room, true)
     }
 
     /* Withdraw the co-host's calendar invite — the class is gone. */
