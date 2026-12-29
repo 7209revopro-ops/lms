@@ -1339,7 +1339,7 @@ export function RegisterForm({ onSwitch, lockFull = false }: { onSwitch: () => v
   const expressStrength = getStrength(expressData.password)
 
   return (
-    <div ref={topRef} className="flex flex-1 scroll-mt-6 flex-col gap-4">
+    <div ref={topRef} className="flex flex-1 scroll-mt-6 flex-col gap-4 lg:min-h-[600px] lg:flex-none">
 
       {/* ── Mode tab switcher — not shown with lockFull, so nothing can select Express ── */}
       {!lockFull && (
@@ -1538,7 +1538,7 @@ export function RegisterForm({ onSwitch, lockFull = false }: { onSwitch: () => v
             )}
 
             {/* Back / Continue stay in reach however long the page is. */}
-            <div className="sticky bottom-0 z-20 -mx-5 mt-auto space-y-3 border-t-2 border-[var(--color-border)] bg-[var(--color-bg-page)] px-5 pb-[calc(16px+env(safe-area-inset-bottom,0px))] pt-3 sm:mx-0 sm:px-0">
+            <div className="sticky bottom-0 z-20 -mx-5 mt-auto space-y-3 border-t-2 border-[var(--color-border)] bg-[var(--color-bg-page)] px-5 pb-[calc(16px+env(safe-area-inset-bottom,0px))] pt-3 sm:mx-0 sm:px-0 lg:border-t-0 lg:pb-3">
               {/* API error. "Please sign in" with nowhere to do it is a dead end, so EMAIL_TAKEN carries the way there. */}
             {apiErr && (
               <Notice action={apiErrCode === 'EMAIL_TAKEN' && (

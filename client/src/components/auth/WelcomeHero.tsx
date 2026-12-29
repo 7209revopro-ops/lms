@@ -34,7 +34,7 @@ export function WelcomeHero({ title, tag, className = '' }: { title: string; tag
         <div className="wh-shine" />
       </div>
 
-      <div className="relative flex h-full flex-col gap-4 lg:gap-6">
+      <div className="relative flex h-full flex-col gap-4 lg:gap-6 xl:p-4">
         <div className="wh-logo">
           <span className="wh-badge">
             {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -42,15 +42,16 @@ export function WelcomeHero({ title, tag, className = '' }: { title: string; tag
           </span>
         </div>
         <div className="flex flex-col gap-1 lg:mt-auto lg:gap-3">
-          <h1 aria-label={title} className="font-[family-name:var(--font-display)] text-[30px] leading-9 text-white lg:text-[46px] lg:leading-[52px]">
-            {title.split(' ').map((word, w) => (
+          <h1 aria-label={title} className="font-[family-name:var(--font-display)] text-[30px] leading-9 text-white lg:text-[46px] lg:leading-[52px] 2xl:text-[58px] 2xl:leading-[64px]">
+            {title.split(' ').map((word, w, all) => (
               <span key={w} aria-hidden className="mr-2 inline-block whitespace-nowrap">
                 {Array.from(word, (ch, i) => <span key={i} className="wh-letter" style={{ animationDelay: `${0.38 + n++ * 0.038}s` }}>{ch}</span>)}
+                {/* With the last word, so the hand never drops to a line of its own. */}
+                {w === all.length - 1 && <span className="wh-wave ml-2 text-[26px] lg:text-[40px] 2xl:text-[50px]">👋</span>}
               </span>
             ))}
-            <span aria-hidden className="wh-wave text-[26px] lg:text-[40px]">👋</span>
           </h1>
-          <p className="max-w-[420px] text-[15px] font-medium leading-[21px] text-white/90 lg:text-lg lg:leading-7">{tag}</p>
+          <p className="max-w-[420px] text-[15px] font-medium leading-[21px] text-white/90 lg:max-w-[520px] lg:text-lg lg:leading-7 2xl:text-xl 2xl:leading-8">{tag}</p>
         </div>
         <div className="flex flex-wrap gap-2">
           {PERKS.map(({ Icon, label }, i) => (

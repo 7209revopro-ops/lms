@@ -5,7 +5,7 @@ import Link from 'next/link'
 import { ChevronRight, UserPlus } from 'lucide-react'
 import { WelcomeHero } from './WelcomeHero'
 import { LoginForm } from './LoginForm'
-import { RegisterForm } from './RegisterForm'
+import { SignupQuestions } from './SignupQuestions'
 
 type AuthMode = 'login' | 'register'
 
@@ -18,7 +18,8 @@ interface AuthPageProps {
 
 /* The mobile app's sign-in and sign-up. A phone shows them as the app does:
    the welcome card above the form on sign-in, sign-up on its own. From `lg`
-   the welcome card stands beside the form on both. */
+   it is a split screen: the welcome card fills the left half, top to bottom,
+   and the form sits in the middle of the right half. */
 export function AuthPage({ initialMode, lockFull = false }: AuthPageProps) {
   const [mode, setMode] = useState<AuthMode>(initialMode)
   const login = mode === 'login'
@@ -42,15 +43,20 @@ export function AuthPage({ initialMode, lockFull = false }: AuthPageProps) {
 
   return (
     <div className="h-dvh w-full overflow-y-auto" key={mode}>
-      <div className="mx-auto flex min-h-full w-full max-w-[1120px] flex-col gap-5 px-5 pt-[calc(20px+env(safe-area-inset-top,0px))] sm:px-8 lg:grid lg:grid-cols-2 lg:gap-14 lg:py-10">
+      <div className="mx-auto flex min-h-full w-full max-w-[1120px] flex-col gap-5 px-5 pt-[calc(20px+env(safe-area-inset-top,0px))] sm:px-8 lg:grid lg:max-w-[1760px] lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] lg:gap-0 lg:p-4">
         <WelcomeHero
-          className={login ? 'mx-auto w-full max-w-[480px] lg:max-w-none lg:sticky lg:top-10 lg:h-[calc(100dvh-80px)] lg:max-h-[760px] lg:self-center' : 'hidden lg:block lg:sticky lg:top-10 lg:h-[calc(100dvh-80px)] lg:max-h-[760px] lg:self-start'}
+          className={`lg:sticky lg:top-4 lg:block lg:h-[calc(100dvh-32px)] lg:max-w-none lg:self-start ${login ? 'mx-auto w-full max-w-[480px]' : 'hidden'}`}
           title={login ? 'Welcome back' : 'New to Delta?'}
           tag={login ? 'Pick up where you left off: classes, recordings and your streak.' : 'Create your account and start learning with us.'} />
 
-        <div className={`mx-auto flex w-full max-w-[480px] flex-1 flex-col gap-5 ${login ? 'lg:justify-center' : ''}`}>
+        <div className={`mx-auto flex w-full flex-1 flex-col gap-5 lg:px-2 ${login ? 'max-w-[480px] lg:justify-center lg:py-8' : 'max-w-[560px]'}`}>
           {login
             ? <>
+                {/* A phone has the welcome card right above the form; here the form needs its own title. */}
+                <div className="auth-in hidden lg:block">
+                  <h2 className="text-[32px] leading-10">Sign in</h2>
+                  <p className="mt-1.5 text-base font-medium text-[var(--color-text-secondary)]">Enter your email and we will send you a code.</p>
+                </div>
                 <LoginForm onSwitch={() => switchMode('register')} />
                 <div className="flex-1 lg:hidden" />
                 <NewHere onClick={() => switchMode('register')} />
@@ -59,7 +65,7 @@ export function AuthPage({ initialMode, lockFull = false }: AuthPageProps) {
                   <Link href="/privacy" className="hover:underline">Privacy</Link> · <Link href="/terms" className="hover:underline">Terms</Link>
                 </p>
               </>
-            : <RegisterForm onSwitch={() => switchMode('login')} lockFull={lockFull} />}
+            : <SignupQuestions onSwitch={() => switchMode('login')} />}
         </div>
       </div>
     </div>
