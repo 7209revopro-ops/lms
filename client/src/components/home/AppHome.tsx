@@ -110,7 +110,7 @@ export function HomeHeader() {
       <span aria-hidden className="pointer-events-none absolute -bottom-24 -left-16 h-56 w-56 rounded-full" style={{ background: 'rgba(255,255,255,0.05)' }} />
 
       {/* Side by side on a wide screen: Dee on the left, your level on the right. */}
-      <div className="relative md:grid md:grid-cols-[minmax(0,1fr)_minmax(300px,400px)] md:items-end md:gap-6">
+      <div className="relative md:grid md:grid-cols-[minmax(0,1fr)_minmax(300px,400px)] md:items-end md:gap-6 lg:grid-cols-[minmax(0,520px)_minmax(0,1fr)] lg:items-center lg:gap-10">
       <div className="min-w-0">
       <div className="relative flex items-center gap-3">
         <div className="min-w-0 flex-1">
@@ -151,7 +151,7 @@ export function HomeHeader() {
 
       {level && (
         <Link href="/achievements" aria-label={`Level ${level.level}, ${level.title}. ${level.xp} XP. ${level.toNext} XP to the next level.`}
-          className="relative mt-0.5 block overflow-hidden rounded-3xl p-4 transition-colors hover:bg-white/20 md:mb-2" style={GLASS}>
+          className="relative mt-0.5 block overflow-hidden rounded-3xl p-4 transition-colors hover:bg-white/20 md:mb-2 lg:mb-0 lg:p-6" style={GLASS}>
           <div className="flex items-center gap-3">
             <span className="flex h-[50px] w-[50px] shrink-0 items-center justify-center rounded-full text-[22px]"
               style={{ background: 'linear-gradient(135deg,#FDE68A,#F59E0B)', border: '3px solid rgba(255,255,255,0.85)', color: '#7A4B00', fontFamily: 'var(--font-display)', fontWeight: 700 }}>{level.level}</span>
@@ -241,7 +241,7 @@ export function BadgeShelf({ items }: { items: Achievement[] }) {
   return (
     <section className="space-y-3">
       <SectionHeader title="Your badges" action={{ label: 'See all', href: '/achievements' }} />
-      <div className="-mx-1 flex gap-3 overflow-x-auto px-1 pb-2 scrollbar-none">
+      <div className="-mx-1 flex gap-3 overflow-x-auto px-1 pb-2 scrollbar-none lg:mx-0 lg:grid lg:grid-cols-3 lg:justify-items-center lg:gap-x-2 lg:gap-y-4 lg:overflow-visible lg:px-0 lg:[&>a:nth-child(n+7)]:hidden">
         {sorted.slice(0, 12).map((a, i) => {
           const Icon = BADGE_ICON[a.iconKey] ?? Award, tint = a.earned ? BADGE_TINT[i % BADGE_TINT.length]! : '#9AA3B2'
           return (
@@ -270,7 +270,7 @@ export function ExploreTiles() {
   return (
     <section className="space-y-3">
       <SectionHeader title="Explore" />
-      <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+      <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4 lg:grid-cols-2">
         {tiles.map(t => (
           <Link key={t.label} href={t.href} className="chunky relative flex flex-col items-center gap-2 overflow-hidden rounded-[20px] py-4 text-white"
             style={{ background: t.face, '--lip': t.lip } as React.CSSProperties}>
@@ -308,7 +308,7 @@ export function ComingUp({ rows }: { rows: MyBooking[] }) {
   return (
     <section className="space-y-3">
       <SectionHeader title="Coming up" action={{ label: 'All bookings', href: '/my-bookings' }} />
-      <div className="grid gap-2.5 md:grid-cols-2">
+      <div className="grid gap-2.5 md:grid-cols-2 lg:grid-cols-1">
         {rows.slice(0, 4).map(b => {
           const c = b.liveClassId
           return (

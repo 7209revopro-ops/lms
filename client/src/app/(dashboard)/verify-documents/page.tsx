@@ -8,7 +8,7 @@ import { useRef, useState } from 'react'
 import Link from 'next/link'
 import { useQueryClient } from '@tanstack/react-query'
 import { motion } from 'framer-motion'
-import { ShieldCheck, Camera, IdCard, CheckCircle2, Upload, ArrowLeft } from 'lucide-react'
+import { ShieldCheck, Camera, IdCard, CheckCircle2, Upload, ArrowLeft, Lock } from 'lucide-react'
 import { api } from '@/lib/axios'
 import { describeTransportError } from '@/lib/apiResponse'
 import { compressImageIfNeeded } from '@/lib/imageCompression'
@@ -47,24 +47,20 @@ async function upload(file: File, kind: 'kyc' | 'document'): Promise<string> {
   return url as string
 }
 
-function Picker({ icon, title, hint, accept, file, onPick }: {
-  icon: React.ReactNode; title: string; hint: string; accept: string; file: File | null; onPick: (f: File) => void
+/* One thing to add: a tile on its lip (globals.css .sv-pick) that turns green once a file is chosen. */
+function Picker({ step, icon, title, hint, accept, file, onPick }: {
+  step: number; icon: React.ReactNode; title: string; hint: string; accept: string; file: File | null; onPick: (f: File) => void
 }) {
   const input = useRef<HTMLInputElement>(null)
   return (
-    <button
-      type="button" onClick={() => input.current?.click()}
-      className="flex w-full items-center gap-3 rounded-xl p-4 text-left transition-colors"
-      style={{ border: `1.5px dashed ${file ? 'rgba(22,163,74,0.5)' : 'var(--color-border)'}`, background: file ? 'rgba(22,163,74,0.05)' : 'transparent' }}
-    >
-      <div className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-xl" style={{ background: 'rgba(0,87,184,0.08)', color: 'var(--color-primary)' }}>
-        {file ? <CheckCircle2 size={18} style={{ color: '#16A34A' }} /> : icon}
-      </div>
-      <div className="min-w-0 flex-1">
-        <p className="text-sm font-semibold" style={{ color: 'var(--color-text-primary)' }}>{title}</p>
-        <p className="truncate text-xs" style={{ color: 'var(--color-text-muted)' }}>{file ? file.name : hint}</p>
-      </div>
-      <Upload size={15} style={{ color: 'var(--color-text-muted)' }} />
+    <button type="button" onClick={() => input.current?.click()} className="sv-pick" data-done={file ? 'true' : undefined}>
+      <span className="sv-pick-tile">{file ? <CheckCircle2 size={22} /> : icon}</span>
+      <span className="min-w-0 flex-1">
+        <span className="sv-pick-step block">{file ? 'Added' : `Step ${step}`}</span>
+        <span className="sv-pick-title block truncate">{title}</span>
+        <span className="mt-0.5 block truncate text-[12.5px] font-medium" style={{ color: 'var(--color-text-muted)' }}>{file ? file.name : hint}</span>
+      </span>
+      <span className="sv-pick-go">{file ? 'Change' : <><Upload size={14} /> Add</>}</span>
       <input
         ref={input} type="file" accept={accept} className="hidden"
         onChange={e => { const f = e.target.files?.[0]; if (f) onPick(f); e.target.value = '' }}
@@ -93,16 +89,18 @@ export default function VerifyDocumentsPage() {
 
   if (done || !user.secondVerification?.due) {
     return (
-      <div className="mx-auto max-w-md py-12 text-center">
-        <div className="mx-auto mb-3 flex h-14 w-14 items-center justify-center rounded-2xl" style={{ background: 'rgba(22,163,74,0.10)', color: '#16A34A' }}>
-          <CheckCircle2 size={26} />
+      <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} className="mx-auto max-w-md py-8">
+        <div className="sv-sheet text-center">
+          <div className="mx-auto mb-4 flex h-[72px] w-[72px] items-center justify-center rounded-[24px]" style={{ background: '#DCFCE7', color: '#15803D', boxShadow: '0 4px 0 #B7E9C8' }}>
+            <CheckCircle2 size={34} />
+          </div>
+          <h1 className="sv-h1">Verification complete</h1>
+          <p className="mx-auto mt-2 max-w-xs text-sm font-medium" style={{ color: 'var(--color-text-secondary)' }}>Thank you — we have your photo and ID. Nothing else is needed.</p>
+          <Link href="/" className="btn-lip mt-6 w-full" style={{ minHeight: 52, borderRadius: 18, fontSize: 15 }}>
+            Back to Home
+          </Link>
         </div>
-        <h1 className="text-lg font-bold" style={{ color: 'var(--color-text-primary)' }}>Verification complete</h1>
-        <p className="mt-1.5 text-sm" style={{ color: 'var(--color-text-secondary)' }}>Thank you — we have your photo and ID. Nothing else is needed.</p>
-        <Link href="/" className="mt-5 inline-flex min-h-[42px] items-center gap-1.5 rounded-xl px-5 text-sm font-semibold text-white" style={{ background: 'var(--color-primary)' }}>
-          Back to my dashboard
-        </Link>
-      </div>
+      </motion.div>
     )
   }
 
@@ -143,60 +141,71 @@ export default function VerifyDocumentsPage() {
     }
   }
 
+  const total = (needPhoto ? 1 : 0) + (needId ? 1 : 0)
+  const added = (needPhoto && photo ? 1 : 0) + (needId && idFile ? 1 : 0)
+
   return (
-    <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} className="mx-auto max-w-lg py-4">
-      <Link href="/" className="mb-4 inline-flex items-center gap-1 text-xs font-medium" style={{ color: 'var(--color-text-muted)' }}>
-        <ArrowLeft size={13} /> Back
-      </Link>
-      <div className="rounded-2xl bg-[var(--color-bg-surface)] p-6" style={{ border: '1px solid var(--color-border)' }}>
-        <div className="mb-5 flex items-center gap-3">
-          <div className="flex h-11 w-11 items-center justify-center rounded-2xl" style={{ background: 'rgba(0,87,184,0.10)', color: 'var(--color-primary)' }}>
-            <ShieldCheck size={20} />
-          </div>
-          <div>
-            <h1 className="text-lg font-bold" style={{ color: 'var(--color-text-primary)' }}>Second verification</h1>
-            <p className="text-xs" style={{ color: 'var(--color-text-secondary)' }}>Please upload {missingWords(missing)}. Your classes and lessons stay open meanwhile.</p>
+    <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} className="mx-auto max-w-lg pb-6 pt-1">
+      <Link href="/" className="sv-back"><ArrowLeft size={15} /> Back</Link>
+
+      <div className="sv-sheet">
+        <div className="flex items-center gap-3.5">
+          <span className="flex h-14 w-14 flex-shrink-0 items-center justify-center rounded-[18px]" style={{ background: '#FFF4D6', color: '#B45309', boxShadow: '0 4px 0 #F3DFA6' }}>
+            <ShieldCheck size={26} />
+          </span>
+          <div className="min-w-0">
+            <h1 className="sv-h1">Second verification</h1>
+            <p className="mt-0.5 text-[13.5px] font-medium" style={{ color: 'var(--color-text-secondary)' }}>Upload {missingWords(missing)}. Your classes stay open meanwhile.</p>
           </div>
         </div>
 
-        <div className="space-y-4">
+        <div className="mt-5 flex items-center gap-3" aria-label={`${added} of ${total} added`}>
+          <div className="sv-bar"><span style={{ width: `${total ? (added / total) * 100 : 0}%` }} /></div>
+          <span className="text-xs font-bold tabular-nums" style={{ color: 'var(--color-text-secondary)' }}>{added}/{total}</span>
+        </div>
+
+        <div className="mt-5 space-y-3.5">
           {needPhoto && (
             <Picker
-              icon={<Camera size={18} />} title="Your photo"
-              hint="A clear photo of your face · JPEG, PNG or WebP"
+              step={1} icon={<Camera size={22} />} title="Your photo"
+              hint="A clear photo of your face"
               accept="image/jpeg,image/png,image/webp" file={photo} onPick={pickPhoto}
             />
           )}
           {needId && (
-            <div className="space-y-2">
-              <label className="block text-xs font-semibold" style={{ color: 'var(--color-text-secondary)' }}>
-                ID type
-                <select
-                  value={idType} onChange={e => setIdType(e.target.value as IdType)}
-                  className="mt-1 block w-full rounded-lg px-3 py-2 text-sm"
-                  style={{ border: '1px solid var(--color-border)', background: 'var(--color-bg-surface)', color: 'var(--color-text-primary)' }}
-                >
-                  {ID_TYPES.map(t => <option key={t} value={t}>{t}</option>)}
-                </select>
-              </label>
+            <>
+              <div>
+                <p className="mb-2 text-[13px] font-bold" style={{ color: 'var(--color-text-secondary)' }}>Which ID are you uploading?</p>
+                <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="ID type">
+                  {ID_TYPES.map(t => (
+                    <button key={t} type="button" role="radio" aria-checked={idType === t} onClick={() => setIdType(t)} className="sv-chip">
+                      {t}
+                    </button>
+                  ))}
+                </div>
+              </div>
               <Picker
-                icon={<IdCard size={18} />} title={`Your ${idType === 'Other' ? 'ID document' : idType}`}
-                hint="A clear scan or photo · JPEG, PNG, WebP or PDF, up to 3 MB"
+                step={needPhoto ? 2 : 1} icon={<IdCard size={22} />} title={`Your ${idType === 'Other' ? 'ID document' : idType}`}
+                hint="Photo or PDF, up to 3 MB"
                 accept="image/jpeg,image/png,image/webp,application/pdf" file={idFile} onPick={pickId}
               />
-            </div>
+            </>
           )}
         </div>
 
-        {error && <p role="alert" className="mt-4 rounded-lg px-3 py-2 text-xs" style={{ background: 'rgba(220,38,38,0.08)', color: '#B91C1C' }}>{error}</p>}
+        {error && (
+          <p role="alert" className="mt-4 rounded-2xl px-4 py-3 text-[13px] font-semibold" style={{ background: '#FEF2F2', color: '#B91C1C', border: '2px solid #FECACA' }}>{error}</p>
+        )}
 
         <button
           type="button" onClick={submit} disabled={!ready || busy}
-          className="mt-5 flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl text-sm font-semibold text-white transition-opacity disabled:opacity-50"
-          style={{ background: 'var(--color-primary)' }}
+          className="btn-lip mt-5 w-full" style={{ minHeight: 54, borderRadius: 18, fontSize: 15.5 }}
         >
           {busy ? <><Spinner size={14} /> Uploading…</> : 'Submit for verification'}
         </button>
+        <p className="mt-3 flex items-center justify-center gap-1.5 text-center text-[12px] font-medium" style={{ color: 'var(--color-text-muted)' }}>
+          <Lock size={12} /> Your ID is stored privately and seen only by our team.
+        </p>
       </div>
     </motion.div>
   )
