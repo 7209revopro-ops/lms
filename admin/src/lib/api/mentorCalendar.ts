@@ -9,6 +9,8 @@ export interface MentorClass {
   id: string; title: string | null; startsAt: string; durationMins: number; status: string; booked: number; capacity: number; mine: boolean
   /** The course and module it is a class of — this academy's classes only; absent from an older server. */
   courseId?: string | null; course?: string | null; moduleId?: string | null; module?: string | null
+  /** Online or in a room, and the academy the class is of — another academy's too; absent from an older server. */
+  online?: boolean; academy?: string | null
 }
 export interface MentorMeeting {
   id: string; title: string; kind: string; startsAt: string; durationMins: number; attendeeNames: string[]; bookedByEmail: string; inPerson: boolean; location: string
@@ -46,12 +48,15 @@ export interface MentorClassInfo {
   booked: number; capacity: number; timezone: string; students?: ClassInfoStudent[]; timeline?: ClassInfoEvent[]
   /** Its HRMS meeting pod (2026-10-18); absent from an older server. */
   pod?: { state: 'booked' | 'no_room' | 'error'; roomName?: string } | null
+  inPerson?: boolean; location?: string; room?: string
 }
 export function useMentorClass(id: string | null) {
   return useQuery({
     queryKey: ['admin', 'mentor-calendar', 'class', id],
     queryFn: () => apiGet<MentorClassInfo>(`/admin/mentor-calendar/classes/${encodeURIComponent(id!)}`),
     enabled: !!id,
+    /* Another academy's class is a 404 for most people: the dialog says what the calendar knows, at once. */
+    retry: (n, e) => (e as { response?: { status?: number } })?.response?.status !== 404 && n < 2,
   })
 }
 

@@ -1,14 +1,15 @@
 'use client'
 
-import { useMemo, useState } from 'react'
+import { Fragment, useMemo, useState, type ReactNode } from 'react'
 import { CalendarDays, ChevronLeft, ChevronRight, CircleSlash, Plus, Users, X } from 'lucide-react'
 import { PodBadge } from '@/components/live-classes/PodBadge'
 import Spinner from '@/components/ui/Spinner'
 import { useCurrentUser } from '@/lib/api/user'
 import { useQueryState, setQueryParams } from '@/lib/useQueryState'
-import { useMentorCalendar, useBookMeeting, useCancelMeeting, useMentorClass, useRemoveTimeOff, useStaffMeetingReach, wallInZone, timeOffLabel, refusal, type CalendarMentor, type MentorTimeOff } from '@/lib/api/mentorCalendar'
+import { useMentorCalendar, useBookMeeting, useCancelMeeting, useMentorClass, useRemoveTimeOff, useStaffMeetingReach, wallInZone, timeOffLabel, refusal, type CalendarMentor, type MentorClass, type MentorMeeting, type MentorTimeOff } from '@/lib/api/mentorCalendar'
 import { StaffMeetingDialog } from '@/components/live-classes/StaffMeetingDialog'
 import { TimeOffDialog } from '@/components/live-classes/TimeOffDialog'
+import { useMeetingDetail } from '@/lib/api/meetings'
 import { useCsMentor } from '@/lib/api/csMeetings'
 import Link from 'next/link'
 import { KFilters, KButton, KDialog, KEmpty, KField, KIconButton, KInput, KNotice, KPageHeader, KSearch, KSelect, KStatus, ask, type KTone } from '@/components/kit'
@@ -49,7 +50,8 @@ export default function MentorCalendarPage() {
   const [onlyMe, setOnlyMe] = useQueryState('mine', false)
   const [query, setQuery] = useQueryState('mq', '', { history: 'replace' })   // a mentor's name or email
   const [booking, setBooking] = useState<CalendarMentor | null>(null)
-  const [infoFor, setInfoFor] = useState<string | null>(null)   // the class whose Info is open
+  const [infoFor, setInfoFor] = useState<{ c: MentorClass; mentor: string } | null>(null)   // the class whose Info is open
+  const [meetingFor, setMeetingFor] = useState<{ v: MentorMeeting; mentor: string } | null>(null)   // the booked session that is open
   const [offFor, setOffFor] = useState<CalendarMentor | null>(null)   // marking this mentor not available
   /* A staff meeting with several mentors in it (2026-11-14) — an admin with anyone, a Chief Mentor (the CS Portal says)
      with their team. */
@@ -169,21 +171,21 @@ export default function MentorCalendarPage() {
                   ))}
                   {slots.map((s, i) => <p key={i} className="mb-1 rounded bg-k-green-bg px-1 text-k-green">{s.startTime}–{s.endTime}</p>)}
                   {classes.map(c => (
-                    <button type="button" key={c.id} disabled={!c.mine} onClick={() => setInfoFor(c.id)}
-                      className={`mb-1 block w-full rounded px-1 text-left ${c.status === 'cancelled' ? 'bg-k-raise text-k-mute line-through' : 'bg-k-tint text-k-link enabled:hover:underline max-md:min-h-11'}`}
-                      title={c.status === 'cancelled' ? 'Cancelled' : c.mine ? `${c.booked}/${c.capacity} booked. Click for its info` : 'Another academy'}>
+                    <button type="button" key={c.id} onClick={() => setInfoFor({ c, mentor: m.name })}
+                      className={`mb-1 block w-full rounded px-1 text-left ${c.status === 'cancelled' ? 'bg-k-raise text-k-mute line-through' : 'bg-k-tint text-k-link hover:underline'} max-md:min-h-11`}
+                      title={`${c.status === 'cancelled' ? 'Cancelled' : c.mine ? `${c.booked}/${c.capacity} booked` : c.academy || 'Another academy'}. Click for its info`}>
                       {at(c.startsAt)} {c.mine ? (c.title || 'Class') : 'Booked elsewhere'}
                       {c.status === 'cancelled' && <span className="ml-1 inline-block rounded bg-k-red-bg px-1 text-xs font-medium text-k-red">Cancelled</span>}
                       {c.mine && c.course && <span className="block">{c.course}{c.module ? `, ${c.module}` : ''}</span>}
                     </button>
                   ))}
                   {meetings.map(v => (
-                    <p key={v.id} className="mb-1 flex items-start justify-between gap-1 rounded bg-k-violet-bg px-1 text-k-violet" title={`${v.staffMeeting ? `Staff meeting${v.mentorName ? ` (${v.mentorName}'s)` : ''}: ` : ''}${v.title}, ${v.attendeeNames.join(', ')}${v.inPerson ? `, in person, ${v.location}` : ''}`}>
-                      <span className="min-w-0">{at(v.startsAt)} {v.title}{v.staffMeeting && <span className="block">Staff meeting, {v.attendeeNames.length + 1} mentors</span>}</span>
+                    <div key={v.id} className="mb-1 flex items-start justify-between gap-1 rounded bg-k-violet-bg px-1 text-k-violet" title={`${v.staffMeeting ? `Staff meeting${v.mentorName ? ` (${v.mentorName}'s)` : ''}: ` : ''}${v.title}, ${v.attendeeNames.join(', ')}${v.inPerson ? `, in person, ${v.location}` : ''}`}>
+                      <button type="button" onClick={() => setMeetingFor({ v, mentor: m.name })} className="min-w-0 flex-1 break-words text-left hover:underline max-md:min-h-11">{at(v.startsAt)} {v.title}{v.staffMeeting && <span className="block">Staff meeting, {v.attendeeNames.length + 1} mentors</span>}</button>
                       {(v.bookedByEmail.toLowerCase() === myEmail || (me as any)?.role !== 'instructor') && (
                         <button type="button" disabled={cancel.isPending} onClick={async () => { if (await ask(`Cancel "${v.title}"? Everyone on it is emailed.`, 'Cancel the session', 'Keep it')) cancel.mutate(v.id) }} aria-label="Cancel this session" className="grid h-6 w-6 flex-none place-items-center rounded hover:bg-k-card max-md:h-11 max-md:w-11"><X size={14} /></button>
                       )}
-                    </p>
+                    </div>
                   ))}
                 </div>
               )
@@ -196,7 +198,8 @@ export default function MentorCalendarPage() {
       {staffOpen && staffReach.data?.may && (
         <StaffMeetingDialog mentors={data?.mentors ?? []} team={staffReach.data.team} myEmail={myEmail} days={days} tz={tz} onClose={() => setStaffOpen(false)} />
       )}
-      {infoFor && <ClassInfoDialog id={infoFor} tz={tz} onClose={() => setInfoFor(null)} />}
+      {infoFor && <ClassInfoDialog known={infoFor.c} mentor={infoFor.mentor} tz={tz} onClose={() => setInfoFor(null)} />}
+      {meetingFor && <MeetingInfoDialog v={meetingFor.v} mentor={meetingFor.mentor} tz={tz} onClose={() => setMeetingFor(null)} />}
       {offFor && <TimeOffDialog mentorId={offFor.email.toLowerCase() === myEmail ? 'me' : offFor.id} mentorName={offFor.name} tz={tz} onClose={() => setOffFor(null)} />}
     </div>
   )
@@ -211,16 +214,71 @@ const EVENT_TEXT: Record<string, (e: { who: string }) => string> = {
 const STATUS_TONE: Record<string, KTone> = { attended: 'green', missed: 'red', cancelled: 'grey', booked: 'blue' }
 const stars = (n: number) => '★'.repeat(n) + '☆'.repeat(Math.max(0, 5 - n))
 
-function ClassInfoDialog({ id, tz, onClose }: { id: string; tz: string; onClose: () => void }) {
-  const { data: c, isLoading, error } = useMentorClass(id)
+const is404 = (e: unknown) => (e as { response?: { status?: number } } | null)?.response?.status === 404
+/** "Tue 29 Dec, 14:00–15:00" on the academy's clock. */
+const spanIn = (iso: string, mins: number, tz: string) => {
+  const a = new Date(iso), hm = (d: Date) => d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: tz })
+  return `${a.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: tz })}, ${hm(a)}–${hm(new Date(a.getTime() + mins * 60_000))}`
+}
+/** The lines of a session's details; an empty one is left out. */
+function Facts({ rows }: { rows: [string, ReactNode][] }) {
+  return (
+    <dl className="grid grid-cols-[6.5rem_minmax(0,1fr)] gap-x-3 gap-y-1.5">
+      {rows.filter(([, v]) => v).map(([k, v]) => <Fragment key={k}><dt className="text-k-mute">{k}</dt><dd className="min-w-0 break-words">{v}</dd></Fragment>)}
+    </dl>
+  )
+}
+
+/* A session booked with a mentor (2026-12-29: every session opens). What the calendar already lists, for everyone; its
+   link, notes and addresses only for whoever the server lets read them — who booked it, or an admin. */
+function MeetingInfoDialog({ v, mentor, tz, onClose }: { v: MentorMeeting; mentor: string; tz: string; onClose: () => void }) {
+  const { data: d, isLoading, error } = useMeetingDetail(v.id)
+  const link = d && !d.inPerson && /^https?:\/\//i.test(d.meetingUrl) ? d.meetingUrl : ''
+  const people = d?.attendees.map(a => (a.email ? `${a.name} (${a.email})` : a.name)) ?? v.attendeeNames
+  return (
+    <KDialog open onClose={onClose} title={v.title || 'Session'}>
+      <div className="grid gap-4">
+        <Facts rows={[
+          ['When', spanIn(v.startsAt, v.durationMins, tz)],
+          ['Mentor', v.mentorName || mentor],
+          ['Type', v.staffMeeting ? 'Staff meeting' : ({ staff: 'With staff', student: 'With a student', client: 'With a client' } as Record<string, string>)[v.kind]],
+          ['With', people.length ? <ul>{people.map((p, i) => <li key={i}>{p}</li>)}</ul> : null],
+          ['Where', v.inPerson ? `In person${v.location ? `, ${v.location}` : ''}` : 'Online'],
+          ['Link', link ? <a href={link} target="_blank" rel="noreferrer" className="text-k-link underline">{link}</a> : null],
+          ['Booked by', v.bookedByEmail],
+          ['Notes', d?.notes ? <span className="whitespace-pre-wrap">{d.notes}</span> : null],
+        ]} />
+        {isLoading && <div className="flex justify-center py-2"><Spinner /></div>}
+        {error && (is404(error)
+          ? <p className="text-[13px] text-k-mute">The link and notes are shown to whoever booked it and to admins.</p>
+          : <KNotice tone="red">{refusal(error, 'The rest of its details did not load')}</KNotice>)}
+      </div>
+    </KDialog>
+  )
+}
+
+function ClassInfoDialog({ known, mentor, tz, onClose }: { known: MentorClass; mentor: string; tz: string; onClose: () => void }) {
+  const { data: c, isLoading, error } = useMentorClass(known.id)
+  /* Another academy's class, for somebody of this one: its hour, its academy and its seats, not its subject. */
+  const closed = !known.mine && is404(error)
   const at = (iso: string) => (iso ? new Date(iso).toLocaleString('en-GB', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: tz }) : '')
   return (
-    <KDialog open onClose={onClose} title={c?.title || 'Class'}>
+    <KDialog open onClose={onClose} title={c?.title || known.title || (known.mine ? 'Class' : 'Booked elsewhere')}>
       <div className="grid gap-4">
-        {c && <p className="text-k-mute">{[c.courseTitle, c.instructorName && `with ${c.instructorName}`, at(c.startsAt), `${c.booked}/${c.capacity} booked`].filter(Boolean).join(', ')}</p>}
+        {known.status === 'cancelled' && <div><KStatus tone="red">Cancelled</KStatus></div>}
+        <Facts rows={[
+          ['When', spanIn(known.startsAt, known.durationMins, tz)],
+          ['Course', c?.courseTitle || known.course],
+          ['Module', known.module],
+          ['Mentor', c?.instructorName || mentor],
+          ['Academy', known.academy],
+          ['Where', c ? (c.inPerson ? ['In person', c.room || c.location].filter(Boolean).join(', ') : 'Online') : known.online === undefined ? null : known.online ? 'Online' : 'In person'],
+          ['Booked', `${known.booked} of ${known.capacity}`],
+        ]} />
         {c?.pod && <div><PodBadge pod={c.pod} /></div>}
         {isLoading && <div className="flex justify-center py-6"><Spinner /></div>}
-        {error && <KNotice tone="red">{(error as Error).message || 'The class did not load'}</KNotice>}
+        {closed && <p className="text-[13px] text-k-mute">This class belongs to {known.academy || 'another academy'}. Its title and students are shown to that academy, its mentor and super admins.</p>}
+        {error && !closed && <KNotice tone="red">{(error as Error).message || 'The class did not load'}</KNotice>}
         {c && (
           <>
             <div>

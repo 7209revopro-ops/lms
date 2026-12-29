@@ -2305,11 +2305,15 @@ router.get('/mentor-calendar', requireInstructor, async (req: Request, res: Resp
   } catch (err) { next(err) }
 })
 
-/* One class on the calendar, with its Info — who booked, joined and reviewed (the user, 2026-10-09). The academy's own only. */
+/* One class on the calendar, with its Info — who booked, joined and reviewed (the user, 2026-10-09). The academy's own;
+   the other academy's for a super admin and for the mentor teaching it (the user, 2026-12-29: every session opens). */
 router.get('/mentor-calendar/classes/:id', requireInstructor, async (req: Request, res: Response, next: NextFunction) => {
   try {
     const { getClassForPortal } = await import('@/services/portal.service.ts')
-    sendSuccess(res, await getClassForPortal({ remoteOrgId: await mentorCalendarOrg(req), classId: String(req.params['id'] ?? '') }))
+    sendSuccess(res, await getClassForPortal({
+      remoteOrgId: await mentorCalendarOrg(req), classId: String(req.params['id'] ?? ''),
+      anyAcademy: req.user?.role === 'super_admin', viewerId: String(req.user?.id ?? ''),
+    }))
   } catch (err) { next(err) }
 })
 
@@ -2367,7 +2371,7 @@ router.post('/mentor-calendar/meetings', requireInstructor, async (req: Request,
 router.get('/mentor-calendar/meetings/:id', requireInstructor, async (req: Request, res: Response, next: NextFunction) => {
   try {
     const { getMentorMeetingForPortal } = await import('@/services/portal.service.ts')
-    sendSuccess(res, await getMentorMeetingForPortal({ remoteOrgId: await mentorCalendarOrg(req), meetingId: String(req.params['id'] ?? ''), ...actorOf(req) }))
+    sendSuccess(res, await getMentorMeetingForPortal({ remoteOrgId: await mentorCalendarOrg(req), meetingId: String(req.params['id'] ?? ''), ...actorOf(req), anyAcademy: req.user?.role === 'super_admin' }))
   } catch (err) { next(err) }
 })
 
