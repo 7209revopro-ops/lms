@@ -12,7 +12,7 @@ import { useSearchParams } from 'next/navigation'
 import { useQuery } from '@tanstack/react-query'
 import { CheckCircle2, Eye, Paperclip, Send, X } from 'lucide-react'
 import { api } from '@/lib/axios'
-import { useCourses } from '@/lib/api/courses'
+import { isProgramCourse, useCourses } from '@/lib/api/courses'
 import { useCourseOutline } from '@/lib/api/outline'
 import { useOrganizations } from '@/lib/api/organizations'
 import { useCurrentUser } from '@/lib/api/user'
@@ -147,7 +147,13 @@ function SendMessage() {
                 <KField label="Course">
                   <KSelect value={courseId} onChange={e => { setCourseId(e.target.value); setSectionId('') }}>
                     <option value="">Select a course</option>
-                    {courses.map(c => <option key={c.id} value={c.id}>{c.title}{(c as any).sharedAcademies ? ', both academies' : ''}</option>)}
+                    {courses.filter(c => !isProgramCourse(c.title)).map(c => <option key={c.id} value={c.id}>{c.title}{(c as any).sharedAcademies ? ', both academies' : ''}</option>)}
+                    {/* A programme's students are written to from here only, so programmes stay, under their own heading. */}
+                    {courses.some(c => isProgramCourse(c.title)) && (
+                      <optgroup label="Programs">
+                        {courses.filter(c => isProgramCourse(c.title)).map(c => <option key={c.id} value={c.id}>{c.title.replace(/^Program: /, '')}</option>)}
+                      </optgroup>
+                    )}
                   </KSelect>
                 </KField>
                 <div className="grid gap-4 sm:grid-cols-2">

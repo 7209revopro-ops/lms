@@ -95,7 +95,7 @@ const fmtKey = (k: string | null) => k
 
 export default function ImportTimetablePage() {
   const toast = useToast()
-  const { data: courses } = useCourses({ per_page: 100 })
+  const { data: courses } = useCourses({ per_page: 100, programs: 'exclude' })
   /* Each academy can have a course of the same name ("MARKET BREAK-OUT TRADING
      PROGRAM" in Dubai and in Bangalore), and picking the wrong one imports into
      the wrong academy at its hours. A super admin's list is every academy's, or

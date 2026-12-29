@@ -303,7 +303,7 @@ function QuickCreateModal({
   categoryProgram?: string
 }) {
   const backdrop = useBackdropClose(onClose)
-  const { data: coursesData, isLoading: cLoading } = useCourses({ per_page: 200, ...(categoryProgram ? { program: categoryProgram } : {}) })
+  const { data: coursesData, isLoading: cLoading } = useCourses({ per_page: 200, programs: 'exclude', ...(categoryProgram ? { program: categoryProgram } : {}) })
   const createMutation = useCreateLiveClass()
 
   const courses     = coursesData?.docs     ?? []

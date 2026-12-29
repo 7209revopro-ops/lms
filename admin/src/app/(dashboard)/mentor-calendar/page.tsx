@@ -9,6 +9,7 @@ import { useQueryState, setQueryParams } from '@/lib/useQueryState'
 import { useMentorCalendar, useBookMeeting, useCancelMeeting, useMentorClass, useRemoveTimeOff, useStaffMeetingReach, wallInZone, timeOffLabel, refusal, type CalendarMentor, type MentorClass, type MentorMeeting, type MentorTimeOff } from '@/lib/api/mentorCalendar'
 import { StaffMeetingDialog } from '@/components/live-classes/StaffMeetingDialog'
 import { TimeOffDialog } from '@/components/live-classes/TimeOffDialog'
+import { isProgramCourse } from '@/lib/api/courses'
 import { useMeetingDetail } from '@/lib/api/meetings'
 import { useCsMentor } from '@/lib/api/csMeetings'
 import Link from 'next/link'
@@ -87,11 +88,11 @@ export default function MentorCalendarPage() {
     return [...mine, ...rest]
   }, [data, myEmail, onlyMe, query])
 
-  // The courses and modules of this week's classes, for the two filters.
+  // The courses and modules of this week's classes, for the two filters. Programmes' hidden courses are left out.
   const { courses, modules } = useMemo(() => {
     const cs = new Map<string, string>(), ms = new Map<string, string>()
     for (const m of data?.mentors ?? []) for (const c of m.classes) {
-      if (c.courseId) cs.set(c.courseId, c.course || 'Course')
+      if (c.courseId && !isProgramCourse(c.course)) cs.set(c.courseId, c.course || 'Course')
       if (c.courseId === course && c.moduleId) ms.set(c.moduleId, c.module || 'Module')
     }
     const sorted = (m: Map<string, string>) => [...m].sort((a, b) => a[1].localeCompare(b[1]))

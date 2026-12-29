@@ -271,7 +271,7 @@ export default function BookingsPage() {
   }, [])
 
   /* Supporting data for filter dropdowns — course list scoped to this admin's program */
-  const { data: coursesData }     = useCourses({ per_page: 200, program: userScope })
+  const { data: coursesData }     = useCourses({ per_page: 200, program: userScope, programs: 'exclude' })
   const { data: instructorsData } = useUsers('instructor', { per_page: 200 })
   const courses     = coursesData?.docs ?? []
   const instructors = instructorsData?.docs ?? []
