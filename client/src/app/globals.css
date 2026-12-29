@@ -480,3 +480,95 @@ main .hero-teal:is(.mb-5, .mb-6, .mb-8):has(h1) :is(button, a)[class*='rounded']
 /* The day tiles and the class cards on a course's pages. */
 .day-tile { transition: transform .12s; }
 .day-tile:active { transform: translateY(3px); border-bottom-width: 1px !important; }
+
+/* ── Sign-in and sign-up, as in the app (mobile/src/components/welcomeHero.tsx) ──
+   CSS animations on purpose: they are in the page's first HTML and need no
+   JavaScript, so nothing here can leave a blank screen. Wrappers fill
+   `backwards` only — a transform kept after the end would trap the phone's
+   fixed sheets (.pop-sheet) inside them. */
+.auth-in { animation: auth-in .42s cubic-bezier(.33, 1, .68, 1) backwards; }
+@keyframes auth-in { from { opacity: 0; transform: translateY(14px); } }
+.auth-beat { animation: auth-beat 1.24s ease-in-out infinite; }
+@keyframes auth-beat { 50% { transform: scale(1.03); } }
+.auth-beat:active { animation: none; }
+
+.wh { position: relative; overflow: hidden; border-radius: 28px; padding: 20px; background: #0057B8; color: #fff; box-shadow: 0 5px 0 #003D80; animation: wh-drop .7s cubic-bezier(.34, 1.4, .64, 1) backwards; }
+@keyframes wh-drop { 0% { opacity: 0; transform: translateY(-40px) scale(.92); } 40% { opacity: 1; } }
+.wh-ring { position: absolute; right: -70px; top: -70px; width: 220px; height: 220px; border-radius: 50%; border: 24px solid rgba(255, 255, 255, .07); animation: wh-turn 24s linear infinite; }
+.wh-ring::before, .wh-ring::after { content: ''; position: absolute; border-radius: 50%; background: rgba(255, 255, 255, .32); }
+.wh-ring::before { left: 80px; bottom: -18px; width: 12px; height: 12px; }
+.wh-ring::after { left: -16px; top: 80px; width: 8px; height: 8px; }
+@keyframes wh-turn { to { transform: rotate(360deg); } }
+.wh-blob { position: absolute; left: -50px; bottom: -80px; width: 160px; height: 160px; border-radius: 50%; background: rgba(255, 255, 255, .06); animation: wh-breathe 5.2s ease-in-out infinite; }
+@keyframes wh-breathe { 50% { transform: scale(1.18); } }
+.wh-shine { position: absolute; top: -60px; bottom: -60px; left: 0; width: 70px; background: rgba(255, 255, 255, .13); transform: translateX(-200px) rotate(18deg); animation: wh-shine 5.7s ease-in-out 1.4s infinite; }
+@keyframes wh-shine { 20%, 100% { transform: translateX(760px) rotate(18deg); } }
+.wh-star { position: absolute; opacity: .15; animation: wh-twinkle 1.8s ease-in-out infinite; }
+@keyframes wh-twinkle { 0%, 100% { opacity: .15; transform: scale(.6); } 50% { opacity: .9; transform: scale(1.15) rotate(45deg); } }
+.wh-float { position: absolute; display: grid; place-items: center; border-radius: 50%; background: rgba(255, 255, 255, .14); color: #FFD43B; animation: wh-pop .6s cubic-bezier(.34, 1.7, .64, 1) backwards; }
+.wh-float > * { animation: wh-bob 3.4s ease-in-out infinite; }
+@keyframes wh-bob { 0%, 100% { transform: rotate(-10deg); } 50% { transform: translateY(-5px) rotate(10deg); } }
+@keyframes wh-pop { from { opacity: 0; transform: scale(.2); } }
+.wh-logo { position: relative; width: 72px; height: 72px; }
+.wh-logo::before { content: ''; position: absolute; inset: 0; border-radius: 22px; background: #fff; opacity: 0; animation: wh-halo 2.4s ease-out .9s infinite; }
+@keyframes wh-halo { 37% { opacity: .35; transform: scale(1); } 100% { opacity: 0; transform: scale(1.7); } }
+.wh-badge { position: absolute; inset: 0; display: grid; place-items: center; border-radius: 22px; background: #fff; border-bottom: 5px solid #D1D9E4; transform: rotate(-6deg);
+  animation: wh-badge .7s cubic-bezier(.34, 1.7, .64, 1) .26s backwards, wh-hover 3.6s ease-in-out .96s infinite; }
+@keyframes wh-badge { from { opacity: 0; transform: rotate(-40deg) scale(.3); } }
+@keyframes wh-hover { 50% { transform: translateY(-6px) rotate(-1deg); } }
+.wh-letter { display: inline-block; animation: wh-letter .45s cubic-bezier(.34, 1.7, .64, 1) backwards; }
+@keyframes wh-letter { from { opacity: 0; transform: translateY(22px); } }
+.wh-wave { display: inline-block; transform-origin: 70% 80%; animation: wh-pop .5s cubic-bezier(.34, 1.7, .64, 1) .9s backwards, wh-wave 4.6s ease-in-out 1.6s infinite; }
+@keyframes wh-wave { 0%, 16%, 100% { transform: rotate(0); } 3%, 9% { transform: rotate(20deg); } 6%, 12% { transform: rotate(-16deg); } }
+.wh-perk { display: inline-flex; align-items: center; gap: 6px; padding: 7px 12px; border-radius: 999px; background: rgba(255, 255, 255, .16); font-size: 13px; font-weight: 700;
+  animation: wh-pop .5s cubic-bezier(.34, 1.7, .64, 1) backwards, wh-hop 5.4s ease-out infinite; }
+@keyframes wh-hop { 0%, 9%, 100% { transform: none; } 4% { transform: translateY(-7px); } }
+.nh-badge { animation: nh-wiggle 3.6s ease-out infinite; }
+@keyframes nh-wiggle { 0%, 72%, 100% { transform: none; } 80% { transform: rotate(-14deg) scale(1.12); } 90% { transform: rotate(5deg); } }
+.nh-arrow { animation: nh-nudge 3.6s ease-out infinite; }
+@keyframes nh-nudge { 0%, 72%, 100% { transform: none; } 80% { transform: translateX(7px); } 90% { transform: translateX(-2px); } }
+.code-digit { animation: code-pop .3s cubic-bezier(.34, 1.8, .64, 1); }
+@keyframes code-pop { from { transform: scale(.7); } }
+.code-caret { animation: code-blink .9s ease-in-out infinite; }
+@keyframes code-blink { 50% { opacity: 0; } }
+@media (min-width: 1024px) {
+  .wh { padding: 40px; border-radius: 34px; }
+  .wh-ring { width: 380px; height: 380px; right: -120px; top: -120px; border-width: 40px; }
+  .wh-ring::before { left: 144px; bottom: -28px; } .wh-ring::after { left: -26px; top: 144px; }
+  .wh-blob { width: 280px; height: 280px; left: -90px; bottom: -120px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .wh, .wh *, .wh *::before, .auth-in, .auth-beat, .nh-badge, .nh-arrow, .code-digit, .code-caret { animation: none !important; }
+  .wh-shine { display: none; }
+}
+
+/* ── The opening, as the app opens (mobile/src/components/launch.tsx) ─────
+   The logo squashes and springs up, a ring and bright dots burst from it,
+   Delta blue floods the screen and the cover fades. Once per visit: the boot
+   script in app/layout.tsx marks the later pages (data-launched). */
+.launch { position: fixed; inset: 0; z-index: 1000; display: grid; place-items: center; overflow: hidden; pointer-events: none; background: #fff; animation: launch-out .26s ease-out 1.15s forwards; }
+html[data-launched] .launch { display: none; }
+.launch > * { grid-area: 1 / 1; }
+@keyframes launch-out { to { opacity: 0; visibility: hidden; } }
+.launch-fill { width: 80px; height: 80px; border-radius: 50%; background: #0057B8; transform: scale(0); animation: launch-fill .4s cubic-bezier(.32, 0, .67, 0) .68s forwards; }
+@keyframes launch-fill { to { transform: scale(calc(2.6 * max(100vw, 100vh) / 80px)); } }
+@supports not (transform: scale(calc(100vw / 80px))) { @keyframes launch-fill { to { transform: scale(40); } } }
+.launch-ring { width: 120px; height: 120px; border-radius: 50%; border: 6px solid #1ED6E0; opacity: 0; animation: launch-ring .56s cubic-bezier(.33, 1, .68, 1) .45s; }
+@keyframes launch-ring { 0% { opacity: 0; transform: scale(.4); } 15% { opacity: .9; } 100% { opacity: 0; transform: scale(2.6); } }
+.launch-dot { width: 11px; height: 11px; border-radius: 50%; opacity: 0; animation: launch-dot .56s cubic-bezier(.33, 1, .68, 1) .45s; }
+@keyframes launch-dot { 0% { opacity: 0; transform: rotate(var(--a)) translateY(0) scale(.4); } 10%, 75% { opacity: 1; } 100% { opacity: 0; transform: rotate(var(--a)) translateY(var(--far)) scale(1); } }
+.launch-logo { position: relative; width: 120px; height: 120px; animation: launch-logo .85s ease-out .3s both, launch-zoom .26s ease-out 1.15s forwards; }
+.launch-logo img { position: absolute; inset: 0; width: 120px; height: 120px; filter: none !important; }
+.launch-logo img + img { opacity: 0; animation: launch-white .3s ease-in .74s forwards; }
+@keyframes launch-white { to { opacity: 1; } }
+@keyframes launch-logo { 0% { transform: scale(1); } 18% { transform: scale(.84); } 45% { transform: scale(1.32); } 65% { transform: scale(1.14); } 82% { transform: scale(1.23); } 100% { transform: scale(1.2); } }
+@keyframes launch-zoom { from { transform: scale(1.2); } to { transform: scale(2.4); } }
+@media (prefers-reduced-motion: reduce) { .launch { display: none; } }
+
+/* The app's spinner: eight spokes, the light running round them. In a button
+   it takes the colour of the button's words. */
+.spin { color: var(--spin, var(--color-primary-on-surface)); flex-shrink: 0; }
+:is(button, a) .spin:not([style*='--spin']) { color: inherit; }
+.spin line { opacity: .2; animation: spin-spoke .8s linear infinite; }
+@keyframes spin-spoke { from { opacity: 1; } to { opacity: .2; } }
+@media (prefers-reduced-motion: reduce) { .spin line { animation-duration: 1.6s !important; } }

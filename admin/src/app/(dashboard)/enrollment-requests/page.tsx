@@ -372,6 +372,7 @@ function RejectDialog({ user, isRevoke, onClose, onConfirm, loading }: {
 const ID_DOC_LABEL: Record<string, string> = {
   'Emirates ID':  'Emirates ID',
   'Passport':     'Passport (ID)',
+  'Residence ID': 'Residence ID',
   'Aadhaar Card': 'Aadhaar Card',
   'Other':        'Govt. ID',
 }
@@ -784,6 +785,7 @@ function ApplicationDetailModal({ user, scopeCategory, onClose, onApprove, onRej
               </Section>
 
               <Section icon={BookOpen} title="Program Preferences">
+                <Row label="Learning mode" value={app.learningMode} />
                 <Row label="Experience level" value={app.experienceLevel} />
                 <Row label="Preferred start date" value={app.preferredStartDate} />
                 <Row label="How did you hear" value={app.hearAboutUs} />

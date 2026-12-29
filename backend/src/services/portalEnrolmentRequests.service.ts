@@ -114,7 +114,7 @@ const categoriesOf = (u: UserRow): string[] => (u.categories?.length ? u.categor
    those are only ever a signed link (requestDocumentForPortal). */
 const APPLICATION_FIELDS = [
   'gender', 'dateOfBirth', 'nationality', 'homeCountry', 'occupation', 'idType', 'idNumber', 'emiratesId',
-  'countryAttendance', 'villa', 'city', 'addressCountry', 'emergencyContact', 'experienceLevel',
+  'countryAttendance', 'villa', 'city', 'addressCountry', 'emergencyContact', 'learningMode', 'experienceLevel',
   'preferredStartDate', 'hearAboutUs', 'referralName', 'paymentMethod',
 ] as const
 

@@ -207,8 +207,7 @@ function LiveHeroCard({ live, index, now }: { live: LiveClass; index: number; no
       initial={{ opacity: 0, y: 12 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ delay: index * 0.08, type: 'spring', stiffness: 280, damping: 26 }}
-      className="relative overflow-hidden rounded-3xl"
-      style={{ aspectRatio: '16/7', minHeight: 180 }}>
+      className="relative min-h-[200px] overflow-hidden rounded-3xl sm:aspect-[16/7]">
 
       {/* Background */}
       {thumb ? (

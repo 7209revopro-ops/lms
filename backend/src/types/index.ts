@@ -142,6 +142,7 @@ export interface RegisterDto {
   emailCode?:        string
   signupType?:       'express' | 'full'
   organizationSlug?: OrgSlug
+  phoneCountry?:     string
   enrollmentApplication?: {
     phone?:              string
     emergencyContact?:   string
@@ -160,6 +161,7 @@ export interface RegisterDto {
     passportUrl?:        string
     idDocUrl?:           string
     photoUrl?:           string
+    learningMode?:       string
     experienceLevel?:    string
     preferredStartDate?: string
     hearAboutUs?:        string

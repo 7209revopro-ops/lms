@@ -107,9 +107,9 @@ export async function prepareGuestCheckout(input: { slug?: unknown; name?: unkno
        Not a registered student, and never one an admin or an import approved — they keep every
        course they have (2026-10-31 review). An account approved only by an earlier /explore payment
        is an /explore buyer, and is held. Registered = submitted the full form, or signed up with
-       it (ID + date of birth). */
+       it (ID number or scan + date of birth; the short form asks for no number). */
     const app = user.enrollmentApplication
-    const registered = !!user.fullRegistrationSubmittedAt || !!(app?.idNumber && app?.dateOfBirth)
+    const registered = !!user.fullRegistrationSubmittedAt || !!((app?.idNumber || app?.idDocUrl) && app?.dateOfBirth)
     const keptApproval = user.enrollmentStatus === 'approved' && user.approvedByEmail !== 'payment@system'
     if (!registered && !keptApproval && user.registrationDue !== true) set['registrationDue'] = true
     if (Object.keys(set).length) await UserModel.updateOne({ _id: user._id }, { $set: set })

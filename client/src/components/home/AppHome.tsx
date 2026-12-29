@@ -206,7 +206,7 @@ export function DailyQuests({ streak, booked }: { streak?: UserStreak; booked: b
           {finished === quests.length ? 'All done today!' : `${finished} of ${quests.length} done`}
         </span>
       </div>
-      <div className="grid gap-3.5 md:grid-cols-3 md:gap-5">
+      <div className="grid grid-cols-1 gap-3.5 md:grid-cols-3 md:gap-5">
         {quests.map(q => {
           const complete = q.done >= q.of, Icon = complete ? CheckCircle2 : q.icon, tint = complete ? '#0ECC8E' : q.tint
           return (
@@ -308,7 +308,7 @@ export function ComingUp({ rows }: { rows: MyBooking[] }) {
   return (
     <section className="space-y-3">
       <SectionHeader title="Coming up" action={{ label: 'All bookings', href: '/my-bookings' }} />
-      <div className="grid gap-2.5 md:grid-cols-2">
+      <div className="grid grid-cols-1 gap-2.5 md:grid-cols-2">
         {rows.slice(0, 4).map(b => {
           const c = b.liveClassId
           return (

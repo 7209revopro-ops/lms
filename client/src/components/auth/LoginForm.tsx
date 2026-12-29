@@ -4,12 +4,13 @@ import { useEffect, useState, type FormEvent } from 'react'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
-import { motion, AnimatePresence } from 'framer-motion'
-import { Eye, EyeOff, Mail, Lock, ArrowRight, ArrowLeft, AlertCircle, ShieldCheck } from 'lucide-react'
+import { motion, AnimatePresence, useAnimationControls, useReducedMotion } from 'framer-motion'
+import { Eye, EyeOff, Mail, Lock, ArrowRight, ArrowLeft, AlertCircle, LogIn, ShieldCheck } from 'lucide-react'
 import { api } from '@/lib/axios'
 import { safeRedirect } from '@/lib/safeRedirect'
 import { takeSignInEmail } from '@/lib/signInEmail'
 import Spinner from '@/components/ui/Spinner'
+import { BigButton, CodeBoxes, Notice, fieldBox, fieldBoxBad, labelText } from './AuthParts'
 
 /* ─── Validation schema ─────────────────────────── */
 const loginSchema = z.object({
@@ -85,7 +86,7 @@ export function LoginForm({ onSwitch }: LoginFormProps) {
   })
 
   /* ─── Post-login handling (shared by password + 2FA paths) ── */
-  const completeLogin = async (role?: string) => {
+  const completeLogin = async (role?: string): Promise<boolean> => {
     // Backend sets httpOnly lms_at + lms_rt cookies on success.
     // Block admin/instructor accounts — they should use the admin panel.
     if (role === 'admin' || role === 'instructor') {
@@ -93,12 +94,13 @@ export function LoginForm({ onSwitch }: LoginFormProps) {
       await api.post('/auth/logout').catch(() => {})
       setChallengeToken(null)
       setServerError('This is the student portal. Please sign in at the admin panel instead.')
-      return
+      return false
     }
     // Clear any leftover cart from a previous user session before navigating
     localStorage.removeItem('lms-cart')
     const from = new URLSearchParams(window.location.search).get('from')
     window.location.href = safeRedirect(from)
+    return true
   }
 
   /* ─── Submit handler ──────────────────────────── */
@@ -186,8 +188,7 @@ export function LoginForm({ onSwitch }: LoginFormProps) {
   }
 
   /* ─── Passwordless: request a code ────────────── */
-  const requestOtp = async (e: FormEvent<HTMLFormElement>) => {
-    e.preventDefault()
+  const requestOtp = async () => {
     if (otpBusy) return
     if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(otpEmail.trim())) {
       setServerError('Enter a valid email address.')
@@ -207,10 +208,9 @@ export function LoginForm({ onSwitch }: LoginFormProps) {
   }
 
   /* ─── Passwordless: verify the code ───────────── */
-  const verifyOtp = async (e: FormEvent<HTMLFormElement>) => {
-    e.preventDefault()
+  const verifyOtp = async (digits: string) => {
     if (otpBusy) return
-    if (!/^\d{6}$/.test(otpCode)) {
+    if (!/^\d{6}$/.test(digits)) {
       setServerError('Enter the 6-digit code from your email.')
       return
     }
@@ -219,122 +219,65 @@ export function LoginForm({ onSwitch }: LoginFormProps) {
     try {
       const res = await api.post<{ success: true; data: { user?: { role: string } } }>(
         '/auth/otp/verify',
-        { email: otpEmail.trim(), code: otpCode },
+        { email: otpEmail.trim(), code: digits },
       )
-      await completeLogin(res.data?.data?.user?.role)
+      /* Signed in: stays busy while the next page loads, so the spent code cannot be sent twice. */
+      if (await completeLogin(res.data?.data?.user?.role)) return
     } catch (err: any) {
-      setServerError(err?.response?.data?.error?.message ?? 'That code was not accepted. Please try again.')
-      setOtpCode('')
-    } finally {
-      setOtpBusy(false)
+      const e = err?.response?.data?.error
+      setServerError(e?.message ?? 'That code was not accepted. Please try again.')
+      /* A refused new device spends the code: coming back after approval starts with a fresh one. */
+      if (e?.code === 'DEVICE_PENDING') setOtpStep('email')
     }
+    setOtpCode('')
+    setOtpBusy(false)
   }
 
+  /* A refusal shakes the form, like a wrong answer in a game. */
+  const shake = useAnimationControls()
+  const calm = useReducedMotion()
+  useEffect(() => {
+    if (serverError && !calm) void shake.start({ x: [0, 9, -9, 6, -6, 3, 0], transition: { duration: 0.36 } })
+  }, [serverError, shake, calm])
 
-  /* ─── Passwordless (email → OTP) step ─────────── */
+  /* ─── Passwordless (email → OTP) step, as in the mobile app ─────────── */
   if (otpStep) {
-    const onEmail = otpStep === 'email'
+    const sent = otpStep === 'code'
+    const ready = /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(otpEmail.trim())
     return (
-      <motion.div
-        key="login-otp"
-        initial={{ opacity: 0, x: 40 }}
-        animate={{ opacity: 1, x: 0 }}
-        exit={{ opacity: 0, x: -40 }}
-        transition={{ type: 'spring', stiffness: 280, damping: 26 }}
-        className="w-full"
-      >
-        <div className="mb-8">
-          <p className="mb-1 text-sm font-medium" style={{ color: 'var(--color-primary)' }}>
-            {onEmail ? 'Sign in with email ✉️' : 'Check your inbox 📩'}
-          </p>
-          <h2
-            className="text-[28px] font-bold leading-tight tracking-tight"
-            style={{ fontFamily: 'var(--font-display), sans-serif', color: 'var(--color-text-primary)' }}
-          >
-            {onEmail ? 'No password needed' : 'Enter your code'}
-          </h2>
-          <p className="mt-1.5 text-sm" style={{ color: 'var(--color-text-muted)' }}>
-            {onEmail
-              ? 'We’ll email you a six-digit code to sign in.'
-              : <>We sent a code to <span style={{ color: 'var(--color-text-primary)', fontWeight: 600 }}>{otpEmail}</span>.</>}
-          </p>
-        </div>
+      <motion.form animate={shake} noValidate className="auth-in flex w-full flex-col gap-4" style={{ animationDelay: '.2s' }}
+        onSubmit={e => { e.preventDefault(); void (sent ? verifyOtp(otpCode) : requestOtp()) }}>
+        <label className="block space-y-1.5">
+          <span className={labelText}>Email address</span>
+          <input value={otpEmail} type="email" autoComplete="email" inputMode="email" placeholder="you@example.com" readOnly={otpBusy}
+            aria-invalid={!!serverError && !ready}
+            /* Another address needs another code. */
+            onChange={e => { setOtpEmail(e.target.value); setServerError(null); if (sent) { setOtpStep('email'); setOtpCode('') } }}
+            className={serverError && !ready ? fieldBoxBad : fieldBox} />
+        </label>
 
-        <form onSubmit={onEmail ? requestOtp : verifyOtp} noValidate className="space-y-4">
-          <div>
-            <label className="mb-1.5 block text-sm font-semibold" style={{ color: 'var(--color-text-primary)' }}>
-              {onEmail ? 'Email address' : 'Six-digit code'}
-            </label>
-            <div className="relative">
-              {onEmail
-                ? <Mail size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2" style={{ color: 'var(--color-text-muted)' }} />
-                : <ShieldCheck size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2" style={{ color: 'var(--color-text-muted)' }} />}
-              {onEmail ? (
-                <input
-                  value={otpEmail}
-                  onChange={e => setOtpEmail(e.target.value)}
-                  type="email" autoComplete="email" autoFocus placeholder="you@example.com"
-                  className="w-full rounded-xl py-3 pl-10 pr-4 text-sm outline-none transition-all"
-                  style={{ background: 'var(--color-bg-surface)', border: '1.5px solid var(--color-border)', color: 'var(--color-text-primary)', fontFamily: 'DM Sans, sans-serif' }}
-                  onFocus={e => { e.currentTarget.style.border = '1.5px solid #3B82F6'; e.currentTarget.style.boxShadow = '0 0 0 3px rgba(59,130,246,0.12)' }}
-                  onBlur={e => { e.currentTarget.style.border = '1.5px solid var(--color-border)'; e.currentTarget.style.boxShadow = 'none' }}
-                />
-              ) : (
-                <input
-                  value={otpCode}
-                  onChange={e => setOtpCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
-                  type="text" inputMode="numeric" autoComplete="one-time-code" maxLength={6} autoFocus placeholder="000000"
-                  className="w-full rounded-xl py-3 pl-10 pr-4 text-sm tracking-[0.4em] outline-none transition-all"
-                  style={{ background: 'var(--color-bg-surface)', border: '1.5px solid var(--color-border)', color: 'var(--color-text-primary)', fontFamily: 'DM Sans, sans-serif' }}
-                  onFocus={e => { e.currentTarget.style.border = '1.5px solid #3B82F6'; e.currentTarget.style.boxShadow = '0 0 0 3px rgba(59,130,246,0.12)' }}
-                  onBlur={e => { e.currentTarget.style.border = '1.5px solid var(--color-border)'; e.currentTarget.style.boxShadow = 'none' }}
-                />
-              )}
-            </div>
-          </div>
+        {sent && <>
+          <Notice tone="info">We sent a code to {otpEmail.trim()}. It works for 10 minutes.</Notice>
+          <CodeBoxes label="6-digit code" value={otpCode} autoFocus invalid={!!serverError} readOnly={otpBusy}
+            /* The sixth digit signs in on its own — typed, pasted or autofilled. */
+            onChange={e => {
+              const digits = e.target.value.replace(/\D/g, '').slice(0, 6)
+              setOtpCode(digits); setServerError(null)
+              if (digits.length === 6 && otpCode.length !== 6) void verifyOtp(digits)
+            }} />
+        </>}
 
-          <AnimatePresence>
-            {serverError && (
-              <motion.div
-                initial={{ opacity: 0, y: -6, scale: 0.98 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: -4 }}
-                className="flex items-center gap-2.5 rounded-xl px-4 py-3 text-sm"
-                style={{ background: '#FEE2E2', color: 'var(--color-danger)' }}
-              >
-                <AlertCircle size={15} />{serverError}
-              </motion.div>
-            )}
-          </AnimatePresence>
+        {serverError && <Notice>{serverError}</Notice>}
 
-          <motion.button
-            type="submit" disabled={otpBusy}
-            whileHover={{ y: -2, boxShadow: '0 8px 28px rgba(0,87,184,0.35)' }} whileTap={{ scale: 0.98 }}
-            className="flex w-full items-center justify-center gap-2 rounded-xl py-3.5 text-sm font-semibold text-white transition-all disabled:cursor-not-allowed disabled:opacity-60"
-            style={{ background: 'var(--color-primary)', boxShadow: '0 4px 20px rgba(0,87,184,0.30)' }}
-          >
-            {otpBusy ? <><Spinner size={16} />{onEmail ? 'Sending…' : 'Verifying…'}</> : <>{onEmail ? 'Send code' : 'Verify & sign in'}<ArrowRight size={16} /></>}
-          </motion.button>
-        </form>
-
-        <div className="mt-6 flex items-center justify-between text-sm" style={{ color: 'var(--color-text-muted)' }}>
-          {onEmail ? (
-            <span>New here?{' '}
-              <button type="button" onClick={onSwitch} className="font-semibold transition-opacity hover:opacity-70" style={{ color: 'var(--color-primary)' }}>Create an account</button>
-            </span>
-          ) : (
-            <button type="button" onClick={() => { setOtpStep('email'); setServerError(null) }}
-              className="inline-flex items-center gap-1 font-semibold transition-opacity hover:opacity-70" style={{ color: 'var(--color-primary)' }}>
-              <ArrowLeft size={14} />Change email
-            </button>
-          )}
-          {!onEmail && (
-            <button type="button" disabled={otpBusy}
-              onClick={() => requestOtp({ preventDefault() {} } as FormEvent<HTMLFormElement>)}
-              className="font-semibold transition-opacity hover:opacity-70 disabled:opacity-50" style={{ color: 'var(--color-primary)' }}>
-              Resend code
-            </button>
-          )}
-        </div>
-      </motion.div>
+        {sent ? <>
+          <BigButton type="submit" loading={otpBusy} disabled={otpCode.length !== 6}>{!otpBusy && <LogIn size={20} />}Sign in</BigButton>
+          <button type="button" disabled={otpBusy} onClick={() => void requestOtp()}
+            className="min-h-[44px] self-center px-4 text-[15px] font-bold text-[var(--color-primary)] disabled:opacity-50">Send a new code</button>
+        </> : <>
+          <BigButton type="submit" loading={otpBusy} className={ready && !otpBusy ? 'auth-beat' : undefined}>{!otpBusy && <Mail size={20} />}Email me a code</BigButton>
+          <p className="text-center text-[13px] font-medium text-[var(--color-text-muted)]">No password needed: we email you a code each time.</p>
+        </>}
+      </motion.form>
     )
   }
 

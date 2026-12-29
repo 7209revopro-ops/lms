@@ -679,6 +679,7 @@ export function EditStudentModal({ user, onClose, onSuccess }: Props) {
                                 <span className="text-xs font-bold uppercase tracking-widest" style={{ color: 'var(--k-mute)' }}>Program</span>
                               </div>
                               <div className="grid grid-cols-2 gap-2">
+                                <Row label="Learning mode" value={app.learningMode} />
                                 <Row label="Experience level" value={app.experienceLevel} />
                                 <Row label="Start date" value={app.preferredStartDate} />
                                 <Row label="How heard" value={app.hearAboutUs} />

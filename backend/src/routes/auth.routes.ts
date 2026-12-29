@@ -29,6 +29,7 @@ const enrollmentAppSchema = z.object({
   passportUrl:        documentRef,
   idDocUrl:           documentRef,
   photoUrl:           documentRef,
+  learningMode:       z.enum(['In person', 'Online', 'Both']).optional(),
   experienceLevel:    z.enum(['Beginner', 'Intermediate', 'Advanced']).optional(),
   preferredStartDate: z.string().optional(),
   hearAboutUs:        z.string().max(80).optional(),
@@ -50,6 +51,9 @@ const registerSchema = z.object({
   emailCode:  z.string().regex(/^\d{6}$/, 'Enter the six-digit code from your email').optional(),
   signupType:       z.enum(['express', 'full']).optional(),
   organizationSlug: z.enum(['dubai', 'bangalore']).optional(),
+  /* The country of their phone number. The short sign-up form does not ask where they live (2026-12-29), and
+     the home country chooses the payment provider: this stands in where the account has none. */
+  phoneCountry: z.string().trim().max(80).optional(),
   enrollmentApplication: enrollmentAppSchema,
 }).refine(d => !!d.emailCode || !!d.password, { message: 'Verify your email with the code we sent you', path: ['emailCode'] })
 
@@ -177,7 +181,7 @@ const completeRegistrationSchema = z.object({
   nationality:        required(80,  'Nationality'),
   homeCountry:        required(80,  'Home country'),
   occupation:         required(120, 'Occupation'),
-  idType:             z.enum(['Emirates ID', 'Passport', 'Aadhaar Card', 'Other']),
+  idType:             z.enum(['Emirates ID', 'Passport', 'Residence ID', 'Aadhaar Card', 'Other']),
   idNumber:           required(40,  'ID number'),
   countryAttendance:  required(80,  'Country of attendance'),
   villa:              z.string().max(120).optional().or(z.literal('')),

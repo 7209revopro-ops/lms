@@ -57,7 +57,7 @@ export default function LearningPathsPage() {
           <p className="text-sm font-medium" style={{ color: 'var(--color-text-muted)' }}>No learning paths found.</p>
         </div>
       ) : (
-        <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
           {filtered.map((path, i) => {
             const instructor = typeof path.instructorId === 'object' ? path.instructorId : null
             const courseCount = path.courses.length

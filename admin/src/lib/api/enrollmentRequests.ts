@@ -26,6 +26,7 @@ export interface EnrollmentApplication {
   passportUrl?:        string
   idDocUrl?:           string
   photoUrl?:           string
+  learningMode?:       string
   experienceLevel?:    string
   preferredStartDate?: string
   hearAboutUs?:        string

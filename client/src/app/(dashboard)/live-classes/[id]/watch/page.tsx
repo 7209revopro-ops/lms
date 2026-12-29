@@ -183,7 +183,7 @@ export default function WatchPage({ params }: { params: Promise<{ id: string }> 
           <ChevronLeft size={14} />Live Classes
         </Link>
 
-        <div className="grid gap-5 lg:grid-cols-[1fr_320px]">
+        <div className="grid grid-cols-1 gap-5 lg:grid-cols-[1fr_320px]">
           {/* ── Left: external join panel ── */}
           <div className="flex flex-col items-center justify-center rounded-2xl py-16 text-center"
             style={{ background: 'rgba(99,102,241,0.04)', border: '1px solid rgba(99,102,241,0.12)' }}>
@@ -274,7 +274,7 @@ export default function WatchPage({ params }: { params: Promise<{ id: string }> 
         <ChevronLeft size={14} />Live Classes
       </Link>
 
-      <div className="grid gap-5 lg:grid-cols-[1fr_320px]">
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-[1fr_320px]">
         {/* ── Left: player ── */}
         <div className="space-y-4">
           {/* Player or placeholder.

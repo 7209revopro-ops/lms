@@ -1,8 +1,9 @@
 'use client'
 
 import { useState } from 'react'
-import { motion, AnimatePresence } from 'framer-motion'
-import { AuthHeroPanel } from './AuthHeroPanel'
+import Link from 'next/link'
+import { ChevronRight, UserPlus } from 'lucide-react'
+import { WelcomeHero } from './WelcomeHero'
 import { LoginForm } from './LoginForm'
 import { RegisterForm } from './RegisterForm'
 
@@ -10,29 +11,17 @@ type AuthMode = 'login' | 'register'
 
 interface AuthPageProps {
   initialMode: AuthMode
-  /** Offer Full Registration only — derived from `?flow=full` by both
-      app/(auth)/register/page.tsx and app/(auth)/login/page.tsx. */
+  /** Offer Full Registration only — both app/(auth)/register/page.tsx and
+      app/(auth)/login/page.tsx pass it. */
   lockFull?: boolean
 }
 
-function StepDots({ mode }: { mode: AuthMode }) {
-  return (
-    <div className="flex items-center gap-1.5">
-      {(['login', 'register'] as const).map(m => (
-        <motion.div
-          key={m}
-          animate={{ width: mode === m ? 22 : 6, opacity: mode === m ? 1 : 0.28 }}
-          transition={{ type: 'spring', stiffness: 400, damping: 28 }}
-          className="h-1.5 rounded-full"
-          style={{ background: '#1452BE' }}
-        />
-      ))}
-    </div>
-  )
-}
-
+/* The mobile app's sign-in and sign-up. A phone shows them as the app does:
+   the welcome card above the form on sign-in, sign-up on its own. From `lg`
+   the welcome card stands beside the form on both. */
 export function AuthPage({ initialMode, lockFull = false }: AuthPageProps) {
   const [mode, setMode] = useState<AuthMode>(initialMode)
+  const login = mode === 'login'
 
   const switchMode = (next: AuthMode) => {
     setMode(next)
@@ -52,128 +41,42 @@ export function AuthPage({ initialMode, lockFull = false }: AuthPageProps) {
   }
 
   return (
-    <div className="flex h-screen w-full overflow-hidden">
+    <div className="h-dvh w-full overflow-y-auto" key={mode}>
+      <div className="mx-auto flex min-h-full w-full max-w-[1120px] flex-col gap-5 px-5 pt-[calc(20px+env(safe-area-inset-top,0px))] sm:px-8 lg:grid lg:grid-cols-2 lg:gap-14 lg:py-10">
+        <WelcomeHero
+          className={login ? 'mx-auto w-full max-w-[480px] lg:max-w-none lg:sticky lg:top-10 lg:h-[calc(100dvh-80px)] lg:max-h-[760px] lg:self-center' : 'hidden lg:block lg:sticky lg:top-10 lg:h-[calc(100dvh-80px)] lg:max-h-[760px] lg:self-start'}
+          title={login ? 'Welcome back' : 'New to Delta?'}
+          tag={login ? 'Pick up where you left off: classes, recordings and your streak.' : 'Create your account and start learning with us.'} />
 
-      {/* ── LEFT hero panel (55%) ── */}
-      <motion.div
-        className="relative hidden h-full lg:flex"
-        style={{ width: '55%', flexShrink: 0 }}
-        initial={{ x: '-100%', opacity: 0 }}
-        animate={{ x: 0, opacity: 1 }}
-        transition={{ type: 'spring', stiffness: 200, damping: 30, delay: 0.05 }}
-      >
-        <AuthHeroPanel />
-      </motion.div>
-
-      {/* ── RIGHT form panel (45%) ── */}
-      <motion.div
-        className="relative flex h-full w-full flex-col overflow-y-auto lg:w-[45%]"
-        style={{ background: '#F5F7FA' }}
-        initial={{ opacity: 0 }}
-        animate={{ opacity: 1 }}
-        transition={{ duration: 0.35, delay: 0.12 }}
-      >
-        {/* Left-edge depth shadow */}
-        <div
-          className="pointer-events-none absolute inset-y-0 left-0 z-10 hidden w-6 lg:block"
-          style={{ background: 'rgba(0,0,0,0.04)' }}
-        />
-
-        {/* ── Top bar ── */}
-        <div className="flex items-center justify-between px-8 py-6 lg:px-12">
-          {/* Mobile logo */}
-          <div className="flex items-center lg:hidden">
-            <div
-              className="flex items-center justify-center rounded-xl px-3 py-1.5"
-              style={{ background: '#1452BE' }}
-            >
-              <img src="/logo.png" alt="Delta" className="h-7 w-auto object-contain" />
-            </div>
-          </div>
-
-          {/* spacer on desktop */}
-          <div className="hidden lg:block" />
-
-          {/* Toggle buttons */}
-          <div className="flex items-center gap-2">
-            {(['login', 'register'] as const).map(m => (
-              <button
-                key={m}
-                onClick={() => switchMode(m)}
-                className="min-h-[44px] rounded-lg px-5 text-sm font-semibold transition-all sm:min-h-0 sm:py-2"
-                style={
-                  mode === m
-                    ? {
-                        background: 'var(--color-bg-surface)',
-                        color: '#1452BE',
-                        border: '1.5px solid #1452BE',
-                        boxShadow: '0 1px 4px rgba(20,82,190,0.12)',
-                      }
-                    : {
-                        background: 'transparent',
-                        color: 'var(--color-text-muted)',
-                        border: '1.5px solid var(--color-border)',
-                      }
-                }
-              >
-                {m === 'login' ? 'Sign in' : 'Sign up'}
-              </button>
-            ))}
-          </div>
+        <div className={`mx-auto flex w-full max-w-[480px] flex-1 flex-col gap-5 ${login ? 'lg:justify-center' : ''}`}>
+          {login
+            ? <>
+                <LoginForm onSwitch={() => switchMode('register')} />
+                <div className="flex-1 lg:hidden" />
+                <NewHere onClick={() => switchMode('register')} />
+                <p className="pb-5 text-center text-xs text-[var(--color-text-muted)] lg:pb-0">
+                  © {new Date().getFullYear()} Delta Institutions ·{' '}
+                  <Link href="/privacy" className="hover:underline">Privacy</Link> · <Link href="/terms" className="hover:underline">Terms</Link>
+                </p>
+              </>
+            : <RegisterForm onSwitch={() => switchMode('login')} lockFull={lockFull} />}
         </div>
-
-        {/* ── Form area ── */}
-        <div className="flex flex-1 items-center justify-center px-8 py-6 lg:px-16">
-          <div className="w-full max-w-[400px]">
-
-            {/* Step dots — the progress and its caption belong together, so
-                they are centred as ONE group. `justify-between` pinned the
-                dots hard left and the caption hard right, which read as two
-                unrelated fragments floating above the form rather than a
-                single wizard indicator. */}
-            <div className="mb-6 flex items-center justify-center gap-3">
-              <StepDots mode={mode} />
-              <span className="text-xs font-medium tabular-nums" style={{ color: 'var(--color-text-muted)' }}>
-                {mode === 'login' ? 'Step 1 of 1' : 'Step 1 of 2'}
-              </span>
-            </div>
-
-            <AnimatePresence mode="wait">
-              {mode === 'login' ? (
-                <motion.div
-                  key="login"
-                  initial={{ opacity: 0, y: 12 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0, y: -8 }}
-                  transition={{ duration: 0.22 }}
-                >
-                  <LoginForm onSwitch={() => switchMode('register')} />
-                </motion.div>
-              ) : (
-                <motion.div
-                  key="register"
-                  initial={{ opacity: 0, y: 12 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0, y: -8 }}
-                  transition={{ duration: 0.22 }}
-                >
-                  <RegisterForm onSwitch={() => switchMode('login')} lockFull={lockFull} />
-                </motion.div>
-              )}
-            </AnimatePresence>
-          </div>
-        </div>
-
-        {/* ── Footer ── */}
-        <div className="px-8 py-5 lg:px-12">
-          <p className="text-center text-xs" style={{ color: 'var(--color-text-muted)' }}>
-            © {new Date().getFullYear()} Delta Institutions · All rights reserved ·{' '}
-            <span className="cursor-pointer transition-colors hover:text-[var(--color-text-muted)]">Privacy</span>
-            {' · '}
-            <span className="cursor-pointer transition-colors hover:text-[var(--color-text-muted)]">Terms</span>
-          </p>
-        </div>
-      </motion.div>
+      </div>
     </div>
+  )
+}
+
+/** The way in for someone without an account yet. */
+function NewHere({ onClick }: { onClick: () => void }) {
+  return (
+    <button type="button" onClick={onClick} aria-label="New here? Create an account"
+      className="card-lip auth-in flex w-full items-center gap-3.5 p-4 text-left" style={{ animationDelay: '.35s' }}>
+      <span className="nh-badge flex h-[46px] w-[46px] shrink-0 items-center justify-center rounded-full bg-[#E6F7EC] text-[#1E9E4A]"><UserPlus size={22} /></span>
+      <span className="min-w-0 flex-1">
+        <span className="block text-base font-bold" style={{ color: 'var(--color-heading)' }}>New to Delta?</span>
+        <span className="block text-[13px] font-medium text-[var(--color-text-secondary)]">Create your account in a few minutes.</span>
+      </span>
+      <ChevronRight size={20} className="nh-arrow shrink-0 text-[var(--color-text-muted)]" />
+    </button>
   )
 }

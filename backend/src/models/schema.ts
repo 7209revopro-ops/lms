@@ -89,6 +89,8 @@ export interface IEnrollmentApplication {
   passportUrl?:       string
   idDocUrl?:          string
   photoUrl?:          string
+  /** In person, Online or Both. */
+  learningMode?:      string
   experienceLevel?:   string
   preferredStartDate?: string
   hearAboutUs?:       string
@@ -369,6 +371,7 @@ const UserSchema = new Schema<IUser>(
         passportUrl:        { type: String },
         idDocUrl:           { type: String }, // ID document copy URL
         photoUrl:           { type: String },
+        learningMode:       { type: String },
         experienceLevel:    { type: String },
         preferredStartDate: { type: String },
         hearAboutUs:        { type: String },

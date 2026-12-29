@@ -314,9 +314,10 @@ export class AuthService {
     }
     const { UserModel, OrganizationModel } = await import('@/models/schema.ts')
     const email = dto.email.toLowerCase().trim()
-    const app = dto.enrollmentApplication ?? {}
+    const app = { ...dto.enrollmentApplication }
     const photoUrl = app.photoUrl?.trim()
-    const existing = await UserModel.findOne({ email }).select('role isActive enrollmentStatus').lean() as { _id: unknown; role: string; isActive?: boolean; enrollmentStatus?: string } | null
+    const existing = await UserModel.findOne({ email }).select('role isActive enrollmentStatus enrollmentApplication.homeCountry').lean() as { _id: unknown; role: string; isActive?: boolean; enrollmentStatus?: string; enrollmentApplication?: { homeCountry?: string } } | null
+    if (!app.homeCountry && !existing?.enrollmentApplication?.homeCountry && dto.phoneCountry) app.homeCountry = dto.phoneCountry
 
     if (existing) {
       if (existing.role !== 'student') throw new AuthError('EMAIL_NOT_STUDENT', 'This email belongs to a staff account — please use another email.', 409)
@@ -352,7 +353,7 @@ export class AuthService {
       role:                  'student',
       enrollmentStatus:      'pending',
       categories:            [],
-      enrollmentApplication: dto.enrollmentApplication,
+      enrollmentApplication: app,
       signupType:            dto.signupType ?? 'full',
       organizationId:        orgDoc?._id as any,
       ...(photoUrl ? { avatarUrl: photoUrl } : {}),

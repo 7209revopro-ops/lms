@@ -1,27 +1,27 @@
-import FlickerSpinner from './FlickerSpinner'
+import type { CSSProperties } from 'react'
 
 const VARIANTS = {
-  blue:  { on: '#0057b8', off: '#bcd3f2' },
-  white: { on: '#ffffff', off: 'rgba(255,255,255,0.25)' },
-  muted: { on: 'rgba(255,255,255,0.55)', off: 'rgba(255,255,255,0.1)' },
-  gray:  { on: 'var(--color-text-muted)', off: 'var(--color-border)' },
+  /* No colour of its own: brand blue on a page, the words' colour in a button (.spin). */
+  blue:  undefined,
+  white: '#ffffff',
+  muted: 'rgba(255,255,255,0.55)',
+  gray:  'var(--color-text-muted)',
 } as const
 
-export default function Spinner({
-  size = 14,
-  variant = 'blue',
-  className,
-}: {
+/** Something is loading: the mobile app's spinner — eight spokes, lit in turn. */
+export default function Spinner({ size = 14, variant = 'blue', className = '' }: {
   size?: number
   variant?: keyof typeof VARIANTS
   className?: string
 }) {
-  const { on, off } = VARIANTS[variant]
-  const spinner = <FlickerSpinner size={size} on={on} off={off} />
-  if (!className) return spinner
+  const color = VARIANTS[variant]
   return (
-    <span className={`inline-flex items-center justify-center ${className}`}>
-      {spinner}
-    </span>
+    <svg width={size} height={size} viewBox="0 0 24 24" role="img" aria-label="Loading"
+      className={`spin inline-block ${className}`} style={color ? { '--spin': color } as CSSProperties : undefined}>
+      {Array.from({ length: 8 }, (_, i) => (
+        <line key={i} x1="12" y1="2.5" x2="12" y2="7" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round"
+          transform={`rotate(${i * 45} 12 12)`} style={{ animationDelay: `${(i / 8 - 1) * 0.8}s` }} />
+      ))}
+    </svg>
   )
 }

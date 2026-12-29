@@ -53,7 +53,7 @@ const COUNTRY_NAMES = [
 
 
 const GENDER_OPTIONS    = ['Male','Female','Prefer not to say']
-const ID_TYPE_OPTIONS   = ['Emirates ID','Passport','Aadhaar Card','Other']
+const ID_TYPE_OPTIONS   = ['Emirates ID','Passport','Residence ID','Aadhaar Card','Other']
 const EXPERIENCE_OPTIONS = ['Beginner','Intermediate','Advanced']
 const HEAR_OPTIONS      = ['Instagram','TikTok','WhatsApp','Friend / Referral','Google','Walk-in']
 const PAYMENT_OPTIONS   = ['Cash / Full','Card / Full','Card / Split','Card Debit','Card Credit','USDT','Tabby','Tamara']
@@ -967,6 +967,7 @@ export function RequestSection() {
           </div>
 
           <p className="mb-3 mt-4 text-xs font-semibold uppercase tracking-wide" style={{ color: 'var(--color-text-muted)' }}>Program</p>
+          <InfoRow label="Learning Mode"       value={a?.learningMode} />
           <InfoRow label="Experience Level"    value={a?.experienceLevel} />
           <InfoRow label="Preferred Start"     value={a?.preferredStartDate} />
           <InfoRow label="Heard About Us"      value={a?.hearAboutUs} />
@@ -1019,6 +1020,7 @@ export function RequestSection() {
             <InfoRow label="ID Type"            value={a.idType} />
             <InfoRow label="Country"            value={a.countryAttendance} />
             <InfoRow label="City"               value={a.city} />
+            <InfoRow label="Learning Mode"      value={a.learningMode} />
             <InfoRow label="Experience Level"   value={a.experienceLevel} />
             <InfoRow label="Programs"           value={a.programs} />
             <InfoRow label="Payment Method"     value={a.paymentMethod} />

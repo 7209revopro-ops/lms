@@ -217,7 +217,7 @@ function SubmitCard() {
         {picked && (
           <motion.div initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }} exit={{ opacity: 0, height: 0 }}
             className="overflow-hidden">
-            <div className="mt-3 grid gap-2 rounded-xl px-3 py-2.5 sm:grid-cols-3"
+            <div className="mt-3 grid grid-cols-1 gap-2 rounded-xl px-3 py-2.5 sm:grid-cols-3"
               style={{ background: 'rgba(0,87,184,0.05)', border: '1px solid rgba(0,87,184,0.14)' }}>
               <span className="flex items-center gap-1.5 text-[11px]" style={{ color: 'var(--color-text-secondary)' }}>
                 <BookOpen size={11} style={{ color: 'var(--color-primary)' }} />{picked.courseId?.title ?? '—'}
@@ -411,7 +411,7 @@ export default function AssignmentsPage() {
         </p>
       </div>
 
-      <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
         <SubmitCard />
 
         <div>

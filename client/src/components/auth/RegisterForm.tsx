@@ -4,9 +4,9 @@ import { useState, useRef, useEffect } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import {
   User, Mail, Lock, Phone, AlertCircle, Eye, EyeOff,
-  Upload, ChevronRight, ChevronLeft, Check, FileText, X,
-  ChevronDown, Search, MapPin, Calendar, Globe, Briefcase, CreditCard, Camera, Zap,
-  Building2,
+  CloudUpload, ChevronRight, ChevronLeft, Check, CheckCheck, FileText, X,
+  ChevronDown, Search, Calendar, CreditCard, GraduationCap, IdCard, KeyRound,
+  Building2, ShieldCheck, Sparkles, Zap, type LucideIcon,
 } from 'lucide-react'
 import { api } from '@/lib/axios'
 import { COUNTRIES, type Country } from '@/lib/countries'
@@ -14,6 +14,7 @@ import { returnTo } from '@/lib/safeRedirect'
 import { cn } from '@/lib/utils'
 import { TermsModal } from './TermsModal'
 import Spinner from '@/components/ui/Spinner'
+import { BigButton, CodeBoxes, Notice, fieldBox, fieldBoxBad, labelText } from './AuthParts'
 import { PROGRAMS, PROGRAM_GROUPS, programLabel, CMA_PROGRAM_ID } from '@/lib/programs'
 import { describeTransportError, describeStatus } from '@/lib/apiResponse'
 import { uploadSignupDoc, holdInMemory, UnreadableFileError } from '@/lib/signupUpload'
@@ -21,31 +22,40 @@ import { compressImageIfNeeded } from '@/lib/imageCompression'
 import { isValidPhoneNumber } from 'libphonenumber-js'
 
 /* ── Types ─────────────────────────────────────────── */
+/* What sign-up asks (the user, 2026-12-29): the same details as the sales CRMs' client details form, no more. */
 interface FormData {
-  name: string; email: string; phone: string; emergencyContact: string
-  gender: string; dateOfBirth: string; nationality: string; homeCountry: string
-  occupation: string; idType: string; idNumber: string
-  countryAttendance: string; villa: string; city: string; addressCountry: string
-  passportFile: File | null; idDocFile: File | null; photoFile: File | null
-  experienceLevel: string; preferredStartDate: string; hearAboutUs: string
-  referralName: string; programs: string[]
-  organizationSlug: '' | 'dubai' | 'bangalore'
-  paymentMethod: string; password: string; confirmPassword: string; termsAccepted: boolean
+  name: string; email: string; phone: string
+  gender: string; dateOfBirth: string; nationality: string
+  idType: string; idFile: File | null
+  learningMode: string; programs: string[]
+  termsAccepted: boolean
 }
 
 const INITIAL: FormData = {
-  name: '', email: '', phone: '', emergencyContact: '',
-  gender: '', dateOfBirth: '', nationality: '', homeCountry: '',
-  occupation: '', idType: '', idNumber: '', countryAttendance: '', villa: '',
-  city: '', addressCountry: '', passportFile: null, idDocFile: null, photoFile: null,
-  experienceLevel: '', preferredStartDate: '', hearAboutUs: '',
-  referralName: '', programs: [], organizationSlug: '',
-  paymentMethod: '', password: '', confirmPassword: '', termsAccepted: false,
+  name: '', email: '', phone: '', gender: '', dateOfBirth: '', nationality: '',
+  idType: '', idFile: null, learningMode: '', programs: [], termsAccepted: false,
 }
 
+/* One topic a screen, as in the mobile app. Each page checks its own fields
+   before it lets go; `emailCode` is not in FormData. */
+type FieldKey = keyof FormData | 'emailCode'
+type FieldErrors = Partial<Record<FieldKey, string>>
+type PageKey = 'contact' | 'about' | 'identity' | 'learning' | 'finish'
+const PAGES: { key: PageKey; name: string; fields: FieldKey[] }[] = [
+  { key: 'contact',  name: 'Contact',         fields: ['name', 'email', 'phone'] },
+  { key: 'about',    name: 'About you',       fields: ['gender', 'dateOfBirth', 'nationality'] },
+  { key: 'identity', name: 'Your ID',         fields: ['idType', 'idFile'] },
+  { key: 'learning', name: 'Learning',        fields: ['learningMode', 'programs'] },
+  { key: 'finish',   name: 'Check and finish', fields: ['emailCode', 'termsAccepted'] },
+]
+const LAST_PAGE = PAGES.length - 1
+const pageAt = (key: PageKey) => PAGES.findIndex(p => p.key === key)
 
-const STEP_LABELS = ['Personal', 'Address & Docs', 'Program', 'Account']
-const STEP_ICONS  = ['👤', '📄', '🎓', '🔐']
+/* The form no longer asks for an academy or a home country. Both follow the
+   phone number's country code: India → Bangalore, anywhere else → Dubai; the
+   server keeps the country only for an account that has none. */
+const countryOfPhone = (phone: string) =>
+  [...COUNTRIES].sort((a, b) => b.dial.length - a.dial.length).find(c => phone.startsWith(c.dial))?.name
 
 const GENDER_OPTIONS = [
   { value: 'Male',              label: 'Male',              icon: '👨' },
@@ -53,31 +63,7 @@ const GENDER_OPTIONS = [
   { value: 'Prefer not to say', label: 'Prefer not to say', icon: '🤐' },
 ]
 
-const EXPERIENCE_OPTIONS = [
-  { value: 'Beginner',     label: 'Beginner',     icon: '🌱' },
-  { value: 'Intermediate', label: 'Intermediate', icon: '📈' },
-  { value: 'Advanced',     label: 'Advanced',     icon: '🚀' },
-]
-
-const HEAR_OPTIONS = [
-  { value: 'Instagram',         label: 'Instagram',         icon: '📸' },
-  { value: 'TikTok',            label: 'TikTok',             icon: '🎵' },
-  { value: 'WhatsApp',          label: 'WhatsApp',           icon: '💬' },
-  { value: 'Friend / Referral', label: 'Friend / Referral', icon: '👥' },
-  { value: 'Google',            label: 'Google',             icon: '🔍' },
-  { value: 'Walk-in',           label: 'Walk-in',            icon: '🚶' },
-]
-
-const PAYMENT_OPTIONS = [
-  { value: 'Cash / Full',  label: 'Cash / Full',  icon: '💵' },
-  { value: 'Card / Full',  label: 'Card / Full',  icon: '💳' },
-  { value: 'Card / Split', label: 'Card / Split', icon: '🔀' },
-  { value: 'Card Debit',   label: 'Card Debit',   icon: '💳' },
-  { value: 'Card Credit',  label: 'Card Credit',  icon: '💳' },
-  { value: 'USDT',         label: 'USDT',         icon: '₮'  },
-  { value: 'Tabby',        label: 'Tabby',        icon: '⏳' },
-  { value: 'Tamara',       label: 'Tamara',       icon: '⭐' },
-]
+const LEARNING_MODES = ['In person', 'Online', 'Both']
 
 const MONTHS_LONG  = ['January','February','March','April','May','June','July','August','September','October','November','December']
 const MONTHS_SHORT = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec']
@@ -103,26 +89,12 @@ function getStrength(pw: string) {
 }
 
 const ID_TYPES = [
-  { value: 'Emirates ID',  label: 'Emirates ID',  flag: '🇦🇪', placeholder: '784-0000-0000000-0',   hint: '15 digits — UAE residents' },
-  { value: 'Passport',     label: 'Passport',      flag: '🛂',  placeholder: 'e.g. A12345678',      hint: '6–9 alphanumeric characters' },
-  { value: 'Aadhaar Card', label: 'Aadhaar Card',  flag: '🇮🇳', placeholder: '0000 0000 0000',      hint: '12-digit Indian national ID' },
-  { value: 'Other',        label: 'Other Govt. ID', flag: '🪪',  placeholder: 'Enter your ID number', hint: 'Any valid government-issued ID' },
-] as const
+  { value: 'Emirates ID',  label: 'Emirates ID',  icon: '🇦🇪' },
+  { value: 'Passport',     label: 'Passport',     icon: '🛂' },
+  { value: 'Residence ID', label: 'Residence ID', icon: '🪪' },
+]
 
 const MAX_FILE_BYTES = 3 * 1024 * 1024 // 3 MB — enforced on all document uploads
-
-/* The profile photo is the one upload that most often fails on a slow phone
-   uplink: it is the last of three sent in a row and, as a selfie, the largest —
-   and it was going up at full camera resolution whenever it happened to be
-   under the 3 MB cap (compressImageIfNeeded only shrinks files OVER its limit).
-   An avatar is rendered at avatar size everywhere it appears, so none of those
-   megabytes survive display. Shrinking it hard — a ~1024px long edge and a
-   ~0.6 MB budget — cuts the bytes on the wire several-fold, which is what pulls
-   the transfer back under the timeout and well clear of a dropped connection on
-   a far, slow link. Identity scans keep the document cap above; they need the
-   resolution for review and are not the upload that fails. */
-const AVATAR_MAX_BYTES     = 600 * 1024 // ~0.6 MB
-const AVATAR_MAX_DIMENSION = 1024
 
 /* Shown when the phone will not let the page read a file it just picked
    (a cloud-only gallery item, a revoked permission). Said at pick time, where
@@ -130,7 +102,7 @@ const AVATAR_MAX_DIMENSION = 1024
 const UNREADABLE_PICK = 'We could not read that file from your phone. Please choose it again (or pick a different copy).'
 
 /** Copy the picked (and shrunk) file into memory so it can still be sent at
-    Submit, four screens later — see holdInMemory. null when unreadable. */
+    Submit, some screens later — see holdInMemory. null when unreadable. */
 async function keepPicked(f: File): Promise<File | null> {
   try { return await holdInMemory(f) } catch { return null }
 }
@@ -141,7 +113,6 @@ async function keepPicked(f: File): Promise<File | null> {
    through two screens and was refused at Submit by a sentence that named
    neither the file nor the step. */
 const DOC_TYPES   = ['image/jpeg', 'image/png', 'image/webp', 'application/pdf']
-const PHOTO_TYPES = ['image/jpeg', 'image/png', 'image/webp']
 function fileTypeProblem(f: File, allowed: string[], what: string): string | null {
   if (allowed.includes(f.type)) return null
   if (/hei[cf]/i.test(f.type) || /\.hei[cf]$/i.test(f.name)) {
@@ -157,84 +128,32 @@ function fileTypeProblem(f: File, allowed: string[], what: string): string | nul
 const EMAIL_RE = /^(?!\.)(?!.*\.\.)([A-Z0-9_'+\-\.]*)[A-Z0-9_+-]@([A-Z0-9][A-Z0-9\-]*\.)+[A-Z]{2,}$/i
 
 /* Where each field the API can refuse lives, in the form's own words. A 422
-   names fields by their payload key; the student needs the label and the
-   screen, because they are standing on step 4 and the box is on step 1. */
-const REGISTER_FIELD_META: Record<string, { label: string; step: number }> = {
-  name:               { label: 'Full Name',                 step: 0 },
-  email:              { label: 'Email Address',             step: 0 },
-  phone:              { label: 'Phone / WhatsApp',          step: 0 },
-  emergencyContact:   { label: 'Emergency Contact',         step: 0 },
-  gender:             { label: 'Gender',                    step: 0 },
-  dateOfBirth:        { label: 'Date of Birth',             step: 0 },
-  nationality:        { label: 'Nationality',               step: 0 },
-  homeCountry:        { label: 'Home Country',              step: 0 },
-  occupation:         { label: 'Occupation',                step: 0 },
-  idType:             { label: 'ID Type',                   step: 0 },
-  idNumber:           { label: 'ID Number',                 step: 0 },
-  photoUrl:           { label: 'Profile photo',             step: 0 },
-  countryAttendance:  { label: 'Country of Attendance',     step: 1 },
-  villa:              { label: 'Villa / Apartment',         step: 1 },
-  city:               { label: 'City / Town',               step: 1 },
-  addressCountry:     { label: 'Country',                   step: 1 },
-  passportUrl:        { label: 'Passport Copy',             step: 1 },
-  idDocUrl:           { label: 'ID Document Copy',          step: 1 },
-  experienceLevel:    { label: 'Experience Level',          step: 2 },
-  preferredStartDate: { label: 'Preferred Start Date',      step: 2 },
-  hearAboutUs:        { label: 'How did you hear about us?', step: 2 },
-  referralName:       { label: 'Who referred you?',         step: 2 },
-  programs:           { label: 'Programs & Courses',        step: 2 },
-  organizationSlug:   { label: 'Preferred Learning Center', step: 3 },
-  paymentMethod:      { label: 'Payment Method',            step: 3 },
-  emailCode:          { label: 'Email verification code',   step: 3 },
-}
-
-/* Stored signup documents, keyed by the File the user picked (M-05). A
-   WeakMap so a discarded file is collectable; see uploadDoc() in submit(). */
-const ID_DOC_META: Record<string, { label: string; hint: string }> = {
-  'Emirates ID':  { label: 'Emirates ID Card Copy',  hint: 'Front & back of your Emirates ID card (PDF, JPG, PNG, max 3 MB)' },
-  'Passport':     { label: 'Passport Copy',           hint: 'PDF or image of your passport identity page (max 3 MB)' },
-  'Aadhaar Card': { label: 'Aadhaar Card Copy',       hint: 'Front & back of your Aadhaar card (PDF, JPG, PNG, max 3 MB)' },
-  'Other':        { label: 'ID Document Copy',        hint: 'Clear scan or photo of your government-issued ID (max 3 MB)' },
-}
-
-function formatIdNumber(raw: string, type: string): string {
-  if (type === 'Emirates ID') {
-    const d = raw.replace(/\D/g, '').slice(0, 15)
-    const parts: string[] = []
-    if (d.length > 0)  parts.push(d.slice(0, 3))
-    if (d.length > 3)  parts.push(d.slice(3, 7))
-    if (d.length > 7)  parts.push(d.slice(7, 14))
-    if (d.length > 14) parts.push(d.slice(14, 15))
-    return parts.join('-')
-  }
-  if (type === 'Aadhaar Card') {
-    const d = raw.replace(/\D/g, '').slice(0, 12)
-    return d.replace(/(\d{4})(?=\d)/g, '$1 ').trim()
-  }
-  if (type === 'Passport') {
-    return raw.replace(/[^A-Za-z0-9]/g, '').toUpperCase().slice(0, 9)
-  }
-  return raw.slice(0, 30)
+   names fields by their payload key; the student needs the label, and to be
+   taken to the page that asks for it. */
+const REGISTER_FIELD_META: Record<string, { label: string; page: PageKey }> = {
+  name:         { label: 'Full name',               page: 'contact' },
+  email:        { label: 'Email address',           page: 'contact' },
+  phone:        { label: 'Phone / WhatsApp',        page: 'contact' },
+  gender:       { label: 'Gender',                  page: 'about' },
+  dateOfBirth:  { label: 'Date of birth',           page: 'about' },
+  nationality:  { label: 'Nationality',             page: 'about' },
+  idType:       { label: 'ID type',                 page: 'identity' },
+  idDocUrl:     { label: 'Photo of your ID',        page: 'identity' },
+  passportUrl:  { label: 'Photo of your ID',        page: 'identity' },
+  learningMode: { label: 'Learning mode',           page: 'learning' },
+  programs:     { label: 'Programs',                page: 'learning' },
+  emailCode:    { label: 'Email verification code', page: 'finish' },
 }
 
 /* ── Design tokens ─────────────────────────────────── */
-const inputBase = cn(
-  'w-full rounded-xl border border-[var(--color-border)] bg-[var(--color-bg-surface)] px-3.5 py-2.5 text-sm text-[var(--color-text-primary)] outline-none transition-all',
-  'placeholder:text-[var(--color-text-muted)]',
-  'hover:border-[var(--color-border-strong)]',
-  'focus:border-blue-500 focus:ring-2 focus:ring-blue-100',
-)
-const inputErr = cn(
-  'w-full rounded-xl border border-red-300 bg-red-50 px-3.5 py-2.5 text-sm text-[var(--color-text-primary)] outline-none transition-all',
-  'placeholder:text-red-300',
-  'focus:border-red-400 focus:ring-2 focus:ring-red-100',
-)
+const inputBase = fieldBox
+const inputErr = fieldBoxBad
 
 /* ── Sub-components ─────────────────────────────────── */
 function Field({ label, error, children }: { label: string; error?: string; children: React.ReactNode }) {
   return (
     <div className="flex flex-col gap-1.5">
-      <label className="text-[12.5px] font-semibold text-[var(--color-text-secondary)] tracking-wide">{label}</label>
+      <label className="ml-0.5 text-[13px] font-bold text-[var(--color-text-secondary)]">{label}</label>
       {children}
       <AnimatePresence>
         {error && (
@@ -243,8 +162,8 @@ function Field({ label, error, children }: { label: string; error?: string; chil
             animate={{ opacity: 1, y: 0, height: 'auto' }}
             exit={{ opacity: 0, y: -4, height: 0 }}
             transition={{ duration: 0.15 }}
-            className="flex items-center gap-1 text-[11px] font-medium text-red-500">
-            <AlertCircle size={10} strokeWidth={2.5} className="flex-shrink-0" />
+            className="ml-0.5 flex items-center gap-1 text-[13px] font-semibold text-[#DC2626]">
+            <AlertCircle size={13} strokeWidth={2.5} className="flex-shrink-0" />
             {error}
           </motion.p>
         )}
@@ -301,10 +220,10 @@ function CustomSelect({ options, value, onChange, error, placeholder, icon: Fiel
   }, [])
 
   const triggerCls = cn(
-    'flex w-full items-center gap-2.5 rounded-xl border bg-[var(--color-bg-surface)] px-3.5 py-2.5 text-left text-sm transition-all duration-150',
+    'flex w-full items-center gap-2.5 rounded-[16px] border-2 border-b-4 bg-[var(--color-bg-surface)] px-4 py-3 text-left text-[15px] font-medium transition-colors duration-150',
     error
-      ? open ? 'border-red-400 ring-2 ring-red-100' : 'border-red-300 bg-red-50'
-      : open ? 'border-blue-500 ring-2 ring-blue-100' : 'border-[var(--color-border)] hover:border-[var(--color-border-strong)]'
+      ? open ? 'border-[var(--color-danger)]' : 'border-[var(--color-danger)]'
+      : open ? 'border-[var(--color-primary)]' : 'border-[var(--color-border)] hover:border-[var(--color-border-strong)]'
   )
 
   return (
@@ -333,21 +252,21 @@ function CustomSelect({ options, value, onChange, error, placeholder, icon: Fiel
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: -6, scale: 0.98 }}
             transition={{ duration: 0.12 }}
-            className="pop-sheet absolute left-0 right-0 top-full z-[999] mt-1.5 overflow-hidden rounded-xl border border-[var(--color-border)] bg-[var(--color-bg-surface)] shadow-xl">
+            className="pop-sheet absolute left-0 right-0 top-full z-[999] mt-1.5 overflow-hidden rounded-[20px] border-2 border-b-[5px] border-[var(--color-border)] bg-[var(--color-bg-surface)] shadow-lg">
             {options.map(opt => (
               <button key={opt.value} type="button"
                 onClick={() => { onChange(opt.value); setOpen(false) }}
                 className={cn(
                   'flex w-full items-center gap-2.5 px-3.5 py-2.5 text-left text-sm transition-colors',
-                  opt.value === value ? 'bg-blue-50' : 'hover:bg-[var(--color-bg-muted)]'
+                  opt.value === value ? 'bg-[var(--color-primary-light)]' : 'hover:bg-[var(--color-bg-muted)]'
                 )}>
                 {opt.icon && (
                   <span style={{ fontSize: 16, lineHeight: 1, flexShrink: 0 }}>{opt.icon}</span>
                 )}
-                <span className={cn('flex-1', opt.value === value ? 'font-semibold text-blue-700' : 'text-[var(--color-text-secondary)]')}>
+                <span className={cn('flex-1', opt.value === value ? 'font-semibold text-[var(--color-primary)]' : 'text-[var(--color-text-secondary)]')}>
                   {opt.label}
                 </span>
-                {opt.value === value && <Check size={13} className="flex-shrink-0 text-blue-600" />}
+                {opt.value === value && <Check size={13} className="flex-shrink-0 text-[var(--color-primary)]" />}
               </button>
             ))}
           </motion.div>
@@ -429,10 +348,10 @@ function DatePicker({ value, onChange, error, min, max, placeholder = 'Select da
     : ''
 
   const triggerCls = cn(
-    'flex w-full items-center gap-2.5 rounded-xl border bg-[var(--color-bg-surface)] px-3.5 py-2.5 text-left text-sm transition-all duration-150',
+    'flex w-full items-center gap-2.5 rounded-[16px] border-2 border-b-4 bg-[var(--color-bg-surface)] px-4 py-3 text-left text-[15px] font-medium transition-colors duration-150',
     error
-      ? open ? 'border-red-400 ring-2 ring-red-100' : 'border-red-300 bg-red-50'
-      : open ? 'border-blue-500 ring-2 ring-blue-100' : 'border-[var(--color-border)] hover:border-[var(--color-border-strong)]'
+      ? open ? 'border-[var(--color-danger)]' : 'border-[var(--color-danger)]'
+      : open ? 'border-[var(--color-primary)]' : 'border-[var(--color-border)] hover:border-[var(--color-border-strong)]'
   )
 
   return (
@@ -453,7 +372,7 @@ function DatePicker({ value, onChange, error, min, max, placeholder = 'Select da
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: -6, scale: 0.98 }}
             transition={{ duration: 0.12 }}
-            className="pop-sheet absolute left-0 top-full z-[999] mt-1.5 w-80 max-w-[calc(100vw-2rem)] select-none overflow-hidden rounded-2xl border border-[var(--color-border)] bg-[var(--color-bg-surface)] shadow-2xl">
+            className="pop-sheet absolute left-0 top-full z-[999] mt-1.5 w-80 max-w-[calc(100vw-2rem)] select-none overflow-hidden rounded-[20px] border-2 border-b-[5px] border-[var(--color-border)] bg-[var(--color-bg-surface)] shadow-lg">
 
             {mode === 'day' && (<>
               <div className="flex items-center justify-between px-4 py-3" style={{ borderBottom: '1px solid #F1F3F8' }}>
@@ -489,8 +408,8 @@ function DatePicker({ value, onChange, error, min, max, placeholder = 'Select da
                            edge-to-edge are exactly the kind of target a thumb
                            mis-hits on a real phone. */
                         'mx-auto flex h-10 w-10 items-center justify-center rounded-full text-xs font-medium transition-all',
-                        sel  ? 'bg-blue-600 text-white shadow-sm shadow-blue-200'
-                        : tod ? 'border-2 border-blue-500 text-blue-600 hover:bg-[var(--color-hover)]'
+                        sel  ? 'bg-[var(--color-primary)] text-white'
+                        : tod ? 'border-2 border-blue-500 text-[var(--color-primary)] hover:bg-[var(--color-hover)]'
                         : dis ? 'cursor-not-allowed text-gray-200'
                         :       'text-[var(--color-text-secondary)] hover:bg-[var(--color-bg-muted)]'
                       )}>
@@ -505,7 +424,7 @@ function DatePicker({ value, onChange, error, min, max, placeholder = 'Select da
                 <button type="button"
                   onClick={() => !isDisabled(todayObj) && handleSelect(todayObj)}
                   className={cn('text-xs font-semibold transition-colors',
-                    isDisabled(todayObj) ? 'cursor-not-allowed text-[var(--color-text-muted)]' : 'text-blue-600 hover:text-blue-700')}>
+                    isDisabled(todayObj) ? 'cursor-not-allowed text-[var(--color-text-muted)]' : 'text-[var(--color-primary)] hover:text-[var(--color-primary)]')}>
                   Today
                 </button>
               </div>
@@ -529,7 +448,7 @@ function DatePicker({ value, onChange, error, min, max, placeholder = 'Select da
                     onClick={() => { setViewYear(yr); setMode('month') }}
                     className={cn(
                       'rounded-xl py-2.5 text-sm font-semibold transition-all',
-                      yr === viewYear ? 'bg-blue-600 text-white shadow-sm' : 'text-[var(--color-text-secondary)] hover:bg-[var(--color-bg-muted)]'
+                      yr === viewYear ? 'bg-[var(--color-primary)] text-white shadow-sm' : 'text-[var(--color-text-secondary)] hover:bg-[var(--color-bg-muted)]'
                     )}>
                     {yr}
                   </button>
@@ -561,9 +480,9 @@ function DatePicker({ value, onChange, error, min, max, placeholder = 'Select da
                     className={cn(
                       'rounded-xl py-2.5 text-sm font-semibold transition-all',
                       i === viewMonth && viewYear === (selected?.getFullYear() ?? -1)
-                        ? 'bg-blue-600 text-white shadow-sm'
+                        ? 'bg-[var(--color-primary)] text-white shadow-sm'
                         : i === viewMonth
-                        ? 'border border-blue-300 text-blue-600'
+                        ? 'border border-blue-300 text-[var(--color-primary)]'
                         : 'text-[var(--color-text-secondary)] hover:bg-[var(--color-bg-muted)]'
                     )}>
                     {m}
@@ -634,10 +553,10 @@ function PhoneInput({ value, onChange, error, placeholder = '50 000 0000' }: {
 
   const isActive = open || focused
   const wrapCls = cn(
-    'flex rounded-xl border bg-[var(--color-bg-surface)] transition-all duration-150',
+    'flex rounded-[16px] border-2 border-b-4 bg-[var(--color-bg-surface)] transition-colors duration-150',
     hasErr
-      ? isActive ? 'border-red-400 ring-2 ring-red-100' : 'border-red-300'
-      : isActive ? 'border-blue-500 ring-2 ring-blue-100' : 'border-[var(--color-border)] hover:border-[var(--color-border-strong)]'
+      ? isActive ? 'border-[var(--color-danger)]' : 'border-[var(--color-danger)]'
+      : isActive ? 'border-[var(--color-primary)]' : 'border-[var(--color-border)] hover:border-[var(--color-border-strong)]'
   )
 
   return (
@@ -645,7 +564,7 @@ function PhoneInput({ value, onChange, error, placeholder = '50 000 0000' }: {
       <div className={wrapCls}>
         {/* Flag + dial code button */}
         <button type="button" onClick={() => setOpen(o => !o)}
-          className="flex flex-shrink-0 items-center gap-1.5 rounded-l-xl bg-[var(--color-bg-muted)] px-3 py-2.5 transition-colors hover:bg-[var(--color-bg-muted)]"
+          className="flex flex-shrink-0 items-center gap-1.5 rounded-l-[14px] bg-[var(--color-bg-muted)] px-3 py-3 transition-colors hover:bg-[var(--color-bg-muted)]"
           style={{ borderRight: '1px solid var(--color-border)' }}>
           <span style={{ fontSize: 16, lineHeight: 1 }}>{selectedCountry.flag}</span>
           <span className="text-sm font-semibold text-[var(--color-text-secondary)] tabular-nums">{parsed.dial}</span>
@@ -660,7 +579,7 @@ function PhoneInput({ value, onChange, error, placeholder = '50 000 0000' }: {
           onChange={e => handleLocal(e.target.value)}
           onFocus={() => setFocused(true)}
           onBlur={() => setFocused(false)}
-          className="min-w-0 flex-1 rounded-r-xl bg-[var(--color-bg-surface)] px-3 py-2.5 text-sm text-[var(--color-text-primary)] outline-none placeholder:text-[var(--color-text-muted)]"
+          className="min-w-0 flex-1 rounded-r-[14px] border-0 bg-transparent px-3 py-3 text-[15px] font-medium text-[var(--color-text-primary)] outline-none placeholder:text-[var(--color-text-muted)]"
         />
       </div>
 
@@ -671,7 +590,7 @@ function PhoneInput({ value, onChange, error, placeholder = '50 000 0000' }: {
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: -6, scale: 0.98 }}
             transition={{ duration: 0.12 }}
-            className="pop-sheet absolute left-0 top-full z-[999] mt-1.5 overflow-hidden rounded-xl border border-[var(--color-border)] bg-[var(--color-bg-surface)] shadow-xl"
+            className="pop-sheet absolute left-0 top-full z-[999] mt-1.5 overflow-hidden rounded-[20px] border-2 border-b-[5px] border-[var(--color-border)] bg-[var(--color-bg-surface)] shadow-lg"
             /* A fixed 300px panel anchored to the field's left edge runs past
                the right edge of the viewport on a narrow phone (iPhone SE,
                older Android at 320-360px) once the field itself isn't flush
@@ -685,7 +604,7 @@ function PhoneInput({ value, onChange, error, placeholder = '50 000 0000' }: {
                 <input ref={searchRef} value={search} onChange={e => setSearch(e.target.value)}
                   placeholder="Search country or code…"
                   inputMode="search" enterKeyHint="search"
-                  className="flex-1 bg-transparent text-xs text-[var(--color-text-secondary)] outline-none placeholder:text-[var(--color-text-muted)]" />
+                  className="min-w-0 flex-1 border-0 !bg-transparent text-xs text-[var(--color-text-secondary)] outline-none placeholder:text-[var(--color-text-muted)]" />
                 {search && (
                   <button type="button" onClick={() => setSearch('')} aria-label="Clear search"
                     className="-mr-1 flex h-8 w-8 flex-shrink-0 items-center justify-center text-[var(--color-text-muted)] hover:text-[var(--color-text-secondary)]">
@@ -702,12 +621,12 @@ function PhoneInput({ value, onChange, error, placeholder = '50 000 0000' }: {
                   <button key={c.name} type="button" onClick={() => handleDial(c.dial)}
                     className={cn(
                       'flex w-full items-center gap-2.5 px-3 py-2 text-left transition-colors',
-                      c.dial === parsed.dial ? 'bg-blue-50' : 'hover:bg-[var(--color-bg-muted)]'
+                      c.dial === parsed.dial ? 'bg-[var(--color-primary-light)]' : 'hover:bg-[var(--color-bg-muted)]'
                     )}>
                     <span style={{ fontSize: 16, lineHeight: 1, flexShrink: 0 }}>{c.flag}</span>
                     <span className="flex-1 truncate text-xs text-[var(--color-text-secondary)]">{c.name}</span>
                     <span className="font-mono text-[10px] text-[var(--color-text-muted)]">{c.dial}</span>
-                    {c.dial === parsed.dial && <Check size={11} className="flex-shrink-0 text-blue-600" />}
+                    {c.dial === parsed.dial && <Check size={11} className="flex-shrink-0 text-[var(--color-primary)]" />}
                   </button>
                 ))}
             </div>
@@ -746,10 +665,10 @@ function CountryPicker({ value, onChange, error, placeholder = 'Search and selec
   }, [open])
 
   const triggerCls = cn(
-    'flex w-full items-center gap-2 rounded-xl border bg-[var(--color-bg-surface)] px-3.5 py-2.5 text-left text-sm transition-all duration-150',
+    'flex w-full items-center gap-2 rounded-[16px] border-2 border-b-4 bg-[var(--color-bg-surface)] px-4 py-3 text-left text-[15px] font-medium transition-colors duration-150',
     hasErr
-      ? open ? 'border-red-400 ring-2 ring-red-100' : 'border-red-300 bg-red-50'
-      : open ? 'border-blue-500 ring-2 ring-blue-100' : 'border-[var(--color-border)] hover:border-[var(--color-border-strong)]'
+      ? open ? 'border-[var(--color-danger)]' : 'border-[var(--color-danger)]'
+      : open ? 'border-[var(--color-primary)]' : 'border-[var(--color-border)] hover:border-[var(--color-border-strong)]'
   )
 
   return (
@@ -758,10 +677,10 @@ function CountryPicker({ value, onChange, error, placeholder = 'Search and selec
         {selected ? (
           <>
             <span style={{ fontSize: 18, lineHeight: 1, flexShrink: 0 }}>{selected.flag}</span>
-            <span className="flex-1 truncate text-[var(--color-text-primary)] text-sm">{selected.name}</span>
+            <span className="flex-1 truncate text-[var(--color-text-primary)]">{selected.name}</span>
           </>
         ) : (
-          <span className="flex-1 truncate text-[var(--color-text-muted)] text-sm">{placeholder}</span>
+          <span className="flex-1 truncate text-[var(--color-text-muted)]">{placeholder}</span>
         )}
         <ChevronDown size={14} className={cn('flex-shrink-0 text-[var(--color-text-muted)] transition-transform duration-150', open && 'rotate-180')} />
       </button>
@@ -773,7 +692,7 @@ function CountryPicker({ value, onChange, error, placeholder = 'Search and selec
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: -6, scale: 0.98 }}
             transition={{ duration: 0.12 }}
-            className="pop-sheet absolute left-0 right-0 top-full z-[999] mt-1.5 overflow-hidden rounded-xl border border-[var(--color-border)] bg-[var(--color-bg-surface)] shadow-xl">
+            className="pop-sheet absolute left-0 right-0 top-full z-[999] mt-1.5 overflow-hidden rounded-[20px] border-2 border-b-[5px] border-[var(--color-border)] bg-[var(--color-bg-surface)] shadow-lg">
             {/* Search */}
             <div className="border-b border-[var(--color-border)] p-2.5">
               <div className="flex items-center gap-2 rounded-lg border border-[var(--color-border)] bg-[var(--color-bg-muted)] px-2.5 py-1.5">
@@ -781,7 +700,7 @@ function CountryPicker({ value, onChange, error, placeholder = 'Search and selec
                 <input ref={searchRef} value={search} onChange={e => setSearch(e.target.value)}
                   placeholder="Search country…"
                   inputMode="search" enterKeyHint="search"
-                  className="flex-1 bg-transparent text-xs text-[var(--color-text-secondary)] outline-none placeholder:text-[var(--color-text-muted)]" />
+                  className="min-w-0 flex-1 border-0 !bg-transparent text-xs text-[var(--color-text-secondary)] outline-none placeholder:text-[var(--color-text-muted)]" />
                 {search && (
                   <button type="button" onClick={() => setSearch('')} aria-label="Clear search"
                     className="-mr-1 flex h-8 w-8 flex-shrink-0 items-center justify-center text-[var(--color-text-muted)] hover:text-[var(--color-text-secondary)]">
@@ -799,11 +718,11 @@ function CountryPicker({ value, onChange, error, placeholder = 'Search and selec
                     onClick={() => { onChange(c.name); setOpen(false); setSearch('') }}
                     className={cn(
                       'flex w-full items-center gap-2.5 px-3 py-2 text-left transition-colors',
-                      c.name === value ? 'bg-blue-50' : 'hover:bg-[var(--color-bg-muted)]'
+                      c.name === value ? 'bg-[var(--color-primary-light)]' : 'hover:bg-[var(--color-bg-muted)]'
                     )}>
                     <span style={{ fontSize: 17, lineHeight: 1, flexShrink: 0 }}>{c.flag}</span>
                     <span className="flex-1 text-sm text-[var(--color-text-secondary)]">{c.name}</span>
-                    {c.name === value && <Check size={13} className="flex-shrink-0 text-blue-600" />}
+                    {c.name === value && <Check size={13} className="flex-shrink-0 text-[var(--color-primary)]" />}
                   </button>
                 ))}
             </div>
@@ -815,68 +734,58 @@ function CountryPicker({ value, onChange, error, placeholder = 'Search and selec
 }
 
 /* ── FileDropzone ───────────────────────────────────── */
-function FileDropzone({ label, accept, file, onFile, onClear, hint, processing }: {
+function FileDropzone({ label, accept, file, onFile, onClear, hint, processing, error, preview }: {
   label: string; accept: string; file: File | null
   /* Async: the caller compresses an oversized image before validating size,
      which takes real time on a phone — FileDropzone doesn't await this
      itself, it just shows `processing` while the caller's own state says so. */
   onFile: (f: File) => void | Promise<void>; onClear: () => void; hint?: string
-  processing?: boolean
+  processing?: boolean; error?: string
+  /** A picture of the chosen file. */
+  preview?: string | null
 }) {
   const ref = useRef<HTMLInputElement>(null)
   const [dragging, setDragging] = useState(false)
-  if (processing) {
-    return (
-      <div className="flex flex-col gap-1.5">
-        <label className="text-[12.5px] font-semibold text-[var(--color-text-secondary)] tracking-wide">{label}</label>
-        <div className="flex flex-col items-center gap-2 rounded-xl border-2 border-dashed border-blue-200 bg-blue-50 px-4 py-5 text-center">
-          <Spinner size={18} />
-          <p className="text-xs font-semibold text-blue-600">Optimizing photo for upload…</p>
-        </div>
-      </div>
-    )
-  }
   return (
     <div className="flex flex-col gap-1.5">
-      <label className="text-[12.5px] font-semibold text-[var(--color-text-secondary)] tracking-wide">{label}</label>
-      {file ? (
-        <div className="flex items-center gap-2.5 rounded-xl border border-blue-200 bg-blue-50 px-3.5 py-2.5">
-          <div className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-lg bg-blue-100">
-            <FileText size={14} className="text-blue-600" />
-          </div>
-          <div className="min-w-0 flex-1">
-            <p className="truncate text-xs font-semibold text-[var(--color-text-primary)]">{file.name}</p>
-            <p className="text-[10px] text-[var(--color-text-muted)]">{(file.size / 1024).toFixed(0)} KB</p>
-          </div>
-          <button type="button" onClick={onClear} aria-label="Remove file"
-            className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-full text-[var(--color-text-muted)] transition-colors hover:bg-red-100 hover:text-red-500">
-            <X size={12} />
-          </button>
-        </div>
-      ) : (
-        <button type="button" onClick={() => ref.current?.click()}
+      <span className={labelText}>{label}</span>
+      <div className="relative">
+        <button type="button" disabled={processing} onClick={() => ref.current?.click()}
           onDragOver={e => { e.preventDefault(); setDragging(true) }}
           onDragLeave={() => setDragging(false)}
           onDrop={e => { e.preventDefault(); setDragging(false); const f = e.dataTransfer.files[0]; if (f) onFile(f) }}
           className={cn(
-            'flex flex-col items-center gap-2 rounded-xl border-2 border-dashed px-4 py-5 text-center transition-all',
-            dragging
-              ? 'border-blue-400 bg-blue-50'
-              : 'border-[var(--color-border)] bg-[var(--color-bg-muted)] hover:border-blue-300 hover:bg-[var(--color-hover)]/50'
+            'flex w-full items-center gap-3 rounded-[16px] border-2 p-3 text-left transition-colors',
+            file ? 'border-b-4 border-solid pr-14' : 'border-dashed',
+            error ? 'border-[var(--color-danger)]' : dragging ? 'border-[var(--color-primary)]' : 'border-[var(--color-border-strong)] hover:border-[var(--color-primary)]',
+            dragging ? 'bg-[var(--color-primary-light)]' : 'bg-[var(--color-bg-surface)]',
           )}>
-          <div className={cn(
-            'flex h-9 w-9 items-center justify-center rounded-full transition-colors',
-            dragging ? 'bg-blue-100' : 'bg-[var(--color-bg-muted)]'
-          )}>
-            <Upload size={16} className={dragging ? 'text-blue-600' : 'text-[var(--color-text-muted)]'} />
-          </div>
-          <div>
-            <p className="text-xs font-semibold text-[var(--color-text-secondary)]">
-              {dragging ? 'Drop to upload' : 'Click to upload or drag & drop'}
-            </p>
-            {hint && <p className="mt-0.5 text-[10px] text-[var(--color-text-muted)]">{hint}</p>}
-          </div>
+          <span className={cn('flex h-[52px] w-[52px] shrink-0 items-center justify-center overflow-hidden bg-[var(--color-primary-light)] text-[var(--color-primary)] rounded-xl')}>
+            {processing ? <Spinner size={22} />
+              /* eslint-disable-next-line @next/next/no-img-element -- a local preview (blob:) */
+              : preview ? <img src={preview} alt="" className="h-full w-full object-cover" />
+              : file ? <FileText size={24} /> : <CloudUpload size={26} />}
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="block truncate text-[15px] font-bold text-[var(--color-text-primary)]">
+              {processing ? 'Preparing…' : file ? file.name : dragging ? 'Drop it here' : 'Choose or drop a file'}
+            </span>
+            <span className="block text-xs font-medium text-[var(--color-text-muted)]">
+              {file && !processing ? `${Math.max(1, Math.round(file.size / 1024))} KB · Replace` : hint}
+            </span>
+          </span>
         </button>
+        {file && !processing && (
+          <button type="button" onClick={onClear} aria-label={`Remove ${label}`}
+            className="absolute right-2 top-1/2 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full text-[var(--color-text-muted)] transition-colors hover:bg-red-50 hover:text-red-500">
+            <X size={16} />
+          </button>
+        )}
+      </div>
+      {error && (
+        <p data-field-error className="ml-0.5 flex items-center gap-1 text-[13px] font-semibold text-[#DC2626]">
+          <AlertCircle size={13} strokeWidth={2.5} className="shrink-0" />{error}
+        </p>
       )}
       {/* value reset: after Clear, or after a refused file, choosing the SAME
           file again fires no change event unless the input forgets it — the
@@ -887,11 +796,46 @@ function FileDropzone({ label, accept, file, onFile, onClear, hint, processing }
   )
 }
 
+/** A titled card that groups a page's fields. */
+function Section({ icon: Icon, title, note, children }: { icon: LucideIcon; title: string; note?: string; children: React.ReactNode }) {
+  return (
+    <section className="card-lip flex flex-col gap-3.5 p-4 sm:p-5">
+      <div className="flex items-center gap-2.5">
+        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[10px] bg-[var(--color-primary-light)] text-[var(--color-primary)]"><Icon size={17} /></span>
+        <h2 className="flex-1 text-lg">{title}</h2>
+        {note && <span className="text-xs font-bold text-[var(--color-primary)]">{note}</span>}
+      </div>
+      {children}
+    </section>
+  )
+}
+
+/** One segment a page, filling as you go. */
+function Stepper({ page }: { page: number }) {
+  return (
+    <div role="progressbar" aria-valuemin={1} aria-valuemax={PAGES.length} aria-valuenow={page + 1} aria-label={`Page ${page + 1} of ${PAGES.length}`} className="flex flex-col gap-2.5">
+      <div className="flex gap-1">
+        {PAGES.map((p, i) => (
+          <div key={p.key} className="h-2 flex-1 overflow-hidden rounded bg-[var(--color-border)]">
+            <div className="h-full origin-left rounded bg-[var(--color-primary)] transition-transform duration-[420ms] ease-out" style={{ transform: `scaleX(${i <= page ? 1 : 0})` }} />
+          </div>
+        ))}
+      </div>
+      <div className="flex items-baseline justify-between">
+        <span className="text-xs font-bold uppercase tracking-[0.06em] text-[var(--color-primary)]">{PAGES[page].name}</span>
+        <span className="text-[13px] font-medium text-[var(--color-text-muted)]">{page + 1} of {PAGES.length}</span>
+      </div>
+    </div>
+  )
+}
+
 /* ── Main component ─────────────────────────────────── */
 export function RegisterForm({ onSwitch, lockFull = false }: { onSwitch: () => void; lockFull?: boolean }) {
-  const [step,          setStep]          = useState(0)
+  const [page,          setPage]          = useState(0)
+  const pg = PAGES[page].key
+  const topRef = useRef<HTMLDivElement>(null)
   const [data,          setData]          = useState<FormData>(INITIAL)
-  const [errors,        setErrors]        = useState<Partial<Record<keyof FormData, string>>>({})
+  const [errors,        setErrors]        = useState<FieldErrors>({})
   const [loading,       setLoading]       = useState(false)
   const [apiErr,        setApiErr]        = useState<string | null>(null)
   /* The code behind apiErr. EMAIL_TAKEN is the one whose remedy is not on
@@ -902,23 +846,18 @@ export function RegisterForm({ onSwitch, lockFull = false }: { onSwitch: () => v
   const [codeSentTo,  setCodeSentTo]  = useState('')
   const [codeSending, setCodeSending] = useState(false)
   const [codeNote,    setCodeNote]    = useState('')
-  const [avatarFile,    setAvatarFile]    = useState<File | null>(null)
-  const [avatarPreview, setAvatarPreview] = useState<string | null>(null)
-  const [avatarError,   setAvatarError]   = useState<string | null>(null)
-  const [avatarBusy,    setAvatarBusy]    = useState(false)
-  const [passportBusy,  setPassportBusy]  = useState(false)
-  const [idDocBusy,     setIdDocBusy]     = useState(false)
+  const [idBusy,        setIdBusy]        = useState(false)
+  const [idPreview,     setIdPreview]     = useState<string | null>(null)
   const [showTerms,     setShowTerms]     = useState(false)
   /* Which terms the dialog shows — kept after closing so the exit animation does not swap text. */
   const [termsVariant,  setTermsVariant]  = useState<'general' | 'cma'>('general')
   const openTerms = (v: 'general' | 'cma') => { setTermsVariant(v); setShowTerms(true) }
 
   /* Set by next()/submit() when validation refuses. The refused field can be a
-     screen-height above the button on a phone — the profile photo on step 1
-     most of all — and with nothing scrolling it into view the button simply
-     looked dead. The effect covers a refusal on the current step; the step
-     panel's onAnimationComplete covers a guard that also changed the step,
-     because the new step's fields do not exist until it has animated in. */
+     screen-height above the button on a phone, and with nothing scrolling it into view the button simply
+     looked dead. The effect covers a refusal on the current page; the page
+     panel's onAnimationComplete covers a guard that also changed the page,
+     because the new page's fields do not exist until it has animated in. */
   const scrollToErrorRef = useRef(false)
   const scrollToFirstError = () => {
     if (!scrollToErrorRef.current) return
@@ -927,7 +866,7 @@ export function RegisterForm({ onSwitch, lockFull = false }: { onSwitch: () => v
     scrollToErrorRef.current = false
     ;(el.parentElement ?? el).scrollIntoView({ block: 'center', behavior: 'smooth' })
   }
-  useEffect(scrollToFirstError, [errors, avatarError])
+  useEffect(scrollToFirstError, [errors])
 
   // ── Registration mode ────────────────────────────────
   const [mode, setMode] = useState<'express' | 'full'>(lockFull ? 'full' : 'express')
@@ -962,49 +901,28 @@ export function RegisterForm({ onSwitch, lockFull = false }: { onSwitch: () => v
   const wantsCma = data.programs.includes(CMA_PROGRAM_ID)
 
   /* ── Validation ────────────────────────────────────── */
-  function validateStep(s: number): boolean {
-    const errs: Partial<Record<keyof FormData, string>> = {}
-    let avatarErr = false
+  function pageErrors(at: number): FieldErrors {
+    const errs: FieldErrors = {}
+    const key = PAGES[at].key
 
-    if (s === 0) {
-      if (!avatarFile) { setAvatarError('Profile photo is required'); avatarErr = true }
-      else setAvatarError(null)
-
+    if (key === 'contact') {
       const name = data.name.trim()
-      if (!name) {
-        errs.name = 'Full name is required'
-      } else if (name.split(/\s+/).length < 2) {
-        errs.name = 'Enter your first and last name'
-      } else if (!/^[a-zA-Z\s\-'\.]+$/.test(name)) {
-        errs.name = 'Name must contain letters only'
-      }
+      if (!name) errs.name = 'Full name is required'
+      else if (name.split(/\s+/).length < 2) errs.name = 'Enter your first and last name'
+      else if (!/^[a-zA-Z\s\-'\.]+$/.test(name)) errs.name = 'Name must contain letters only'
 
-      if (!data.email.trim()) {
-        errs.email = 'Email is required'
-      } else if (!EMAIL_RE.test(data.email.trim())) {
-        errs.email = 'Enter a valid email address'
-      }
+      if (!data.email.trim()) errs.email = 'Email is required'
+      else if (!EMAIL_RE.test(data.email.trim())) errs.email = 'Enter a valid email address'
 
-      /* Real numbering-plan validation (libphonenumber-js), same check
-         RequestSection's enrollment form uses — PhoneInput always produces a
-         dial code + digits string, so unlike that form's free-text field
-         there's no "+" to add back, just real validity to confirm. A generic
-         5-13 digit length guess let through numbers that were the wrong
-         length for the selected country specifically. */
-      if (!data.phone) {
-        errs.phone = 'Phone number is required'
-      } else if (!isValidPhoneNumber(data.phone)) {
-        errs.phone = 'Enter a valid phone number for the selected country'
-      }
+      /* Real numbering-plan validation (libphonenumber-js): PhoneInput always
+         produces a dial code + digits string, and a length guess let through
+         numbers that were the wrong length for the selected country. */
+      if (!data.phone) errs.phone = 'Phone number is required'
+      else if (!isValidPhoneNumber(data.phone)) errs.phone = 'Enter a valid phone number for the selected country'
+    }
 
-      if (!data.emergencyContact) {
-        errs.emergencyContact = 'Emergency contact is required'
-      } else if (!isValidPhoneNumber(data.emergencyContact)) {
-        errs.emergencyContact = 'Enter a valid phone number for the selected country'
-      }
-
+    if (key === 'about') {
       if (!data.gender) errs.gender = 'Please select gender'
-
       if (!data.dateOfBirth) {
         errs.dateOfBirth = 'Date of birth is required'
       } else {
@@ -1016,182 +934,84 @@ export function RegisterForm({ onSwitch, lockFull = false }: { onSwitch: () => v
         else if (age < 10)        errs.dateOfBirth = 'You must be at least 10 years old'
         else if (age > 100)       errs.dateOfBirth = 'Enter a valid date of birth'
       }
-
-      const nat = data.nationality.trim()
-      if (!nat) {
-        errs.nationality = 'Nationality is required'
-      } else if (nat.length < 3) {
-        errs.nationality = 'Enter a valid nationality'
-      } else if (!/^[a-zA-Z\s\-]+$/.test(nat)) {
-        errs.nationality = 'Nationality should contain letters only'
-      }
-
-      if (!data.homeCountry) errs.homeCountry = 'Please select your home country'
-
-      if (!data.occupation.trim()) errs.occupation = 'Occupation is required'
-      else if (data.occupation.trim().length < 2) errs.occupation = 'Enter a valid occupation'
-
-      if (!data.idType) {
-        errs.idType = 'Please select your ID type'
-      } else if (!data.idNumber.trim()) {
-        errs.idNumber = 'ID number is required'
-      } else {
-        const num = data.idNumber.trim()
-        if (data.idType === 'Emirates ID') {
-          const digits = num.replace(/\D/g, '')
-          if (digits.length !== 15)       errs.idNumber = 'Emirates ID must be 15 digits (784-XXXX-XXXXXXX-X)'
-          else if (!digits.startsWith('784')) errs.idNumber = 'Emirates ID must start with 784'
-        } else if (data.idType === 'Passport') {
-          const clean = num.replace(/[^A-Z0-9]/gi, '')
-          if (clean.length < 6 || clean.length > 9) errs.idNumber = 'Passport number must be 6–9 alphanumeric characters'
-        } else if (data.idType === 'Aadhaar Card') {
-          const digits = num.replace(/\D/g, '')
-          if (digits.length !== 12) errs.idNumber = 'Aadhaar Card must be exactly 12 digits'
-        } else if (num.length < 4 || num.length > 40) {
-          errs.idNumber = 'ID number must be 4–40 characters'
-        }
-      }
+      if (!data.nationality) errs.nationality = 'Please select your nationality'
     }
 
-    if (s === 1) {
-      if (!data.countryAttendance) errs.countryAttendance = 'Please select country of attendance'
-      if (!data.villa.trim())       errs.villa             = 'Villa / Apartment is required'
-      if (!data.city.trim())        errs.city              = 'City is required'
-      if (!data.addressCountry)     errs.addressCountry    = 'Please select your country'
-      if (!data.passportFile)                              errs.passportFile = 'Passport copy is required'
-      else if (data.passportFile.size > MAX_FILE_BYTES)   errs.passportFile = 'Passport copy must not exceed 3 MB'
-      if (!data.idType)                                   errs.idType       = 'Please select your ID type first'
-      /* A student whose ID IS their passport has already uploaded it above.
-         ID_DOC_META['Passport'] is literally labelled "Passport Copy", so this
-         asked for the same page twice, both required, one right under the
-         other -- and the only way past the second box was to upload the same
-         file again or something arbitrary. */
-      else if (data.idType !== 'Passport' && !data.idDocFile)
-        errs.idDocFile = `${ID_DOC_META[data.idType]?.label ?? 'ID document'} is required`
-      else if (data.idDocFile && data.idDocFile.size > MAX_FILE_BYTES)
-        errs.idDocFile = `${ID_DOC_META[data.idType]?.label ?? 'ID document'} must not exceed 3 MB`
+    if (key === 'identity') {
+      if (!data.idType) errs.idType = 'Please select your ID'
+      if (!data.idFile) errs.idFile = 'Add a photo of your ID'
+      else if (data.idFile.size > MAX_FILE_BYTES) errs.idFile = 'The photo of your ID must not exceed 3 MB'
     }
 
-    if (s === 2) {
-      if (!data.experienceLevel)      errs.experienceLevel    = 'Please select experience level'
-      if (!data.preferredStartDate)   errs.preferredStartDate = 'Preferred start date is required'
-      else {
-        const d = new Date(data.preferredStartDate)
-        if (d < new Date()) errs.preferredStartDate = 'Start date must be in the future'
-      }
-      if (!data.hearAboutUs)          errs.hearAboutUs        = 'Please tell us how you heard about us'
-      if (data.programs.length === 0) errs.programs           = 'Please select at least one program'
+    if (key === 'learning') {
+      if (!data.learningMode) errs.learningMode = 'Please choose how you want to learn'
+      if (data.programs.length === 0) errs.programs = 'Please select at least one program'
     }
 
-    if (s === 3) {
-      if (!data.organizationSlug) errs.organizationSlug = 'Please select your preferred learning center'
-      if (!data.paymentMethod) errs.paymentMethod = 'Please select payment method'
+    if (key === 'finish') {
       /* No password (2026-10-23): the emailed code proves the address instead. */
-      if (!/^\d{6}$/.test(emailCode.trim())) errs.password = codeSentTo ? 'Enter the 6-digit code from your email' : 'Verify your email — tap "Send code"'
+      if (!/^\d{6}$/.test(emailCode.trim())) errs.emailCode = codeSentTo ? 'Enter the 6-digit code from your email' : 'Verify your email — tap “Send code”'
       if (!data.termsAccepted) errs.termsAccepted = 'You must accept the terms to continue'
     }
 
-    setErrors(errs)
-    return Object.keys(errs).length === 0 && !avatarErr
+    return errs
   }
+
+  const goTo = (p: number) => { setPage(p); topRef.current?.scrollIntoView({ block: 'start' }) }
 
   function next() {
-    if (validateStep(step)) setStep(s => s + 1)
-    else scrollToErrorRef.current = true
+    const errs = pageErrors(page)
+    setErrors(errs)
+    if (Object.keys(errs).length) { scrollToErrorRef.current = true; return }
+    setApiErr(null); setApiErrCode(null)
+    goTo(page + 1)
   }
-  function back() { setErrors({}); setStep(s => s - 1) }
+  function back() { setErrors({}); setApiErr(null); setApiErrCode(null); goTo(page - 1) }
 
-  /* ── Submit (unchanged) ─────────────────────────────── */
+  /* ── Submit ─────────────────────────────────────────── */
   async function submit() {
-    if (!validateStep(3)) { scrollToErrorRef.current = true; return }
-
-    // Hard guard — reject missing or oversized files before creating the account
-    if (!avatarFile) {
-      setAvatarError('Profile photo is required')
-      scrollToErrorRef.current = true; setStep(0); return
+    /* Every page again — something may have changed since it was passed — and
+       to the first with a problem. Nothing is uploaded before. */
+    for (let p = 0; p <= LAST_PAGE; p++) {
+      const errs = pageErrors(p)
+      if (Object.keys(errs).length) {
+        setErrors(errs); scrollToErrorRef.current = true
+        if (p !== page) setPage(p)
+        return
+      }
     }
-    if (avatarFile.size > MAX_FILE_BYTES) {
-      setAvatarError('Profile photo must not exceed 3 MB')
-      scrollToErrorRef.current = true; setStep(0); return
-    }
-    if (!data.passportFile) {
-      setErrors(e => ({ ...e, passportFile: 'Passport copy is required' }))
-      scrollToErrorRef.current = true; setStep(1); return
-    }
-    if (data.passportFile.size > MAX_FILE_BYTES) {
-      setErrors(e => ({ ...e, passportFile: 'Passport copy must not exceed 3 MB' }))
-      scrollToErrorRef.current = true; setStep(1); return
-    }
-    /* Same exemption as the step check. Without it this guard bounced the
-       student back to step 1 for a document the form had (correctly) stopped
-       asking them for -- and the box it pointed at was no longer on screen. */
-    if (data.idType !== 'Passport' && !data.idDocFile) {
-      setErrors(e => ({ ...e, idDocFile: `${ID_DOC_META[data.idType]?.label ?? 'ID document'} is required` }))
-      scrollToErrorRef.current = true; setStep(1); return
-    }
-    if (data.idDocFile && data.idDocFile.size > MAX_FILE_BYTES) {
-      setErrors(e => ({ ...e, idDocFile: `${ID_DOC_META[data.idType]?.label ?? 'ID document'} must not exceed 3 MB` }))
-      scrollToErrorRef.current = true; setStep(1); return
-    }
+    if (!data.idFile) return // refused above; says so to the type checker
 
     setLoading(true); setApiErr(null); setApiErrCode(null)
     try {
-      /* Documents go up BEFORE the account is created (M-05).
+      /* The ID goes up BEFORE the account is created (M-05): POST
+         /uploads/signup-doc needs no session, and the register payload carries
+         the reference, so a sign-up that returns no session (verification
+         first) still keeps the document. `kyc` is the private prefix, never
+         served directly. */
+      const idUrl = await uploadSignupDoc(data.idFile, 'kyc', 'photo of your ID')
 
-         They used to go up after, using the session /auth/register returns —
-         so turning on SIGNUP_REQUIRE_VERIFICATION, which returns no session,
-         would have made all three uploads and both profile patches 401 and
-         every full signup would have quietly lost its documents. Uploading
-         first and passing the references into the register payload removes
-         that dependency: registration is now a single request that needs no
-         session on either side of it.
-
-         POST /uploads/signup-doc is the unauthenticated counterpart of
-         /uploads/kyc — same file types, same magic-byte check, a tighter size
-         cap and its own hourly limit. `kind: 'photo'` selects the public
-         prefix for the avatar; anything else lands under the private `kyc/`
-         one, which is never served directly. */
-      const passportUrl = await uploadSignupDoc(data.passportFile, 'kyc', 'passport copy')
-      /* The passport IS the ID document for these students, so send it as
-         both rather than uploading the same bytes twice or leaving a required
-         field empty. */
-      const idDocUrl    = data.idType === 'Passport'
-        ? passportUrl
-        /* Non-null by the guard above: for every type EXCEPT Passport that
-           guard returns early when the file is missing. The type checker
-           cannot see across it, and the assertion is narrower than widening
-           uploadDoc to take a null it should never receive. */
-        : await uploadSignupDoc(data.idDocFile!, 'kyc', ID_DOC_META[data.idType]?.label ?? 'ID document')
-      const photoUrl    = await uploadSignupDoc(avatarFile,        'photo', 'profile photo')
-
-      /* The global axios timeout is 15s, which is right for the reads this
-         app makes and wrong for this one request. It is the last step of a
-         four-screen form, it runs on a connection that has just carried up
-         to three files, and losing it to the clock discards everything the
-         student typed. The server side is quick — one bcrypt and a couple of
-         writes, with the emails fired and not awaited — so a longer budget
-         costs nothing and only ever helps a slow link. */
+      /* Longer than the app's usual 15s: the last step of the form, on a
+         connection that has just carried a file up; losing it to the clock
+         discards everything the student typed. */
+      const country = countryOfPhone(data.phone)
       const reg = await api.post('/auth/register', {
         name:             data.name.trim(),
         email:            data.email.trim().toLowerCase(),
         emailCode:        emailCode.trim(),
-        organizationSlug: data.organizationSlug,
+        organizationSlug: country === 'India' ? 'bangalore' : 'dubai',
+        phoneCountry:     country,
         enrollmentApplication: {
-          passportUrl, idDocUrl, photoUrl,
-          phone: data.phone, emergencyContact: data.emergencyContact,
-          gender: data.gender, dateOfBirth: data.dateOfBirth,
-          nationality: data.nationality, homeCountry: data.homeCountry,
-          occupation: data.occupation, idType: data.idType, idNumber: data.idNumber,
-          countryAttendance: data.countryAttendance, villa: data.villa,
-          city: data.city, addressCountry: data.addressCountry,
-          experienceLevel: data.experienceLevel, preferredStartDate: data.preferredStartDate,
-          hearAboutUs: data.hearAboutUs, referralName: data.referralName || undefined,
-          programs: data.programs, paymentMethod: data.paymentMethod,
+          phone: data.phone, gender: data.gender, dateOfBirth: data.dateOfBirth,
+          nationality: data.nationality, idType: data.idType,
+          /* A passport is both documents, as the sales CRMs' sign-up has it. */
+          idDocUrl: idUrl, ...(data.idType === 'Passport' ? { passportUrl: idUrl } : {}),
+          learningMode: data.learningMode, programs: data.programs,
         },
       }, { timeout: 45_000 })
 
       /* Verification-first mode issues no session, and nothing after this point
-         needs one — the documents were stored above and travelled in with the
+         needs one — the ID was stored above and travelled in with the
          register payload, so both branches below are complete accounts. */
       if (reg.data?.data?.verificationRequired) {
         /* Keep where they were going (an /explore course's checkout) for after they sign in. */
@@ -1206,32 +1026,26 @@ export function RegisterForm({ onSwitch, lockFull = false }: { onSwitch: () => v
          the student to its box: choosing it again is the only fix. */
       if (err instanceof UnreadableFileError) {
         setApiErr(err.message); setApiErrCode(null); setLoading(false)
-        if (err.file === avatarFile) {
-          setAvatarFile(null); setAvatarPreview(null); setAvatarError('Please choose your profile photo again.')
-          scrollToErrorRef.current = true; setStep(0)
-        } else if (err.file === data.passportFile) {
-          set('passportFile', null); setErrors(e => ({ ...e, passportFile: 'Please choose your passport copy again.' }))
-          scrollToErrorRef.current = true; setStep(1)
-        } else if (err.file === data.idDocFile) {
-          set('idDocFile', null); setErrors(e => ({ ...e, idDocFile: 'Please choose this document again.' }))
-          scrollToErrorRef.current = true; setStep(1)
-        }
+        set('idFile', null); setIdPreview(null)
+        setErrors(e => ({ ...e, idFile: 'Please choose the photo of your ID again.' }))
+        scrollToErrorRef.current = true; setPage(pageAt('identity'))
         return
       }
       const response = (err as { response?: { status?: number; data?: { error?: { message?: string; code?: string; details?: unknown } } } })?.response
       const resp = response?.data?.error
       const code = resp?.code
       /* A 422 puts the refused fields in details[] and the generic
-         "Request validation failed" in message. Say which box, on which
-         screen: the student is on step 4 and the box is usually on step 1,
-         and with back() wiping field errors on every step change there is no
-         other way to tell them. */
+         "Request validation failed" in message. Say which box, and open the
+         page that asks for it: the student is on the last page and the box is
+         usually on an early one. */
+      const refused: number[] = []
       const named = [...new Set((Array.isArray(resp?.details) ? (resp.details as unknown[]) : [])
         .map(d => {
           const key  = String((d as { field?: unknown })?.field ?? '').replace(/^enrollmentApplication\./, '')
           const meta = REGISTER_FIELD_META[key]
           const why  = String((d as { message?: unknown })?.message ?? '').replace(/\.$/, '')
-          return meta ? `${meta.label} (step ${meta.step + 1})${why ? ` — ${why}` : ''}` : ''
+          if (meta) refused.push(pageAt(meta.page))
+          return meta ? `${meta.label}${why ? ` — ${why}` : ''}` : ''
         })
         .filter(Boolean))]
       /* An error the API SENT wins: it knows what was wrong. Only when there
@@ -1249,19 +1063,17 @@ export function RegisterForm({ onSwitch, lockFull = false }: { onSwitch: () => v
           ?? (response?.status ? describeStatus(response.status) : undefined)
           ?? (err instanceof Error ? err.message : undefined)
           ?? 'Registration failed. Please try again.'
-      /* EMAIL_TAKEN used to be the one code that did NOT set apiErr: it
-         jumped to step 3 and wrote the message under the email field. But
-         the email field is on step 0 and this button is on step 3, so the
-         message was written to a screen the student was not looking at —
-         and back() wipes errors on every step change, so it could never be
-         seen later either. What the student got was a short spinner and
-         then nothing, which is exactly what they reported. A student who
-         already has an account (an express one, typically) hit it on every
-         attempt. The banner below is the one surface that sits beside the
-         button on every step, so every API error goes there. */
+      /* The code is on this page: say it under its boxes. */
+      if (code === 'INVALID_CODE') {
+        setErrors({ emailCode: resp?.message ?? 'That code is not right.' }); setLoading(false)
+        scrollToErrorRef.current = true
+        return
+      }
+      /* Everything else goes beside the button, which is on screen on every page. */
       setApiErr(msg)
       setApiErrCode(code ?? null)
       setLoading(false)
+      if (refused.length) goTo(Math.min(...refused))
     }
   }
 
@@ -1338,7 +1150,7 @@ export function RegisterForm({ onSwitch, lockFull = false }: { onSwitch: () => v
 
   const sendEmailCode = async () => {
     const email = data.email.trim().toLowerCase()
-    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) { setCodeNote('Enter a valid email address first (step 1).'); return }
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) { setCodeNote('Enter a valid email address first (Contact).'); return }
     setCodeSending(true); setCodeNote('')
     try {
       await api.post('/auth/register/code', { email })
@@ -1350,444 +1162,175 @@ export function RegisterForm({ onSwitch, lockFull = false }: { onSwitch: () => v
   }
 
   /* ── Step content ───────────────────────────────────── */
-  function renderStep() {
-    if (step === 0) return (
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+  const pickId = async (f: File) => {
+    const fail = (text: string) => setErrors(e => ({ ...e, idFile: text }))
+    const problem = fileTypeProblem(f, DOC_TYPES, 'The photo of your ID')
+    if (problem) { fail(problem); return }
+    setErrors(e => ({ ...e, idFile: undefined }))
+    setIdBusy(true)
+    const compressed = await compressImageIfNeeded(f, MAX_FILE_BYTES)
+    setIdBusy(false)
+    if (compressed.size > MAX_FILE_BYTES) { fail('The photo of your ID must not exceed 3 MB'); return }
+    const held = await keepPicked(compressed)
+    if (!held) { fail(UNREADABLE_PICK); return }
+    set('idFile', held)
+    setIdPreview(held.type.startsWith('image/') ? URL.createObjectURL(held) : null)
+  }
 
-        {/* ── Profile photo ───────────────────────────── */}
-        <div className="sm:col-span-2 flex flex-col items-center gap-1.5 pb-2">
-          <label htmlFor="avatar-upload" className="group cursor-pointer">
-            <div className="relative h-20 w-20 overflow-hidden rounded-full border-2 border-dashed border-[var(--color-border-strong)] bg-[var(--color-bg-muted)] transition-colors group-hover:border-blue-400">
-              {avatarPreview
-                ? <img src={avatarPreview} alt="Profile" className="h-full w-full object-cover" />
-                : <div className="flex h-full w-full items-center justify-center">
-                    <Camera size={22} className="text-[var(--color-text-muted)] transition-colors group-hover:text-blue-400" />
-                  </div>
-              }
-              <div className="absolute inset-0 flex items-center justify-center rounded-full bg-black/30 opacity-0 transition-opacity group-hover:opacity-100">
-                <Camera size={15} className="text-white" />
-              </div>
-              {avatarBusy && (
-                <div className="absolute inset-0 flex items-center justify-center rounded-full bg-black/50">
-                  <Spinner size={18} />
-                </div>
-              )}
-            </div>
-          </label>
-          {avatarBusy && (
-            <p className="text-[11px] font-medium text-blue-500">Optimizing photo…</p>
-          )}
-          <input id="avatar-upload" type="file" accept="image/*" className="hidden"
-            onChange={async e => {
-              const f = e.target.files?.[0]
-              e.target.value = ''
-              if (!f) return
-              const problem = fileTypeProblem(f, PHOTO_TYPES, 'Profile photo')
-              if (problem) { setAvatarError(problem); return }
-              setAvatarError(null)
-              setAvatarBusy(true)
-              const compressed = await compressImageIfNeeded(f, AVATAR_MAX_BYTES, AVATAR_MAX_DIMENSION)
-              setAvatarBusy(false)
-              if (compressed.size > MAX_FILE_BYTES) {
-                setAvatarError('Profile photo must not exceed 3 MB')
-                return
-              }
-              const held = await keepPicked(compressed)
-              if (!held) { setAvatarError(UNREADABLE_PICK); return }
-              setAvatarFile(held)
-              setAvatarPreview(URL.createObjectURL(held))
-            }}
-          />
-          <p className="text-[11px] text-[var(--color-text-muted)]">Profile photo <span className="text-red-400">*</span> <span className="text-[var(--color-text-muted)]">(max 3 MB)</span></p>
-          {avatarError && (
-            <p data-field-error className="flex items-center gap-1 text-[11px] font-medium text-red-500">
-              <AlertCircle size={10} strokeWidth={2.5} />{avatarError}
-            </p>
-          )}
-        </div>
-
-        <Field label="Full Name *" error={errors.name}>
-          <div className="relative">
-            <User size={14} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-[var(--color-text-muted)]" />
-            <Input error={errors.name} value={data.name} placeholder="e.g. Ahmed Al Mansouri" maxLength={120}
-              autoComplete="name" enterKeyHint="next"
-              className="pl-9" onChange={e => set('name', e.target.value)} />
-          </div>
+  function renderPage() {
+    if (pg === 'contact') return (
+      <Section icon={User} title="Contact">
+        <Field label="Full name" error={errors.name}>
+          <Input error={errors.name} value={data.name} placeholder="e.g. Ahmed Al Mansouri" maxLength={120} aria-label="Full name"
+            autoComplete="name" enterKeyHint="next" onChange={e => set('name', e.target.value)} />
         </Field>
-
-        <Field label="Email Address *" error={errors.email}>
-          <div className="relative">
-            <Mail size={14} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-[var(--color-text-muted)]" />
-            <Input error={errors.email} value={data.email} type="email" placeholder="you@example.com"
-              autoComplete="email" inputMode="email" enterKeyHint="next"
-              className="pl-9" onChange={e => set('email', e.target.value)} />
-          </div>
+        <Field label="Email address" error={errors.email}>
+          <Input error={errors.email} value={data.email} type="email" placeholder="you@example.com" aria-label="Email address"
+            autoComplete="email" inputMode="email" enterKeyHint="next" onChange={e => set('email', e.target.value)} />
         </Field>
-
-        <Field label="Phone / WhatsApp *" error={errors.phone}>
+        <Field label="Phone / WhatsApp" error={errors.phone}>
           <PhoneInput value={data.phone} onChange={v => set('phone', v)} error={errors.phone} />
         </Field>
+      </Section>
+    )
 
-        <Field label="Emergency Contact *" error={errors.emergencyContact}>
-          <PhoneInput value={data.emergencyContact} onChange={v => set('emergencyContact', v)}
-            error={errors.emergencyContact} placeholder="Emergency number" />
+    if (pg === 'about') return (
+      <Section icon={IdCard} title="About you">
+        <Field label="Gender" error={errors.gender}>
+          <CustomSelect options={GENDER_OPTIONS} value={data.gender} onChange={v => set('gender', v)}
+            error={errors.gender} placeholder="Choose…" />
         </Field>
-
-        <Field label="Gender *" error={errors.gender}>
-          <CustomSelect
-            options={GENDER_OPTIONS}
-            value={data.gender}
-            onChange={v => set('gender', v)}
-            error={errors.gender}
-            placeholder="Select gender"
-          />
-        </Field>
-
-        <Field label="Date of Birth *" error={errors.dateOfBirth}>
-          <DatePicker
-            value={data.dateOfBirth}
-            onChange={v => set('dateOfBirth', v)}
-            error={errors.dateOfBirth}
+        <Field label="Date of birth" error={errors.dateOfBirth}>
+          <DatePicker value={data.dateOfBirth} onChange={v => set('dateOfBirth', v)} error={errors.dateOfBirth}
             max={new Date(new Date().setFullYear(new Date().getFullYear() - 10)).toISOString().split('T')[0]}
-            placeholder="Select date of birth"
-          />
+            placeholder="Choose…" />
         </Field>
-
-        <Field label="Nationality *" error={errors.nationality}>
-          <div className="relative">
-            <Globe size={14} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-[var(--color-text-muted)]" />
-            <Input error={errors.nationality} value={data.nationality} placeholder="e.g. Emirati" maxLength={80}
-              autoComplete="off" enterKeyHint="next"
-              className="pl-9"
-              onChange={e => set('nationality', e.target.value.replace(/[^a-zA-Z\s\-]/g, ''))} />
-          </div>
+        <Field label="Nationality" error={errors.nationality}>
+          <CountryPicker value={data.nationality} onChange={v => set('nationality', v)} error={errors.nationality} placeholder="Choose…" />
         </Field>
-
-        <Field label="Home Country *" error={errors.homeCountry}>
-          <CountryPicker value={data.homeCountry} onChange={v => set('homeCountry', v)}
-            error={errors.homeCountry} placeholder="Select home country…" />
-        </Field>
-
-        <Field label="Occupation *" error={errors.occupation}>
-          <div className="relative">
-            <Briefcase size={14} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-[var(--color-text-muted)]" />
-            <Input error={errors.occupation} value={data.occupation} placeholder="e.g. Business Owner" maxLength={120}
-              autoComplete="organization-title" enterKeyHint="next"
-              className="pl-9" onChange={e => set('occupation', e.target.value)} />
-          </div>
-        </Field>
-
-        <Field label="ID Type *" error={errors.idType}>
-          <CustomSelect
-            options={ID_TYPES.map(t => ({ value: t.value, label: t.label, icon: t.flag }))}
-            value={data.idType}
-            onChange={v => { set('idType', v); set('idNumber', '') }}
-            error={errors.idType}
-            placeholder="Select ID type…"
-            icon={CreditCard}
-          />
-        </Field>
-
-        {data.idType && (() => {
-          const cfg = ID_TYPES.find(t => t.value === data.idType)!
-          return (
-            <Field label={`${cfg.label} Number *`} error={errors.idNumber}>
-              <div className="space-y-1">
-                <Input
-                  error={errors.idNumber}
-                  value={data.idNumber}
-                  placeholder={cfg.placeholder}
-                  /* Emirates ID and Aadhaar are pure digit entry — the numeric
-                     keypad matters here far more than on a free-text field,
-                     since these are the two longest strings (15 and 12
-                     digits) anyone types on this whole form. Passport/Other
-                     allow letters, so they keep the full keyboard. */
-                  inputMode={data.idType === 'Emirates ID' || data.idType === 'Aadhaar Card' ? 'numeric' : 'text'}
-                  autoComplete="off" enterKeyHint="done"
-                  onChange={e => set('idNumber', formatIdNumber(e.target.value, data.idType))}
-                />
-                <p className="pl-0.5 text-[11px] text-[var(--color-text-muted)]">{cfg.hint}</p>
-              </div>
-            </Field>
-          )
-        })()}
-      </div>
+      </Section>
     )
 
-    if (step === 1) return (
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-        <div className="sm:col-span-2">
-          <Field label="Country of Attendance *" error={errors.countryAttendance}>
-            <CountryPicker value={data.countryAttendance} onChange={v => set('countryAttendance', v)}
-              error={errors.countryAttendance} placeholder="Which country will you attend from?" />
-          </Field>
-        </div>
-
-        <Field label="Villa / Apartment *" error={errors.villa}>
-          <div className="relative">
-            <MapPin size={14} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-[var(--color-text-muted)]" />
-            <Input error={errors.villa} value={data.villa} placeholder="Villa 12, Al Barsha" maxLength={120}
-              autoComplete="address-line1" enterKeyHint="next"
-              className="pl-9" onChange={e => set('villa', e.target.value)} />
-          </div>
+    if (pg === 'identity') return (
+      <Section icon={ShieldCheck} title="Your ID">
+        <Field label="Which ID will you use?" error={errors.idType}>
+          <CustomSelect options={ID_TYPES} value={data.idType} onChange={v => set('idType', v)}
+            error={errors.idType} placeholder="Choose…" icon={CreditCard} />
         </Field>
-
-        <Field label="City / Town *" error={errors.city}>
-          <div className="relative">
-            <MapPin size={14} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-[var(--color-text-muted)]" />
-            <Input error={errors.city} value={data.city} placeholder="Dubai" maxLength={80}
-              autoComplete="address-level2" enterKeyHint="next"
-              className="pl-9" onChange={e => set('city', e.target.value)} />
-          </div>
-        </Field>
-
-        <div className="sm:col-span-2">
-          <Field label="Country *" error={errors.addressCountry}>
-            <CountryPicker value={data.addressCountry} onChange={v => set('addressCountry', v)}
-              error={errors.addressCountry} placeholder="Select country…" />
-          </Field>
-        </div>
-
-        <div className="sm:col-span-2 flex flex-col gap-4">
-          {/* Passport upload — always required */}
-          <div>
-            <FileDropzone
-              label="Passport Copy * (PDF, JPG, PNG)"
-              accept=".pdf,.jpg,.jpeg,.png,.webp"
-              file={data.passportFile}
-              processing={passportBusy}
-              onFile={async f => {
-                const problem = fileTypeProblem(f, DOC_TYPES, 'Passport copy')
-                if (problem) { setErrors(e => ({ ...e, passportFile: problem })); return }
-                setErrors(e => ({ ...e, passportFile: undefined }))
-                setPassportBusy(true)
-                const compressed = await compressImageIfNeeded(f, MAX_FILE_BYTES)
-                setPassportBusy(false)
-                if (compressed.size > MAX_FILE_BYTES) {
-                  setErrors(e => ({ ...e, passportFile: 'Passport copy must not exceed 3 MB' }))
-                  return
-                }
-                const held = await keepPicked(compressed)
-                if (!held) { setErrors(e => ({ ...e, passportFile: UNREADABLE_PICK })); return }
-                set('passportFile', held)
-              }}
-              onClear={() => set('passportFile', null)}
-              hint="Clear scan or photo of your passport identity page (max 3 MB)"
-            />
-            {errors.passportFile && (
-              <p data-field-error className="flex items-center gap-1 text-[11px] font-medium text-red-500 mt-1">
-                <AlertCircle size={10} strokeWidth={2.5} />{errors.passportFile}
-              </p>
-            )}
-          </div>
-
-          {/* Selected ID document upload — label depends on idType.
-              Skipped when that type is Passport: it is the file above. */}
-          {data.idType === 'Passport' ? (
-            <p className="text-[11px]" style={{ color: 'rgba(255,255,255,0.45)' }}>
-              You chose Passport as your ID, so the copy above is the only
-              document we need.
-            </p>
-          ) : (() => {
-            const docMeta = ID_DOC_META[data.idType] ?? { label: 'ID Document Copy', hint: 'Clear scan or photo of your government-issued ID (max 10 MB)' }
-            return (
-              <div>
-                <FileDropzone
-                  label={`${docMeta.label} * (PDF, JPG, PNG)`}
-                  accept=".pdf,.jpg,.jpeg,.png,.webp"
-                  file={data.idDocFile}
-                  processing={idDocBusy}
-                  onFile={async f => {
-                    const problem = fileTypeProblem(f, DOC_TYPES, docMeta.label)
-                    if (problem) { setErrors(e => ({ ...e, idDocFile: problem })); return }
-                    setErrors(e => ({ ...e, idDocFile: undefined }))
-                    setIdDocBusy(true)
-                    const compressed = await compressImageIfNeeded(f, MAX_FILE_BYTES)
-                    setIdDocBusy(false)
-                    if (compressed.size > MAX_FILE_BYTES) {
-                      setErrors(e => ({ ...e, idDocFile: `${docMeta.label} must not exceed 3 MB` }))
-                      return
-                    }
-                    const held = await keepPicked(compressed)
-                    if (!held) { setErrors(e => ({ ...e, idDocFile: UNREADABLE_PICK })); return }
-                    set('idDocFile', held)
-                  }}
-                  onClear={() => set('idDocFile', null)}
-                  hint={docMeta.hint}
-                />
-                {errors.idDocFile && (
-                  <p data-field-error className="flex items-center gap-1 text-[11px] font-medium text-red-500 mt-1">
-                    <AlertCircle size={10} strokeWidth={2.5} />{errors.idDocFile}
-                  </p>
-                )}
-              </div>
-            )
-          })()}
-        </div>
-
-      </div>
+        <FileDropzone label="Photo of your ID" accept=".pdf,.jpg,.jpeg,.png,.webp" file={data.idFile} preview={idPreview} processing={idBusy}
+          error={errors.idFile} hint="The side with your photo, clear and in full (JPG, PNG or PDF, max 3 MB)"
+          onFile={pickId} onClear={() => { set('idFile', null); setIdPreview(null) }} />
+      </Section>
     )
 
-    if (step === 2) return (
+    if (pg === 'learning') return (
       <div className="flex flex-col gap-4">
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <Field label="Experience Level *" error={errors.experienceLevel}>
-            <CustomSelect
-              options={EXPERIENCE_OPTIONS}
-              value={data.experienceLevel}
-              onChange={v => set('experienceLevel', v)}
-              error={errors.experienceLevel}
-              placeholder="Select level"
-            />
-          </Field>
-
-          <Field label="Preferred Start Date *" error={errors.preferredStartDate}>
-            <DatePicker
-              value={data.preferredStartDate}
-              onChange={v => set('preferredStartDate', v)}
-              error={errors.preferredStartDate}
-              min={new Date().toISOString().split('T')[0]}
-              placeholder="Select start date"
-            />
-          </Field>
-
-          <Field label="How did you hear about us? *" error={errors.hearAboutUs}>
-            <CustomSelect
-              options={HEAR_OPTIONS}
-              value={data.hearAboutUs}
-              onChange={v => set('hearAboutUs', v)}
-              error={errors.hearAboutUs}
-              placeholder="Select source"
-            />
-          </Field>
-
-          {data.hearAboutUs === 'Friend / Referral' && (
-            <Field label="Who referred you?">
-              <Input value={data.referralName} placeholder="Referral name" maxLength={120}
-                onChange={e => set('referralName', e.target.value)} />
-            </Field>
-          )}
-        </div>
-
-        <Field label="Select Programs & Courses *" error={errors.programs}>
-          <div className="rounded-xl border border-[var(--color-border)] bg-[var(--color-bg-muted)] p-4">
-            <div className="flex flex-col gap-4">
-              {PROGRAM_GROUPS.map(group => (
-                <div key={group}>
-                  <p className="mb-2 text-[10px] font-bold uppercase tracking-widest text-[var(--color-text-muted)]">{group}</p>
-                  <div className="flex flex-wrap gap-2">
-                    {PROGRAMS.filter(p => p.group === group).map(p => {
-                      const active = data.programs.includes(p.id)
-                      return (
-                        <button key={p.id} type="button"
-                          onClick={() => set('programs', active ? data.programs.filter(x => x !== p.id) : [...data.programs, p.id])}
-                          className={cn(
-                            'flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-all',
-                            active
-                              ? 'bg-blue-600 text-white shadow-sm shadow-blue-200'
-                              : 'border border-[var(--color-border)] bg-[var(--color-bg-surface)] text-[var(--color-text-secondary)] hover:border-blue-300 hover:text-blue-600'
-                          )}>
-                          {active && <Check size={10} strokeWidth={3} />}
-                          {p.label}
-                        </button>
-                      )
-                    })}
-                  </div>
-                </div>
-              ))}
-            </div>
+      <Section icon={GraduationCap} title="How you want to learn">
+        <Field label="Preferred learning mode" error={errors.learningMode}>
+          <div className="flex flex-wrap gap-2">
+            {LEARNING_MODES.map(m => (
+              <button key={m} type="button" aria-pressed={data.learningMode === m} className="chip-lip" onClick={() => set('learningMode', m)}>{m}</button>
+            ))}
           </div>
         </Field>
+      </Section>
+      <Section icon={Sparkles} title="Programs" note={data.programs.length ? `${data.programs.length} chosen` : undefined}>
+        <Field label="Choose one or more" error={errors.programs}>
+          <div className="flex flex-col gap-3">
+            {PROGRAM_GROUPS.map(group => (
+              <div key={group} className="flex flex-col gap-1.5">
+                <p className="text-xs font-bold uppercase tracking-[0.04em] text-[var(--color-text-muted)]">{group}</p>
+                <div className="flex flex-wrap gap-2">
+                  {PROGRAMS.filter(p => p.group === group).map(p => {
+                    const active = data.programs.includes(p.id)
+                    return (
+                      <button key={p.id} type="button" aria-pressed={active} className="chip-lip text-left"
+                        onClick={() => set('programs', active ? data.programs.filter(x => x !== p.id) : [...data.programs, p.id])}>
+                        {p.label}
+                      </button>
+                    )
+                  })}
+                </div>
+              </div>
+            ))}
+          </div>
+        </Field>
+      </Section>
       </div>
     )
 
+    /* finish */
+    const email = data.email.trim()
+    const sent = !!codeSentTo && codeSentTo === email.toLowerCase()
+    const review: [string, string, PageKey][] = [
+      ['Full name', data.name, 'contact'], ['Email address', email, 'contact'], ['Phone / WhatsApp', data.phone, 'contact'],
+      ['Gender', data.gender, 'about'],
+      ['Date of birth', data.dateOfBirth && new Date(`${data.dateOfBirth}T00:00:00Z`).toLocaleDateString('en-GB', { timeZone: 'UTC', day: 'numeric', month: 'long', year: 'numeric' }), 'about'],
+      ['Nationality', data.nationality, 'about'], ['ID', data.idType, 'identity'],
+      ['Learning mode', data.learningMode, 'learning'], ['Programs', data.programs.map(programLabel).join(', '), 'learning'],
+    ]
     return (
       <div className="flex flex-col gap-4">
-        <Field label="Preferred Learning Center *" error={errors.organizationSlug}>
-          <CustomSelect
-            options={[
-              { value: 'dubai',     label: 'Dubai, UAE' },
-              { value: 'bangalore', label: 'Bangalore, India' },
-            ]}
-            value={data.organizationSlug}
-            onChange={v => set('organizationSlug', v)}
-            error={errors.organizationSlug}
-            placeholder="Select your preferred learning center…"
-            icon={Building2}
-          />
-        </Field>
-
-        <Field label="Payment Method *" error={errors.paymentMethod}>
-          <CustomSelect
-            options={PAYMENT_OPTIONS}
-            value={data.paymentMethod}
-            onChange={v => set('paymentMethod', v)}
-            error={errors.paymentMethod}
-            placeholder="Select payment method"
-            icon={CreditCard}
-          />
-        </Field>
-
-        {/* Verify the email (2026-10-23) — sign-up has no password: a 6-digit code proves the address. With an
-            account already on it, the verified code updates that account instead of "email already exists". */}
-        <Field label="Verify your email *" error={errors.password}>
-          <div className="space-y-2.5 rounded-xl border border-[var(--color-border)] bg-[var(--color-bg-muted)] p-3.5">
-            <p className="text-xs leading-relaxed text-[var(--color-text-secondary)]">
-              {codeSentTo === data.email.trim().toLowerCase()
-                ? <>We sent a 6-digit code to <strong className="text-[var(--color-text-primary)]">{codeSentTo}</strong>. It expires in 10 minutes.</>
-                : <>We&apos;ll email a 6-digit code to <strong className="text-[var(--color-text-primary)]">{data.email.trim() || 'your email'}</strong> to confirm it&apos;s yours. No password needed — you&apos;ll always sign in with a code.</>}
-            </p>
-            <div className="flex gap-2">
-              <input
-                value={emailCode} inputMode="numeric" autoComplete="one-time-code" maxLength={6}
-                placeholder="6-digit code"
-                onChange={e => { setEmailCode(e.target.value.replace(/\D/g, '').slice(0, 6)); setErrors(p => ({ ...p, password: undefined })) }}
-                className={cn(errors.password ? inputErr : inputBase, 'min-w-0 flex-1 text-center font-mono text-base tracking-[0.3em]')}
-              />
-              <button type="button" onClick={() => void sendEmailCode()} disabled={codeSending || !data.email.trim()}
-                className="shrink-0 rounded-xl px-4 text-sm font-semibold text-white transition-opacity disabled:opacity-50"
-                style={{ background: 'var(--color-primary)' }}>
-                {codeSending ? 'Sending…' : codeSentTo === data.email.trim().toLowerCase() ? 'Resend' : 'Send code'}
+        <Section icon={CheckCheck} title="Check your details">
+          <div className="flex flex-col">
+            {review.map(([label, value, at]) => (
+              <button key={label} type="button" onClick={() => { setErrors({}); goTo(pageAt(at)) }}
+                className="flex min-h-[44px] items-center gap-2.5 py-1.5 text-left transition-opacity hover:opacity-80">
+                <span className="min-w-0 flex-1">
+                  <span className="block text-xs font-medium text-[var(--color-text-muted)]">{label}</span>
+                  <span className="line-clamp-2 break-words text-[15px] font-semibold text-[var(--color-text-primary)]">{value || '—'}</span>
+                </span>
+                <span className="text-sm font-bold text-[var(--color-primary)]">Edit</span>
               </button>
-            </div>
-            {codeNote && <p className="text-xs text-[var(--color-text-muted)]">{codeNote}</p>}
+            ))}
           </div>
-        </Field>
+        </Section>
 
-        <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-[var(--color-border)] bg-[var(--color-bg-muted)] p-3.5 hover:border-blue-200 hover:bg-[var(--color-hover)]/40 transition-all">
-          <input type="checkbox" checked={data.termsAccepted}
-            onChange={e => set('termsAccepted', e.target.checked)}
-            className="mt-0.5 h-4 w-4 flex-shrink-0 cursor-pointer rounded accent-blue-600" />
-          <span className="text-xs leading-relaxed text-[var(--color-text-secondary)]">
-            I agree to Delta Institutions&apos;{' '}
-            <button
-              type="button"
-              onClick={e => { e.preventDefault(); openTerms('general') }}
-              className="font-semibold transition-colors hover:opacity-80"
-              style={{ color: 'var(--color-primary)' }}
-            >
-              Terms &amp; Conditions
-            </button>
-            {wantsCma && <>
-              , the Delta Commerce Academy{' '}
-              <button
-                type="button"
-                onClick={e => { e.preventDefault(); openTerms('cma') }}
-                className="font-semibold transition-colors hover:opacity-80"
-                style={{ color: 'var(--color-primary)' }}
-              >
-                CMA (US) Terms &amp; Conditions
+        <Section icon={KeyRound} title="Finish up">
+          {/* Verify the email (2026-10-23) — sign-up has no password: a 6-digit code proves the address. With an
+              account already on it, the verified code updates that account instead of "email already exists". */}
+          <Field label="Verify your email" error={errors.emailCode}>
+            <div className={cn('flex flex-col gap-3 rounded-[20px] border-2 p-3.5', errors.emailCode ? 'border-[var(--color-danger)]' : 'border-[var(--color-border)]')}>
+              <p className="break-words text-[13px] font-medium leading-5 text-[var(--color-text-secondary)]">
+                {sent
+                  ? <>We sent a code to <strong className="text-[var(--color-text-primary)]">{codeSentTo}</strong>. It works for 10 minutes.</>
+                  : <>We will email a 6-digit code to <strong className="text-[var(--color-text-primary)]">{email || 'your email'}</strong>. Enter it here to finish.</>}
+              </p>
+              {sent && <CodeBoxes label="6-digit code" value={emailCode} invalid={!!errors.emailCode}
+                onChange={e => { setEmailCode(e.target.value.replace(/\D/g, '').slice(0, 6)); setErrors(p => ({ ...p, emailCode: undefined })) }} />}
+              <BigButton tone={sent ? 'secondary' : 'primary'} loading={codeSending} disabled={!email} onClick={() => void sendEmailCode()}>
+                {sent ? 'Send a new code' : 'Send code'}
+              </BigButton>
+              {codeNote && <p role="status" className="text-[13px] font-medium text-[var(--color-text-secondary)]">{codeNote}</p>}
+              <p className="text-xs font-medium text-[var(--color-text-muted)]">You sign in with a code emailed to you each time — there is no password to remember.</p>
+            </div>
+          </Field>
+
+          <label className="flex cursor-pointer items-start gap-3">
+            <input type="checkbox" checked={data.termsAccepted}
+              onChange={e => set('termsAccepted', e.target.checked)}
+              className={cn('mt-0.5 h-6 w-6 flex-shrink-0 cursor-pointer rounded-md border-2 text-[#0057b8]', errors.termsAccepted ? 'border-[var(--color-danger)]' : 'border-[var(--color-primary)]')} />
+            <span className="text-sm font-medium leading-5 text-[var(--color-text-secondary)]">
+              I agree to Delta Institutions&apos;{' '}
+              <button type="button" onClick={e => { e.preventDefault(); openTerms('general') }} className="font-bold text-[var(--color-primary)] hover:opacity-80">
+                Terms &amp; Conditions
               </button>
-            </>}
-            , Privacy Policy, and KHDA training regulations.
-            I confirm the information provided is accurate and complete.
-          </span>
-        </label>
-        {errors.termsAccepted && (
-          <p data-field-error className="flex items-center gap-1 text-[11px] font-medium text-red-500">
-            <AlertCircle size={10} strokeWidth={2.5} />{errors.termsAccepted}
-          </p>
-        )}
+              {wantsCma && <>
+                , the Delta Commerce Academy{' '}
+                <button type="button" onClick={e => { e.preventDefault(); openTerms('cma') }} className="font-bold text-[var(--color-primary)] hover:opacity-80">
+                  CMA (US) Terms &amp; Conditions
+                </button>
+              </>}
+              , Privacy Policy, and KHDA training regulations.
+              I confirm the information provided is accurate and complete.
+            </span>
+          </label>
+          {errors.termsAccepted && (
+            <p data-field-error className="ml-0.5 flex items-center gap-1 text-[13px] font-semibold text-[#DC2626]">
+              <AlertCircle size={13} strokeWidth={2.5} />{errors.termsAccepted}
+            </p>
+          )}
+        </Section>
       </div>
     )
   }
@@ -1796,21 +1339,10 @@ export function RegisterForm({ onSwitch, lockFull = false }: { onSwitch: () => v
   const expressStrength = getStrength(expressData.password)
 
   return (
-    <div className="flex flex-col gap-5">
+    <div ref={topRef} className="flex flex-1 scroll-mt-6 flex-col gap-4">
 
-      {/* ── Mode tab switcher ─────────────────────────── */}
-      {lockFull ? (
-        /* Reached via /register?flow=full. The Express tab is not rendered, so
-           nothing on this page can select it: the setMode('express') below is
-           the only such control, and it is inside the branch that is skipped.
-           A static header keeps the form's identity where the switcher was. */
-        <div className="flex rounded-2xl border border-[var(--color-border)] bg-[var(--color-bg-muted)] p-1">
-          <div className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-[var(--color-bg-surface)] py-2.5 text-sm font-semibold text-[var(--color-text-primary)] shadow-sm">
-            <FileText size={14} className="shrink-0 text-blue-600" />
-            <span className="whitespace-nowrap">Full Registration</span>
-          </div>
-        </div>
-      ) : (
+      {/* ── Mode tab switcher — not shown with lockFull, so nothing can select Express ── */}
+      {!lockFull && (
       <div className="flex gap-1.5 rounded-2xl border border-[var(--color-border)] bg-[var(--color-bg-muted)] p-1">
         <button
           type="button"
@@ -1821,7 +1353,7 @@ export function RegisterForm({ onSwitch, lockFull = false }: { onSwitch: () => v
               ? 'bg-[var(--color-bg-surface)] text-[var(--color-text-primary)] shadow-sm'
               : 'text-[var(--color-text-muted)] hover:text-[var(--color-text-secondary)]'
           )}>
-          <Zap size={14} className={cn('shrink-0', mode === 'express' ? 'text-blue-600' : 'text-[var(--color-text-muted)]')} />
+          <Zap size={14} className={cn('shrink-0', mode === 'express' ? 'text-[var(--color-primary)]' : 'text-[var(--color-text-muted)]')} />
           {/* The label is the one thing here that must never wrap: with the
               badge alongside it, "Express Account" would otherwise break
               across two lines and make this tab taller than its neighbour. */}
@@ -1848,7 +1380,7 @@ export function RegisterForm({ onSwitch, lockFull = false }: { onSwitch: () => v
               ? 'bg-[var(--color-bg-surface)] text-[var(--color-text-primary)] shadow-sm'
               : 'text-[var(--color-text-muted)] hover:text-[var(--color-text-secondary)]'
           )}>
-          <FileText size={14} className={cn('shrink-0', mode === 'full' ? 'text-blue-600' : 'text-[var(--color-text-muted)]')} />
+          <FileText size={14} className={cn('shrink-0', mode === 'full' ? 'text-[var(--color-primary)]' : 'text-[var(--color-text-muted)]')} />
           <span className="whitespace-nowrap">Full Registration</span>
         </button>
       </div>
@@ -1986,122 +1518,49 @@ export function RegisterForm({ onSwitch, lockFull = false }: { onSwitch: () => v
 
         {/* ── Full Registration form ───────────────────── */}
         {mode === 'full' && (
-          <motion.div key="full-form"
-            initial={{ opacity: 0, x: 16 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -16 }}
-            transition={{ duration: 0.18, ease: 'easeOut' }}
-            className="flex flex-col gap-5">
+          <motion.div key="full-form" exit={{ opacity: 0 }} className="flex flex-1 flex-col gap-4">
+            <h1 className="text-[28px] leading-[34px]">Create your account</h1>
+            <Stepper page={page} />
 
-            {/* Step indicator */}
-            <div className="flex items-start">
-              {STEP_LABELS.map((label, i) => (
-                <div key={i} className={cn('flex items-center', i < STEP_LABELS.length - 1 && 'flex-1')}>
-                  <div className="flex flex-col items-center gap-1.5">
-                    <motion.div
-                      animate={{
-                        background: i < step  ? '#0057b8' : i === step ? '#0057b8' : '#F1F3F8',
-                        boxShadow:  i === step ? '0 0 0 4px rgba(0,87,184,0.12)' : 'none',
-                      }}
-                      transition={{ duration: 0.2 }}
-                      className="flex h-8 w-8 items-center justify-center rounded-full text-xs font-bold"
-                      style={{ color: i <= step ? '#fff' : 'var(--color-text-muted)' }}>
-                      {i < step
-                        ? <Check size={14} strokeWidth={3} />
-                        : <span>{i + 1}</span>}
-                    </motion.div>
-                    <span className={cn(
-                      'hidden text-[10px] font-semibold whitespace-nowrap sm:block transition-colors duration-200',
-                      i === step ? 'text-blue-600' : i < step ? 'text-[var(--color-text-muted)]' : 'text-[var(--color-text-muted)]'
-                    )}>{label}</span>
-                  </div>
-                  {i < STEP_LABELS.length - 1 && (
-                    <div className="mx-2 mb-5 flex-1">
-                      <div className="h-[2px] w-full rounded-full overflow-hidden bg-[var(--color-bg-muted)]">
-                        <motion.div
-                          animate={{ width: i < step ? '100%' : '0%' }}
-                          transition={{ duration: 0.3 }}
-                          className="h-full rounded-full bg-blue-600" />
-                      </div>
-                    </div>
-                  )}
-                </div>
-              ))}
-            </div>
-
-            {/* Step header */}
-            <div>
-              <h2 className="text-base font-bold text-[var(--color-text-primary)]">Step {step + 1}: {STEP_LABELS[step]}</h2>
-              <p className="text-sm text-[var(--color-text-muted)]">
-                {step === 0 && 'Tell us about yourself'}
-                {step === 1 && 'Your address and documents'}
-                {step === 2 && 'Choose your programs'}
-                {step === 3 && 'Create your account'}
-              </p>
-            </div>
-
-            {/* Fields */}
             <AnimatePresence mode="wait">
-              <motion.div key={step}
-                initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -20 }}
-                transition={{ duration: 0.18, ease: 'easeOut' }}
+              <motion.div key={page}
+                initial={{ opacity: 0, x: 28 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -20 }}
+                transition={{ duration: 0.2, ease: 'easeOut' }}
                 onAnimationComplete={scrollToFirstError}>
-                {renderStep()}
+                {renderPage()}
               </motion.div>
             </AnimatePresence>
 
-            {/* API error */}
-            <AnimatePresence>
-              {apiErr && (
-                <motion.div
-                  initial={{ opacity: 0, y: -8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }}
-                  className="flex items-center gap-2.5 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-600">
-                  <AlertCircle size={15} className="flex-shrink-0" />
-                  <span className="min-w-0 flex-1">{apiErr}</span>
-                  {/* "Please sign in" with nowhere to do it is a dead end on a
-                      four-screen form. onSwitch is the same Sign in the top bar
-                      and the footer link use. */}
-                  {apiErrCode === 'EMAIL_TAKEN' && (
-                    <button type="button" onClick={onSwitch}
-                      className="shrink-0 rounded-lg border border-red-300 bg-white px-3 py-1.5 text-xs font-semibold text-red-700 transition-colors hover:bg-red-100">
-                      Sign in
-                    </button>
-                  )}
-                </motion.div>
-              )}
-            </AnimatePresence>
+            {page === 0 && (
+              <button type="button" onClick={onSwitch} className="min-h-[44px] self-center px-4 text-[15px] font-bold text-[var(--color-primary)]">
+                Already have an account? Sign in
+              </button>
+            )}
 
-            {/* Navigation */}
-            <div className="flex items-center gap-2 pt-1">
-              {step > 0 && (
-                <button type="button" onClick={back}
-                  className="flex items-center gap-1.5 rounded-xl border border-[var(--color-border)] bg-[var(--color-bg-surface)] px-4 py-2.5 text-sm font-semibold text-[var(--color-text-secondary)] transition-all hover:border-[var(--color-border-strong)] hover:bg-[var(--color-bg-muted)]">
-                  <ChevronLeft size={15} /> Back
-                </button>
+            {/* Back / Continue stay in reach however long the page is. */}
+            <div className="sticky bottom-0 z-20 -mx-5 mt-auto space-y-3 border-t-2 border-[var(--color-border)] bg-[var(--color-bg-page)] px-5 pb-[calc(16px+env(safe-area-inset-bottom,0px))] pt-3 sm:mx-0 sm:px-0">
+              {/* API error. "Please sign in" with nowhere to do it is a dead end, so EMAIL_TAKEN carries the way there. */}
+            {apiErr && (
+              <Notice action={apiErrCode === 'EMAIL_TAKEN' && (
+                <button type="button" onClick={onSwitch}
+                  className="shrink-0 rounded-xl border-2 border-b-4 border-[#EF444433] bg-white px-3 py-1.5 text-[13px] font-bold">Sign in</button>
+              )}>{apiErr}</Notice>
+            )}
+              <div className="flex gap-3">
+              {page > 0 && (
+                <BigButton tone="secondary" className="flex-1 px-3" disabled={loading} onClick={back}>
+                  <ChevronLeft size={18} />Back
+                </BigButton>
               )}
-              {step < 3 ? (
-                <button type="button" onClick={next} disabled={avatarBusy || passportBusy || idDocBusy}
-                  className="ml-auto flex items-center gap-1.5 rounded-xl px-5 py-2.5 text-sm font-bold text-white transition-all hover:opacity-90 active:scale-[0.98] disabled:opacity-60 disabled:cursor-not-allowed"
-                  style={{ background: 'var(--color-primary)', boxShadow: '0 4px 14px rgba(0,87,184,0.3)' }}>
-                  Continue <ChevronRight size={15} />
-                </button>
-              ) : (
-                <button type="button" onClick={submit} disabled={loading || avatarBusy || passportBusy || idDocBusy}
-                  className="ml-auto flex items-center gap-2 rounded-xl px-5 py-2.5 text-sm font-bold text-white transition-all hover:opacity-90 active:scale-[0.98] disabled:opacity-60 disabled:cursor-not-allowed"
-                  style={{ background: 'var(--color-primary)', boxShadow: '0 4px 14px rgba(0,87,184,0.3)' }}>
-                  {loading ? <><Spinner size={14} /> Submitting…</> : 'Submit Application'}
-                </button>
-              )}
+              {page < LAST_PAGE
+                ? <BigButton className="flex-[2]" disabled={idBusy} onClick={next}>Continue<ChevronRight size={18} /></BigButton>
+                : <BigButton className="flex-[2] px-3" loading={loading} disabled={idBusy} onClick={() => void submit()}>{loading ? 'Submitting…' : 'Submit application'}</BigButton>}
+              </div>
             </div>
-
           </motion.div>
         )}
 
       </AnimatePresence>
-
-      {/* ── Sign in link ─────────────────────────────────── */}
-      <p className="text-center text-xs text-[var(--color-text-muted)]">
-        Already have an account?{' '}
-        <button onClick={onSwitch} className="font-semibold text-blue-600 hover:underline">Sign in</button>
-      </p>
 
       {/* ── Terms modal — always mounted so it can open from any step ── */}
       <TermsModal open={showTerms} variant={termsVariant} onClose={() => setShowTerms(false)} />

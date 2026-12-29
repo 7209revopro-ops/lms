@@ -218,6 +218,7 @@ function ViewerDetailModal({ user, onClose }: { user: AdminUser; onClose: () => 
               </Section>
 
               <Section icon={BookOpen} title="Program Preferences">
+                <Row label="Learning mode"        value={app.learningMode} />
                 <Row label="Experience level"     value={app.experienceLevel} />
                 <Row label="Preferred start date" value={app.preferredStartDate} />
                 <Row label="How did you hear"     value={app.hearAboutUs} />
@@ -253,7 +254,7 @@ function ViewerDetailModal({ user, onClose }: { user: AdminUser; onClose: () => 
                 </div>
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
                   <SignedDocCard label="Passport Copy" userId={String(user.id)} field="passport" stored={app.passportUrl} />
-                  <SignedDocCard label={app.idType === 'Emirates ID' ? 'Emirates ID Card' : app.idType === 'Aadhaar Card' ? 'Aadhaar Card' : app.idType === 'Other' ? 'ID Document' : 'Passport Copy'} userId={String(user.id)} field="idDoc" stored={app.idDocUrl} />
+                  <SignedDocCard label={app.idType === 'Emirates ID' ? 'Emirates ID Card' : app.idType === 'Aadhaar Card' || app.idType === 'Residence ID' ? app.idType : app.idType === 'Other' ? 'ID Document' : 'Passport Copy'} userId={String(user.id)} field="idDoc" stored={app.idDocUrl} />
                   <DocCard label="Profile Photo" url={app.photoUrl} />
                 </div>
               </div>

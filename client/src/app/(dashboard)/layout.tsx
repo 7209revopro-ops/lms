@@ -16,6 +16,7 @@ import { InstallPopup } from '@/components/pwa/InstallPopup'
 import { ChatAlerts } from '@/components/chat/ChatAlerts'
 import { PushPrompt } from '@/components/pwa/PushPrompt'
 import { AnnouncementPopup } from '@/components/announcements/AnnouncementPopup'
+import { LaunchSplash } from '@/components/ui/LaunchSplash'
 import { Toaster } from '@/components/ui/Toaster'
 import { RootPortalHistoryBridge } from '@/components/RootPortalHistoryBridge'
 
@@ -24,6 +25,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
 
   return (
     <div className="min-h-screen" style={{ background: 'var(--color-bg-page)' }}>
+      <LaunchSplash />
       <RootPortalHistoryBridge />
       {/* Mobile drawer only — desktop sidebar removed */}
       <ClientSidebar />

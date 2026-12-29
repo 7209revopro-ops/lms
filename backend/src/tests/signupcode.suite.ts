@@ -5,6 +5,7 @@
      C  wrong code: refused; 5 wrong tries burn it; a used code does not work twice
      D  an existing STUDENT: details replaced, signed in — approved stays approved,
         rejected goes back to pending; blank fields keep what was there
+     S  the short form (2026-12-29): learning mode kept, phone's country fills a missing home country only
      E  staff email refused; no code and no password refused; email-code sign-in unchanged
    Run: bun --no-env-file src/tests/signupcode.suite.ts
 ───────────────────────────────────────────────────────────── */
@@ -51,6 +52,20 @@ const application = { phone: '+971501234567', homeCountry: 'United Arab Emirates
 try {
   await M.OrganizationModel.create({ name: 'Dubai Academy', slug: 'dubai', currency: 'AED', paymentGateway: 'abzer' })
   await M.OrganizationModel.create({ name: 'Bangalore Academy', slug: 'bangalore', currency: 'INR', paymentGateway: 'razorpay' })
+
+  section('S · the short form')
+  const short = { phone: '+919845012345', gender: 'Female', dateOfBirth: '1998-04-02', nationality: 'India', idType: 'Residence ID', learningMode: 'Both', programs: ['ai-trading'] }
+  const s1 = await call('POST', '/auth/register', null, { name: 'Asha Short', email: 'short@example.com', emailCode: await codeFor('short@example.com'), phoneCountry: 'India', enrollmentApplication: short })
+  const asha: any = await M.UserModel.findOne({ email: 'short@example.com' }).lean()
+  const blr: any = await M.OrganizationModel.findOne({ slug: 'bangalore' }).lean()
+  check('made with only the short details', s1.status < 300 && asha?.enrollmentStatus === 'pending', why(s1))
+  check('learning mode and ID type kept', asha?.enrollmentApplication?.learningMode === 'Both' && asha?.enrollmentApplication?.idType === 'Residence ID')
+  check('home country and academy from the phone', asha?.enrollmentApplication?.homeCountry === 'India' && String(asha?.organizationId) === String(blr._id))
+  await call('POST', '/auth/register', null, { name: 'Asha Short', email: 'short@example.com', emailCode: await codeFor('short@example.com'), phoneCountry: 'United Arab Emirates', enrollmentApplication: { ...short, phone: '+971501234567' } })
+  const again: any = await M.UserModel.findOne({ email: 'short@example.com' }).lean()
+  check('signing up again keeps the home country on file', again?.enrollmentApplication?.homeCountry === 'India' && again?.enrollmentApplication?.phone === '+971501234567')
+  const badMode = await call('POST', '/auth/register', null, { name: 'Asha Short', email: 'short@example.com', emailCode: '123456', enrollmentApplication: { ...short, learningMode: 'Moon' } })
+  check('an unknown learning mode is refused', badMode.status === 422 || badMode.status === 400, why(badMode))
 
   section('A · the code')
   const r1 = await call('POST', '/auth/register/code', null, { email: 'New@Example.com' })

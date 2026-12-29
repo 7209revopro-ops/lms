@@ -73,7 +73,12 @@ const THEME_BOOT = `
     p = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
   }
   document.documentElement.setAttribute('data-theme', p);
-}catch(e){document.documentElement.setAttribute('data-theme','light')}})();
+}catch(e){document.documentElement.setAttribute('data-theme','light')}
+/* The opening animation (LaunchSplash) plays on the first page of a visit only. */
+try{
+  if (sessionStorage.getItem('lms-launched')) document.documentElement.setAttribute('data-launched','');
+  else sessionStorage.setItem('lms-launched','1');
+}catch(e){document.documentElement.setAttribute('data-launched','')}})();
 `
 
 const GTAG_INIT = `window.dataLayer = window.dataLayer || [];

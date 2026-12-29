@@ -1,5 +1,6 @@
 import type { Metadata } from 'next'
 import { AuthReady } from '@/components/auth/AuthReady'
+import { LaunchSplash } from '@/components/ui/LaunchSplash'
 
 export const metadata: Metadata = {
   title: 'Sign In',
@@ -11,8 +12,8 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
     /* Pinned to the light palette regardless of the stored preference.
 
        These screens are a brand surface, not app chrome: the split layout is
-       built from a solid brand-blue panel with white artwork on it, and its
-       right half assumes a light page. Themed halfway it broke badly — the
+       built from a solid brand-blue card with white artwork on it, and the
+       form beside it assumes a light page. Themed halfway it broke badly — the
        panel kept its light background while the text tokens went to the dark
        palette, so "Sign in to your account" turned near-white on near-white.
 
@@ -24,6 +25,7 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
     <div data-theme="light" className="auth-shell" style={{ background: 'var(--color-bg-page)' }}>
       {/* The no-JavaScript safety net: see .auth-shell in globals.css. */}
       <AuthReady />
+      <LaunchSplash />
       <main className="min-h-screen w-full overflow-hidden">
         {children}
       </main>
