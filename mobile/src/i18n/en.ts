@@ -530,6 +530,18 @@ export const en = {
     themeLight: 'Light',
     themeDark: 'Dark',
   },
+  secondVerification: {
+    title: 'Second verification pending',
+    body: 'Please upload {{what}} to complete your student profile. Your classes stay open meanwhile.',
+    photoAndId: 'your photo and ID', photo: 'your photo', id: 'your ID document',
+    uploadNow: 'Upload now',
+    later: 'Later',
+    screenTitle: 'Second verification',
+    idType: 'ID type',
+    idDoc: 'Your ID document',
+    submit: 'Submit for verification',
+    done: 'Thank you — verification complete',
+  },
   complete: {
     stepOf: 'Step {{n}} of {{total}} · {{label}}',
     steps: { personal: 'Personal details', address: 'Address & documents', program: 'Programme', payment: 'Payment & terms' },

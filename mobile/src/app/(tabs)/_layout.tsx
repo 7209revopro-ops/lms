@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next'
 import { useChatUnread } from '@/lib/api/chat'
 import { useNewClassCount } from '@/lib/api/engage'
 import { useTheme } from '@/theme'
+import { SecondVerificationPopup } from '@/components/secondVerification'
 
 type IconName = keyof typeof Ionicons.glyphMap
 
@@ -29,6 +30,8 @@ export default function TabsLayout() {
   const inThread = segments[1] === 'messages' && segments.length > 2
   const badge = (name: string) => (name === 'messages' ? unread : name === 'schedule' ? fresh : 0)
   return (
+    <>
+    <SecondVerificationPopup />
     <Tabs screenOptions={{
       headerShown: false,
       tabBarActiveTintColor: colors.primary,
@@ -52,5 +55,6 @@ export default function TabsLayout() {
         }} />
       ))}
     </Tabs>
+    </>
   )
 }

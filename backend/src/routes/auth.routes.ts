@@ -151,6 +151,8 @@ const enrollmentDocsSchema = z.object({
   passportUrl: documentRef,
   idDocUrl:    documentRef,
   photoUrl:    documentRef,
+  /* Second verification (utils/secondVerification.ts) says which ID the scan is. */
+  idType:      z.enum(['Emirates ID', 'Passport', 'Aadhaar Card', 'Other']).optional(),
 })
 
 /* Complete registration — express users upgrading to full enrollment */

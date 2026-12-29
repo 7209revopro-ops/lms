@@ -25,6 +25,7 @@ export default function ProfileLayout() {
       <Stack.Screen name="security" options={{ title: t('account.security') }} />
       <Stack.Screen name="purchases" options={{ title: t('account.purchases') }} />
       <Stack.Screen name="complete" options={{ title: t('account.completeRegistration') }} />
+      <Stack.Screen name="verify" options={{ title: t('secondVerification.screenTitle') }} />
       <Stack.Screen name="progress" options={{ title: t('progress.title') }} />
       <Stack.Screen name="rate" options={{ title: t('rate.title') }} />
     </Stack>

@@ -825,13 +825,19 @@ export class AuthService {
   /* ── Update enrollment document URLs after upload ── */
   async updateEnrollmentDocs(
     userId: string,
-    input: { passportUrl?: string; idDocUrl?: string; photoUrl?: string },
+    input: { passportUrl?: string; idDocUrl?: string; photoUrl?: string; idType?: string },
   ): Promise<SafeUser> {
     const { UserModel } = await import('@/models/schema.ts')
     const update: Record<string, unknown> = {}
     if (input.passportUrl !== undefined) update['enrollmentApplication.passportUrl'] = input.passportUrl
     if (input.idDocUrl    !== undefined) update['enrollmentApplication.idDocUrl']    = input.idDocUrl
     if (input.photoUrl    !== undefined) update['enrollmentApplication.photoUrl']    = input.photoUrl
+    if (input.idType      !== undefined) update['enrollmentApplication.idType']      = input.idType
+    if (!Object.keys(update).length) throw new AuthError('VALIDATION_ERROR', 'Send a photo or an ID document.', 400)
+    /* The photo doubles as the avatar, as the sign-up form has it — only where there is none yet. */
+    const before = await UserModel.findById(userId).select('avatarUrl isActive').lean()
+    if (!before || before.isActive === false) throw new AuthError('USER_NOT_FOUND', 'Account not found.', 404)
+    if (input.photoUrl && !before.avatarUrl) update['avatarUrl'] = input.photoUrl
     const updated = await UserModel.findByIdAndUpdate(userId, { $set: update }, { new: true }).exec()
     if (!updated) throw new AuthError('USER_NOT_FOUND', 'Account not found.', 404)
     return toSafeUser(updated)

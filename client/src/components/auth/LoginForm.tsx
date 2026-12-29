@@ -34,7 +34,8 @@ const fieldVariant = {
 }
 
 interface LoginFormProps {
-  onSwitch: () => void
+  /** Absent while sign-up is closed (lib/signup.ts): no "Create an account" link. */
+  onSwitch?: () => void
 }
 
 export function LoginForm({ onSwitch }: LoginFormProps) {
@@ -317,7 +318,7 @@ export function LoginForm({ onSwitch }: LoginFormProps) {
 
         <div className="mt-6 flex items-center justify-between text-sm" style={{ color: 'var(--color-text-muted)' }}>
           {onEmail ? (
-            <span>New here?{' '}
+            !onSwitch ? <span /> : <span>New here?{' '}
               <button type="button" onClick={onSwitch} className="font-semibold transition-opacity hover:opacity-70" style={{ color: 'var(--color-primary)' }}>Create an account</button>
             </span>
           ) : (
@@ -760,25 +761,27 @@ export function LoginForm({ onSwitch }: LoginFormProps) {
         </button>
       </motion.div>
 
-      {/* Switch to register */}
-      <motion.p
-        custom={6}
-        variants={fieldVariant}
-        initial="hidden"
-        animate="visible"
-        className="mt-6 text-center text-sm"
-        style={{ color: 'var(--color-text-muted)' }}
-      >
-        Don&apos;t have an account?{' '}
-        <button
-          type="button"
-          onClick={onSwitch}
-          className="inline-flex min-h-[44px] items-center font-semibold transition-opacity hover:opacity-70 sm:min-h-0"
-          style={{ color: 'var(--color-primary)' }}
+      {/* Switch to register — not while sign-up is closed (lib/signup.ts). */}
+      {onSwitch && (
+        <motion.p
+          custom={6}
+          variants={fieldVariant}
+          initial="hidden"
+          animate="visible"
+          className="mt-6 text-center text-sm"
+          style={{ color: 'var(--color-text-muted)' }}
         >
-          Create one free →
-        </button>
-      </motion.p>
+          Don&apos;t have an account?{' '}
+          <button
+            type="button"
+            onClick={onSwitch}
+            className="inline-flex min-h-[44px] items-center font-semibold transition-opacity hover:opacity-70 sm:min-h-0"
+            style={{ color: 'var(--color-primary)' }}
+          >
+            Create one free →
+          </button>
+        </motion.p>
+      )}
     </motion.div>
   )
 }

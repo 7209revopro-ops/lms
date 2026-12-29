@@ -17,6 +17,7 @@ import { ArrowUpRight, BookOpen, Clock, Layers } from 'lucide-react'
 import { useQuery } from '@tanstack/react-query'
 import { api } from '@/lib/axios'
 import { formatPrice } from '@/lib/formatPrice'
+import { SIGNUP_OPEN } from '@/lib/signup'
 import type { Course } from '@/types'
 
 export type Academy = 'dubai' | 'bangalore'
@@ -79,8 +80,9 @@ export function onRequest(c: Course, academy: Academy): boolean {
 
 /** Where "Buy" / "Enrol" goes: the course's checkout, through sign-up when there is no account. */
 export const checkoutPath = (slug: string) => `/courses/${slug}`
-export const signUpHref = (slug: string) => `/register?from=${encodeURIComponent(checkoutPath(slug))}`
 export const signInHref = (slug: string) => `/login?from=${encodeURIComponent(checkoutPath(slug))}`
+/* Sign-up closed (lib/signup.ts): Sign in instead. */
+export const signUpHref = (slug: string) => SIGNUP_OPEN ? `/register?from=${encodeURIComponent(checkoutPath(slug))}` : signInHref(slug)
 
 export function ExploreHeader({ academy, onAcademy, signedIn, academyLocked }: {
   academy: Academy; onAcademy: (a: Academy) => void; signedIn: boolean | null; academyLocked?: boolean
@@ -103,10 +105,15 @@ export function ExploreHeader({ academy, onAcademy, signedIn, academyLocked }: {
             </Link>
           ) : (
             <>
-              <Link href="/login" className="hidden rounded-full px-3 py-2 text-sm font-medium sm:block" style={{ color: 'var(--xp-text-2)' }}>Sign in</Link>
-              <Link href="/register" className="rounded-full px-4 py-2 text-sm font-semibold text-white" style={{ background: 'var(--xp-blue)' }}>
-                Get started
-              </Link>
+              {/* With sign-up closed, Sign in is the only button — shown on phones too, filled. */}
+              {SIGNUP_OPEN
+                ? <Link href="/login" className="hidden rounded-full px-3 py-2 text-sm font-medium sm:block" style={{ color: 'var(--xp-text-2)' }}>Sign in</Link>
+                : <Link href="/login" className="rounded-full px-4 py-2 text-sm font-semibold text-white" style={{ background: 'var(--xp-blue)' }}>Sign in</Link>}
+              {SIGNUP_OPEN && (
+                <Link href="/register" className="rounded-full px-4 py-2 text-sm font-semibold text-white" style={{ background: 'var(--xp-blue)' }}>
+                  Get started
+                </Link>
+              )}
             </>
           )}
         </div>

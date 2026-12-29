@@ -5,6 +5,7 @@ import { motion, AnimatePresence } from 'framer-motion'
 import { AuthHeroPanel } from './AuthHeroPanel'
 import { LoginForm } from './LoginForm'
 import { RegisterForm } from './RegisterForm'
+import { SIGNUP_OPEN } from '@/lib/signup'
 
 type AuthMode = 'login' | 'register'
 
@@ -32,7 +33,8 @@ function StepDots({ mode }: { mode: AuthMode }) {
 }
 
 export function AuthPage({ initialMode, lockFull = false }: AuthPageProps) {
-  const [mode, setMode] = useState<AuthMode>(initialMode)
+  /* Sign-up closed (lib/signup.ts): only Sign in is offered. */
+  const [mode, setMode] = useState<AuthMode>(SIGNUP_OPEN ? initialMode : 'login')
 
   const switchMode = (next: AuthMode) => {
     setMode(next)
@@ -96,7 +98,7 @@ export function AuthPage({ initialMode, lockFull = false }: AuthPageProps) {
 
           {/* Toggle buttons */}
           <div className="flex items-center gap-2">
-            {(['login', 'register'] as const).map(m => (
+            {(SIGNUP_OPEN ? (['login', 'register'] as const) : (['login'] as const)).map(m => (
               <button
                 key={m}
                 onClick={() => switchMode(m)}
@@ -132,10 +134,12 @@ export function AuthPage({ initialMode, lockFull = false }: AuthPageProps) {
                 unrelated fragments floating above the form rather than a
                 single wizard indicator. */}
             <div className="mb-6 flex items-center justify-center gap-3">
-              <StepDots mode={mode} />
-              <span className="text-xs font-medium tabular-nums" style={{ color: 'var(--color-text-muted)' }}>
-                {mode === 'login' ? 'Step 1 of 1' : 'Step 1 of 2'}
-              </span>
+              {SIGNUP_OPEN && <StepDots mode={mode} />}
+              {SIGNUP_OPEN && (
+                <span className="text-xs font-medium tabular-nums" style={{ color: 'var(--color-text-muted)' }}>
+                  {mode === 'login' ? 'Step 1 of 1' : 'Step 1 of 2'}
+                </span>
+              )}
             </div>
 
             <AnimatePresence mode="wait">
@@ -147,7 +151,7 @@ export function AuthPage({ initialMode, lockFull = false }: AuthPageProps) {
                   exit={{ opacity: 0, y: -8 }}
                   transition={{ duration: 0.22 }}
                 >
-                  <LoginForm onSwitch={() => switchMode('register')} />
+                  <LoginForm onSwitch={SIGNUP_OPEN ? () => switchMode('register') : undefined} />
                 </motion.div>
               ) : (
                 <motion.div

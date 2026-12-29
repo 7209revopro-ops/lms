@@ -377,6 +377,40 @@ a:is(.rounded-2xl, .rounded-3xl):is([style*='1px solid var(--color-border)'], .b
 :is(input, textarea, select):is([style*='1px solid'], .border):focus { border-color: var(--color-primary) !important; }
 label { font-weight: 700; }
 
+/* Sign in, forgot password, reset password (everything under app/(auth)/layout.tsx's .auth-shell),
+   in the app's look (2026-12-30): fields are tall 2px boxes on a 4px foot that turn blue with the
+   cursor, and the main button is a big one on its lip. Those forms set their borders inline and again
+   from focus handlers, hence the !important; the border COLOUR is left alone except on focus, so a
+   field in error keeps its red. */
+.auth-shell :is(input:not([type='checkbox'], [type='radio'], [type='range'], [type='color'], [type='file'], [type='hidden']), textarea, select) {
+  border-width: 2px !important; border-bottom-width: 4px !important; border-style: solid !important; border-radius: 18px !important;
+  min-height: 56px; font-size: 15px !important; font-weight: 600; box-shadow: none !important;
+  transition: border-color .15s, background-color .15s !important;
+}
+/* A field in error is the one that carries a red in its own style (#EF4444 or #FCA5A5): it keeps it. */
+.auth-shell :is(input:not([type='checkbox'], [type='radio'], [type='range'], [type='color'], [type='file'], [type='hidden']), textarea, select):not(:is([style*='239, 68, 68'], [style*='252, 165, 165'], [style*='EF4444' i], [style*='FCA5A5' i])) {
+  border-color: var(--color-lip-strong) !important; background: var(--color-bg-surface) !important;
+}
+.auth-shell :is(input, textarea, select):not(:is([style*='239, 68, 68'], [style*='252, 165, 165'], [style*='EF4444' i], [style*='FCA5A5' i])):focus { border-color: var(--color-primary) !important; background: #F5F9FF !important; }
+.auth-shell :is(input, textarea)::placeholder { font-weight: 500; color: var(--color-text-muted); opacity: .8; }
+.auth-shell label { font-size: 13px; letter-spacing: .01em; }
+.auth-shell button[type='submit'] { min-height: 56px; border-radius: 18px !important; font-size: 15.5px !important; font-weight: 800 !important; box-shadow: 0 5px 0 var(--color-primary-hover) !important; }
+.auth-shell button[type='submit']:active { transform: translateY(5px); box-shadow: 0 0 0 var(--color-primary-hover) !important; }
+.auth-shell button[type='submit']:disabled { filter: saturate(.75); }
+
+/* Second verification on Home (components/auth/SecondVerification.tsx): an alert — amber, on its
+   darker amber lip, so it is not mistaken for one of the white cards under it. It sinks when pressed. */
+.sv-card { display: flex; align-items: center; gap: 14px; padding: 14px 14px 14px 16px; border-radius: 24px; background: linear-gradient(180deg, #FFE9A8, #FFD978); border: 2px solid #F2B531; border-bottom-width: 5px; border-bottom-color: #D9960A; transition: transform .15s cubic-bezier(.34, 1.56, .64, 1), border-bottom-width .15s; }
+.sv-card:active { transform: translateY(3px); border-bottom-width: 2px; }
+.sv-card .sv-tile { display: flex; height: 46px; width: 46px; flex-shrink: 0; align-items: center; justify-content: center; border-radius: 15px; background: #fff; color: #C2410C; box-shadow: 0 3px 0 rgba(180, 83, 9, .28); }
+.sv-card .sv-title { font-family: var(--font-display); font-size: 15.5px; line-height: 20px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 700; color: #5A3306; letter-spacing: -0.01em; }
+.sv-card .sv-sub { color: #7A4A0C; }
+[data-theme='dark'] .sv-card { background: linear-gradient(180deg, #5A3D08, #4A3106); border-color: #B7791F; border-bottom-color: #8A5A12; }
+[data-theme='dark'] .sv-card .sv-tile { background: rgba(255, 255, 255, .12); color: #FCD34D; box-shadow: 0 3px 0 rgba(0, 0, 0, .25); }
+[data-theme='dark'] .sv-card .sv-title { color: #FDE9B4; }
+[data-theme='dark'] .sv-card .sv-sub { color: #F3D08A; }
+@media (prefers-reduced-motion: reduce) { .sv-card { transition: none; } }
+
 /* The curved blue header of a tab's first page, with its faint rings. */
 .page-hero { position: relative; overflow: hidden; border-radius: 28px; padding: 22px 22px 24px; color: #fff; background: linear-gradient(180deg, #0A66D4, #0050AA); box-shadow: 0 6px 0 #003D80; margin-bottom: 6px; }
 .page-hero::before { content: ''; position: absolute; right: -70px; top: -40px; width: 250px; height: 250px; border-radius: 50%; border: 30px solid rgba(255, 255, 255, .06); pointer-events: none; }

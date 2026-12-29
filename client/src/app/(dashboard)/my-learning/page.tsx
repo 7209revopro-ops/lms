@@ -2,6 +2,7 @@
 
 import { ModuleJourney } from '@/components/home/ModuleJourney'
 import { NextClassCard } from '@/components/home/NextClassCard'
+import { SecondVerificationBanner } from '@/components/auth/SecondVerification'
 import { HomeHeader, DailyQuests, BadgeShelf, ExploreTiles, JourneyEntry, ComingUp, SectionHeader, useUpcomingBookings } from '@/components/home/AppHome'
 import { useMyStreak } from '@/lib/api/streaks'
 import { useMyAchievements } from '@/lib/api/achievements'
@@ -75,6 +76,8 @@ export default function MyLearningPage() {
     <div className="space-y-8">
       {/* ── The app's home screen: header, quests, next class, journey, badges ── */}
       <HomeHeader />
+      {/* Under the hero, not above it: the hero runs to the top edge on a phone. */}
+      <SecondVerificationBanner />
       <DailyQuests streak={streak} booked={upcoming.length > 0} />
       <section className="space-y-3">
         <SectionHeader title="Your next class" action={{ label: 'All bookings', href: '/my-bookings' }} />
