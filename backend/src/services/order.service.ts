@@ -2253,6 +2253,17 @@ export class OrderService {
       ? await EnrollmentModel.exists({ userId: userForRule._id, courseId: courseForRule._id })
       : null
 
+    /* An account a sales CRM made when it verified the client's details was put in that CRM's academy only for
+       want of a sale. This is the sale: it goes where a new account would (2026-12-29). Not once somebody has
+       approved or enrolled them here themselves. */
+    if (courseForRule) {
+      const made = await UserModel.findOne({ email: input.email.toLowerCase().trim(), 'crmSignup.academyOpen': true }).select('_id enrollmentStatus').lean()
+      if (made) {
+        const settled = made.enrollmentStatus !== 'pending' || !!(await EnrollmentModel.exists({ userId: made._id }))
+        await UserModel.updateOne({ _id: made._id }, { $unset: { 'crmSignup.academyOpen': '', ...(settled ? {} : { organizationId: '' }) } })
+      }
+    }
+
     /* The order in minor units, like every other order here. An older finance
        sends only `amount`, in whole units — stored as it came, that showed
        AED 5,200 as AED 52.00 and counted it a hundredth in revenue. */

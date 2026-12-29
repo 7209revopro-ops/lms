@@ -5,7 +5,7 @@ import { hashPassword, comparePassword } from '@/utils/hash.ts'
 import { generateTokenPair, verifyRefreshToken, toSeconds, type TokenAudience } from '@/utils/jwt.ts'
 import { refreshTtl } from '@/utils/refreshTtl.ts'
 import { logger } from '@/utils/logger.ts'
-import { sendPasswordReset, sendVerifyEmail, sendRegistrationAttempt, sendLoginCode, sendSignupCode, sendAccountDeleteCode, sendCourseInvite, sendDeviceApprovalRequest } from '@/services/email.service.ts'
+import { sendPasswordReset, sendVerifyEmail, sendRegistrationAttempt, sendLoginCode, sendSignupCode, sendAccountDeleteCode, sendCourseInvite, sendVerifiedClientWelcome, sendDeviceApprovalRequest } from '@/services/email.service.ts'
 import { wantsStaffEmail, isStaffEmailCategory, type EmailPrefs } from '@/utils/emailPrefs.ts'
 import { TotpService } from '@/services/totp.service.ts'
 import { resolveDeviceForLogin, isDeviceApproved, type DeviceOutcome } from '@/services/device.service.ts'
@@ -1185,6 +1185,13 @@ export class AuthService {
     await sendCourseInvite(user.email, user.name, link, opts.courseName ?? 'Delta AI Academy')
     logger.info({ userId: user.id, created }, 'course invite / login link sent')
     return { link, created }
+  }
+
+  /* A sales CRM's verified client, whose account was just made (clientSignup.service.ts): their welcome, with a
+     one-click sign-in link. */
+  async welcomeVerifiedClient(user: { id: string; email: string; name: string }): Promise<void> {
+    const raw = await this.#issueLoginLink(user.id)
+    await sendVerifiedClientWelcome(user.email, user.name, `${env.CLIENT_URL}/continue?token=${raw}&next=${encodeURIComponent('/courses')}`)
   }
 
   /* ── Redeem a one-click login link → session ───────

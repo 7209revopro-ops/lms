@@ -54,6 +54,7 @@
     "test:impersonation": "bun src/tests/impersonation.suite.ts",
     "test:permissions": "bun src/tests/permissions.suite.ts",
     "test:cookies": "bun src/tests/cookies.suite.ts",
+    "test:clientsignup": "bun --no-env-file src/tests/clientsignup.suite.ts",
     "test:signup": "bun src/tests/signup.suite.ts",
     "verify-kyc": "bun src/scripts/verify-kyc.ts",
     "audit-docs": "bun src/scripts/audit-identity-documents.ts",

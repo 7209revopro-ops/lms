@@ -1,5 +1,6 @@
 import { Router, type Request, type Response, type NextFunction } from 'express'
 import { timingSafeEqual } from 'node:crypto'
+import multer from 'multer'
 import { env } from '@/config/env.ts'
 import { sendSuccess, sendError } from '@/utils/response.ts'
 import {
@@ -18,6 +19,7 @@ import {
   addMentorTimeOffForPortal,
   removeMentorTimeOffForPortal,
 } from '@/services/portal.service.ts'
+import { clientSignupSchema, signUpVerifiedClient } from '@/services/clientSignup.service.ts'
 
 const router = Router()
 
@@ -97,6 +99,30 @@ const orgOf = (req: Request) =>
 /** The roles somebody can be given here. Not organization-scoped — see the service. */
 router.get('/roles', wrap((_req, res) => {
   sendSuccess(res, listRolesForPortal(), 'Roles')
+}))
+
+/**
+ * A sales CRM's client, their details verified there: their student account, made or brought up to date, with the
+ * scan of their ID (multipart, "idDoc"). Only a CRM asks this. See services/clientSignup.service.ts.
+ */
+const idScan = multer({ storage: multer.memoryStorage(), limits: { fileSize: 10 * 1024 * 1024, files: 1, fields: 12, fieldSize: 2000 } }).single('idDoc')
+router.post('/client-signup', (req, res, next) => {
+  if (req.caller !== 'crm') { sendError(res, 'FORBIDDEN', 'Only a sales CRM signs clients up', 403); return }
+  idScan(req, res, (err: unknown) => {
+    if (err) { sendError(res, 'VALIDATION_ERROR', 'The ID scan could not be read, or is over 10 MB', 422); return }
+    next()
+  })
+}, wrap(async (req, res) => {
+  const parsed = clientSignupSchema.safeParse(req.body ?? {})
+  if (!parsed.success) { sendError(res, 'VALIDATION_ERROR', `${parsed.error.issues[0]?.path.join('.')}: ${parsed.error.issues[0]?.message}`, 422); return }
+  if (!req.file) { sendError(res, 'VALIDATION_ERROR', 'The ID scan is missing', 422); return }
+  try {
+    sendSuccess(res, await signUpVerifiedClient(parsed.data, req.file.buffer, orgOf(req)), 'Client signed up')
+  } catch (err) {
+    const e = err as { statusCode?: number; message?: string }
+    if (!e.statusCode) throw err
+    sendError(res, 'CLIENT_SIGNUP_REFUSED', e.message ?? 'Refused', e.statusCode)
+  }
 }))
 
 /** What one account actually holds here — the portal's check against drift. */
