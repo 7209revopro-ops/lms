@@ -2,7 +2,7 @@
 
 import { useState } from 'react'
 import { useParams } from 'next/navigation'
-import { Plus, Trash2, ChevronDown, ChevronUp } from 'lucide-react'
+import { Plus, Trash2, ChevronDown, ChevronUp, FileText, Link2, Upload } from 'lucide-react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { apiGet, api } from '@/lib/axios'
 import { datetimeLocalToISO } from '@/lib/timezone'
@@ -112,11 +112,14 @@ export default function HomeworkPage() {
     <div className="grid grid-cols-[minmax(0,1fr)] gap-6">
       <div className="grid gap-1">
         <BackLink href="/live-classes">Back to live classes</BackLink>
-        <KPageHeader title="Session homework" note="Assign and grade homework for this live class."><KButton tone="main" icon={<Plus size={16} />} onClick={() => setShowCreate(true)}>New homework</KButton></KPageHeader>
+        <KPageHeader title="After the class" note="Study materials and homework open for students when this class ends. A student who missed it gets them after opening the recording."><KButton tone="main" icon={<Plus size={16} />} onClick={() => setShowCreate(true)}>New homework</KButton></KPageHeader>
       </div>
+
+      <Materials liveClassId={id} />
 
       <section className="grid gap-3">
         <h2 className="text-base font-bold">Assignments ({homeworkList.length})</h2>
+        <p className="-mt-2 text-[13px] text-k-mute">With no due date, the work is due 3 days after the class ends.</p>
         {homework.isLoading ? <div className="flex justify-center py-6"><Spinner size={18} /></div>
           : homework.isError ? <KNotice tone="red" action={<KButton small onClick={() => void homework.refetch()}>Try again</KButton>}>The homework could not be loaded.</KNotice>
           : !homeworkList.length ? <KEmpty title="No homework assigned yet" /> : homeworkList.map(hw => (
@@ -182,5 +185,101 @@ export default function HomeworkPage() {
         </div>
       </KDialog>
     </div>
+  )
+}
+
+/* ── Study materials (2026-12-30): files and links that open for students when the class ends. ── */
+interface Material { title: string; kind: 'notes' | 'slides' | 'file' | 'link'; url: string; name?: string; mimeType?: string; sizeBytes?: number }
+const KINDS: [Material['kind'], string][] = [['notes', 'Class notes'], ['slides', 'Slides'], ['file', 'Other file'], ['link', 'Link']]
+const kindName = (k: string) => KINDS.find(([v]) => v === k)?.[1] ?? 'File'
+
+function Materials({ liveClassId }: { liveClassId: string }) {
+  const qc = useQueryClient()
+  const toast = useToast()
+  const key = ['admin', 'class-materials', liveClassId]
+  const list = useQuery({ queryKey: key, queryFn: () => apiGet<Material[]>(`/admin/live-classes/${liveClassId}/materials`), enabled: !!liveClassId, staleTime: 30_000 })
+  const rows = Array.isArray(list.data) ? list.data : []
+
+  const [open, setOpen] = useState(false)
+  const [title, setTitle] = useState('')
+  const [kind, setKind] = useState<Material['kind']>('notes')
+  const [link, setLink] = useState('')
+  const [file, setFile] = useState<File | null>(null)
+  const [busy, setBusy] = useState(false)
+  const reset = () => { setOpen(false); setTitle(''); setKind('notes'); setLink(''); setFile(null) }
+
+  const save = useMutation({
+    mutationFn: (materials: Material[]) => api.put(`/admin/live-classes/${liveClassId}/materials`, {
+      materials: materials.map(({ title, kind, url, name, mimeType, sizeBytes }) => ({ title, kind, url, name, mimeType, sizeBytes })),
+    }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: key }),
+    onError: (err: any) => toast.error('Could not save the study materials', err?.response?.data?.error?.message ?? 'Try again.'),
+  })
+
+  async function add() {
+    const name = title.trim()
+    if (!name) return
+    setBusy(true)
+    try {
+      let next: Material
+      if (kind === 'link') next = { title: name, kind, url: link.trim() }
+      else {
+        if (!file) return
+        const fd = new FormData(); fd.append('file', file)
+        const r = await api.post<{ success: true; data: { url: string } }>('/uploads/document', fd, { headers: { 'Content-Type': 'multipart/form-data' } })
+        next = { title: name, kind, url: r.data.data.url, name: file.name, mimeType: file.type, sizeBytes: file.size }
+      }
+      await save.mutateAsync([...rows, next])
+      toast.success('Study material added')
+      reset()
+    } catch (err: any) {
+      if (!save.isError) toast.error('Could not upload the file', err?.response?.data?.error?.message ?? 'Use a PDF, JPG, PNG or WebP up to 10 MB.')
+    } finally { setBusy(false) }
+  }
+
+  const ready = !!title.trim() && (kind === 'link' ? /^https:\/\/\S+$/i.test(link.trim()) : !!file)
+  return (
+    <section className="grid gap-3">
+      <div className="flex items-center justify-between gap-3">
+        <h2 className="text-base font-bold">Study materials ({rows.length})</h2>
+        <KButton small icon={<Plus size={15} />} onClick={() => setOpen(true)}>Add material</KButton>
+      </div>
+      {list.isLoading ? <div className="flex justify-center py-6"><Spinner size={18} /></div>
+        : list.isError ? <KNotice tone="red" action={<KButton small onClick={() => void list.refetch()}>Try again</KButton>}>The study materials could not be loaded.</KNotice>
+        : !rows.length ? <KEmpty title="No study materials yet" /> : rows.map((m, i) => (
+          <article key={m.url + i} className={`flex items-center justify-between gap-3 p-4 ${BOX}`}>
+            <div className="flex min-w-0 items-center gap-3">
+              <span className="flex h-9 w-9 flex-none items-center justify-center rounded-[10px] bg-k-raise text-k-ink2">{m.kind === 'link' ? <Link2 size={16} aria-hidden /> : <FileText size={16} aria-hidden />}</span>
+              <div className="min-w-0">
+                <a href={m.url} target="_blank" rel="noreferrer" className="block truncate font-semibold text-k-link hover:underline">{m.title}</a>
+                <p className="truncate text-[13px] text-k-mute">{kindName(m.kind)}{m.name ? `, ${m.name}` : ''}</p>
+              </div>
+            </div>
+            <KIconButton label={`Remove ${m.title}`} className="hover:text-k-red"
+              onClick={async () => { if (await ask('Remove this study material?', 'Remove')) save.mutate(rows.filter((_, x) => x !== i)) }}><Trash2 size={16} /></KIconButton>
+          </article>
+        ))}
+
+      <KDialog open={open} onClose={reset} title="Add study material" small
+        footer={<><KButton onClick={reset}>Cancel</KButton><KButton tone="main" busy={busy} disabled={!ready} onClick={() => void add()}>Add</KButton></>}>
+        <div className="grid gap-3.5">
+          <KField label="Title"><KInput data-first-focus value={title} onChange={e => setTitle(e.target.value)} placeholder="Class notes: market structure" /></KField>
+          <KField label="What it is">
+            <select className={AREA} value={kind} onChange={e => setKind(e.target.value as Material['kind'])}>
+              {KINDS.map(([v, name]) => <option key={v} value={v}>{name}</option>)}
+            </select>
+          </KField>
+          {kind === 'link'
+            ? <KField label="Link" hint="Starts with https://"><KInput type="url" value={link} onChange={e => setLink(e.target.value)} placeholder="https://" /></KField>
+            : <KField label="File" hint="PDF, JPG, PNG or WebP, up to 10 MB">
+                <label className={`flex cursor-pointer items-center gap-2.5 ${AREA}`}>
+                  <Upload size={16} aria-hidden /><span className="min-w-0 truncate">{file ? file.name : 'Choose a file'}</span>
+                  <input type="file" accept="application/pdf,image/jpeg,image/png,image/webp" className="sr-only"
+                    onChange={e => { const f = e.target.files?.[0] ?? null; setFile(f); if (f && !title.trim()) setTitle(f.name.replace(/\.[^.]+$/, '')) }} />
+                </label>
+              </KField>}
+        </div>
+      </KDialog>
+    </section>
   )
 }

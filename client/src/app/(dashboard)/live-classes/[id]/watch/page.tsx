@@ -8,6 +8,7 @@ import {
   ExternalLink, BookOpen, Users, Tv2, Maximize2, Minimize2,
 } from 'lucide-react'
 import { useWatchAccess, isInteractiveRoom } from '@/lib/api/liveClasses'
+import { useRecordingWatched } from '@/lib/api/afterClass'
 import { useJoinClock } from '@/hooks/useJoinClock'
 import { getJoinPhase } from '@/lib/joinWindow'
 import JoinMeetButton from '@/components/live-classes/JoinMeetButton'
@@ -114,6 +115,15 @@ export default function WatchPage({ params }: { params: Promise<{ id: string }> 
   const { id }   = use(params)
   const { data: user }   = useCurrentUser()
   const { data, isLoading, isError, error } = useWatchAccess(id)
+  /* Opening a class's recording opens its assignment and study materials for a student who missed it. */
+  const recordingWatched = useRecordingWatched()
+  const toldWatched = useRef(false)
+  useEffect(() => {
+    if (toldWatched.current || data?.status !== 'ended' || !data.recordingUrl) return
+    toldWatched.current = true
+    recordingWatched.mutate(id)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [data?.status, data?.recordingUrl, id])
   /* External classes only: the Join button appears on the start second from
      this clock, not from a refetch. Harmless for internal ones (30 s tick). */
   const now = useJoinClock(data ? [data] : undefined)

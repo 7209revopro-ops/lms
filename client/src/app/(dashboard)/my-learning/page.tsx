@@ -3,6 +3,7 @@
 import { ModuleJourney } from '@/components/home/ModuleJourney'
 import { NextClassCard } from '@/components/home/NextClassCard'
 import { SecondVerificationBanner } from '@/components/auth/SecondVerification'
+import { AssignmentDueCard } from '@/components/after-class/AfterClass'
 import { HomeHeader, DailyQuests, BadgeShelf, ExploreTiles, JourneyEntry, ComingUp, SectionHeader, useUpcomingBookings } from '@/components/home/AppHome'
 import { useMyStreak } from '@/lib/api/streaks'
 import { useMyAchievements } from '@/lib/api/achievements'
@@ -188,6 +189,7 @@ export default function MyLearningPage() {
         <aside className="home-rail">
           {/* Under the hero on a phone, not above it: the hero runs to the top edge there. */}
           <div className="order-1 empty:hidden"><SecondVerificationBanner /></div>
+          <div className="order-2 empty:hidden"><AssignmentDueCard /></div>
           <div className="order-6 empty:hidden">{!!achievements?.items.length && <BadgeShelf items={achievements.items} />}</div>
           <div className="order-7 empty:hidden"><ComingUp rows={upcoming.slice(1)} /></div>
           <div className="order-8 empty:hidden"><ExploreTiles /></div>

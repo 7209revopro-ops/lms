@@ -6,7 +6,7 @@ import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { Bell, Milestone,
   BookOpen, GraduationCap, Trophy,
-  Settings, LogOut, Flame, Map, X, Video, CalendarDays, LifeBuoy, ClipboardList,
+  Settings, LogOut, Flame, Map, X, Video, CalendarDays, LifeBuoy, ClipboardList, FolderOpen,
   Ticket, Receipt, Sparkles, Sun, Moon, Monitor, Star, MessageCircle, Search, ShoppingCart, Download,
 } from 'lucide-react'
 import { useChatUnread } from '@/lib/api/chat'
@@ -29,6 +29,7 @@ const navItems = [
   { label: 'Rate Classes',   href: '/reviews',        icon: Star },
   { label: 'Messages',       href: '/messages',       icon: MessageCircle },
   { label: 'Assignments',    href: '/assignments',     icon: ClipboardList },
+  { label: 'Study Materials', href: '/study-materials', icon: FolderOpen },
   { label: 'Catalog',        href: '/courses',         icon: BookOpen },
   { label: 'Orders',         href: '/orders',          icon: Receipt },
   { label: 'Learning Paths', href: '/learning-paths',  icon: Map },

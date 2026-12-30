@@ -563,6 +563,24 @@ async function hasSessionAccess(userId: string, liveClassId: string, callerOrg: 
   return entitlement.ok || entitlement.code === 'MODULE_BLOCKED'
 }
 
+/* After a class: what opened for this student, and what is still locked (services/afterClass.service.ts). */
+router.get('/after-class/me', authenticate, async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const { AfterClassService } = await import('@/services/afterClass.service.ts')
+    sendSuccess(res, await new AfterClassService().forStudent(req.user!.id))
+  } catch (err) { next(err) }
+})
+
+/* The student opened this class's recording: a missed class's assignment and materials open with it. */
+router.post('/:id/recording-watched', authenticate, async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const { AfterClassService } = await import('@/services/afterClass.service.ts')
+    const ok = await new AfterClassService().recordingWatched(req.user!.id, String(req.params['id'] ?? ''))
+    if (!ok) { res.status(404).json({ success: false, error: { code: 'NOT_BOOKED', message: 'You do not have a seat on this class.' } }); return }
+    sendSuccess(res, { watched: true })
+  } catch (err) { next(err) }
+})
+
 router.get('/:id/homework', authenticate, async (req: Request, res: Response, next: NextFunction) => {
   try {
     const { SessionHomeworkModel } = await import('@/models/schema.ts')

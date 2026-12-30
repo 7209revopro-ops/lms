@@ -266,6 +266,8 @@ function RowActions({ live, opens }: { live: LiveClass; opens: RowOpens }) {
         /* Monitor / Go live — internal + live or scheduled only */
         isHost && isInternal && (isLiveNow || isScheduled) && { label: isLiveNow ? 'Monitor' : 'Go live', icon: <Radio size={16} />, onSelect: go(`/live-classes/${live.id}/monitor`) },
         isHost && !editOut && { label: 'Edit session', icon: <Pencil size={16} />, onSelect: () => opens.edit(live) },
+        /* What opens for students when the class ends (2026-12-30). */
+        isHost && { label: 'Study materials and homework', icon: <BookOpen size={16} />, onSelect: go(`/live-classes/${live.id}/homework`) },
         /* Any scheduled class, online or offline */
         canBook && { label: 'Book a seat for a student', icon: <UserPlus size={16} />, onSelect: () => opens.book(live) },
         canMessage && { label: 'Message booked students', icon: <Send size={16} />, onSelect: go(`/send-message?liveClassId=${live.id}`) },

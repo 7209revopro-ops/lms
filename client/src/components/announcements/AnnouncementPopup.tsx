@@ -77,6 +77,7 @@ export function AnnouncementPopup() {
           transition={{ type: 'spring', stiffness: 340, damping: 30 }}
         >
           <div
+            role="dialog" aria-modal="true"
             className="relative flex w-full max-w-md flex-col overflow-hidden rounded-2xl"
             style={{ background: 'var(--color-bg-surface)', boxShadow: '0 24px 80px rgba(0,0,0,0.28)', maxHeight: '88vh' }}
             onClick={e => e.stopPropagation()}

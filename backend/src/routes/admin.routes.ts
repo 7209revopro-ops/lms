@@ -5,6 +5,7 @@ import { resolveClassEntitlement } from '@/services/classEntitlement.service.ts'
 /* Type-only, and aliased: every handler below binds its own `Types` value
    via `await import('mongoose')`, which would shadow the namespace. */
 import type { Types as MongoTypes } from 'mongoose'
+import * as documentRefs from '@/utils/documentRef.ts'
 import { z } from 'zod'
 import { AdminController } from '@/controllers/admin.controller.ts'
 import { AuthController } from '@/controllers/auth.controller.ts'
@@ -5207,6 +5208,44 @@ async function assertHomeworkEditable(homeworkId: string, req: Request): Promise
   if (!hw) return false
   return assertLiveClassEditable(String(hw.liveClassId), req)
 }
+
+/* Study materials of a class (services/afterClass.service.ts): files uploaded through /uploads/document
+   (a URL on our own storage) or a link to a page elsewhere. Students get them once the class has ended. */
+const materialSchema = z.object({
+  title:     z.string().trim().min(1).max(200),
+  kind:      z.enum(['notes', 'slides', 'file', 'link']),
+  url:       z.string().trim().min(1).max(2048),
+  name:      z.string().trim().max(255).optional(),
+  mimeType:  z.string().trim().max(100).optional(),
+  sizeBytes: z.coerce.number().int().min(0).max(10 * 1024 * 1024).optional(),
+}).superRefine((m, ctx) => {
+  const { isValidDocumentRef } = documentRefs
+  const ok = m.kind === 'link' ? /^https:\/\/[^\s]+$/i.test(m.url) : /^https?:\/\//i.test(m.url) && isValidDocumentRef(m.url)
+  if (!ok) ctx.addIssue({ code: 'custom', path: ['url'], message: m.kind === 'link' ? 'A link must start with https://' : 'Upload the file here first' })
+})
+const materialsSchema = z.object({ materials: z.array(materialSchema).max(20) })
+
+router.get('/live-classes/:id/materials', requireRole('super_admin', 'admin', 'instructor'), async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const liveClassId = String(req.params['id'] ?? '')
+    if (!(await assertLiveClassEditable(liveClassId, req))) {
+      res.status(404).json({ success: false, error: { code: 'NOT_FOUND', message: 'Session not found' } }); return
+    }
+    const { AfterClassService } = await import('@/services/afterClass.service.ts')
+    sendSuccess(res, await new AfterClassService().materials(liveClassId))
+  } catch (err) { next(err) }
+})
+
+router.put('/live-classes/:id/materials', requireRole('super_admin', 'admin', 'instructor'), validate(materialsSchema), async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const liveClassId = String(req.params['id'] ?? '')
+    if (!(await assertLiveClassEditable(liveClassId, req))) {
+      res.status(404).json({ success: false, error: { code: 'NOT_FOUND', message: 'Session not found' } }); return
+    }
+    const { AfterClassService } = await import('@/services/afterClass.service.ts')
+    sendSuccess(res, await new AfterClassService().setMaterials(liveClassId, (req.body as z.infer<typeof materialsSchema>).materials), 'Study materials saved')
+  } catch (err) { next(err) }
+})
 
 router.post('/live-classes/:id/homework', requireRole('super_admin', 'admin', 'instructor'), validate(homeworkCreateSchema), async (req: Request, res: Response, next: NextFunction) => {
   try {

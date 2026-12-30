@@ -9,7 +9,7 @@ import { Milestone,
   GraduationCap, Heart, Sparkles, Trophy,
   Settings, Clock, Star, Users, Video, Flame, Menu, ShoppingCart, Map, CalendarDays, LifeBuoy,
   Ticket, Receipt, MessageCircle,
-  ClipboardList, LogOut, Sun, Moon, Monitor,
+  ClipboardList, FolderOpen, LogOut, Sun, Moon, Monitor,
 } from 'lucide-react'
 import { useChatUnread } from '@/lib/api/chat'
 import { useQuery } from '@tanstack/react-query'
@@ -36,6 +36,7 @@ const SIDEBAR_TABS = [
   { label: 'Rate Classes', href: '/reviews',       icon: Star },
   { label: 'Messages',     href: '/messages',      icon: MessageCircle },
   { label: 'Assignments', href: '/assignments',     icon: ClipboardList },
+  { label: 'Study Materials', href: '/study-materials', icon: FolderOpen },
   { label: 'Catalog',     href: '/courses',         icon: BookOpen },
   { label: 'Learning Paths', href: '/learning-paths', icon: Map },
   { label: 'Favorites',   href: '/favorites',       icon: Heart, badge: 1 },
@@ -56,6 +57,7 @@ const TOPBAR_TABS = [
   { label: 'Rate Classes',   href: '/reviews',         icon: Star },
   { label: 'Messages',       href: '/messages',        icon: MessageCircle },
   { label: 'Assignments',    href: '/assignments',     icon: ClipboardList },
+  { label: 'Study Materials', href: '/study-materials', icon: FolderOpen },
   { label: 'Catalog',        href: '/courses',         icon: BookOpen },
   { label: 'Learning Paths', href: '/learning-paths',  icon: Map },
   { label: 'Achievements',   href: '/achievements',    icon: Trophy },

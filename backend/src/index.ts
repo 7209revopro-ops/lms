@@ -18,6 +18,7 @@ import { startWhatsAppOutboxJob } from '@/jobs/whatsappOutbox.job.ts'
 import { startCommissionStudentsJob } from '@/jobs/commissionStudents.job.ts'
 import { startCsPortalMergesJob } from '@/jobs/csPortalMerges.job.ts'
 import { startClassPodsJob } from '@/jobs/classPods.job.ts'
+import { startAfterClassJob } from '@/jobs/afterClass.job.ts'
 import { startTamaraSweepJob } from '@/jobs/tamaraSweep.job.ts'
 import { startAbzerSweepJob } from '@/jobs/abzerSweep.job.ts'
 import { TabbyService } from '@/services/tabby.service.ts'
@@ -329,6 +330,7 @@ async function bootstrap() {
     startCommissionStudentsJob()
     startCsPortalMergesJob()
     startClassPodsJob()
+    startAfterClassJob()
     startTamaraSweepJob()
     startAbzerSweepJob()
     logger.info('⏰  Scheduler started (reminders, critical mail, chat emails, digests, instructor schedule, email outbox, whatsapp outbox, CS Portal students (only when LMS_SENDS_STUDENTS_TO_CS_PORTAL=true), Tamara + Abzer stuck orders)')

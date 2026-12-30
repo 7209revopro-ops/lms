@@ -1425,6 +1425,11 @@ export interface ILiveClass extends Document {
   /* Post-stream */
   recordingUrl?:  string          // set when recording is ready
   mentorNotes?:   string          // mentor can add notes/summary after session
+  /** Study materials for this class (2026-12-30): a student sees them once the class has ended and
+      they attended, or watched the recording (services/afterClass.service.ts). */
+  materials?:     IClassMaterial[]
+  /** Set once the "class complete" notice has gone to the class's students (jobs/afterClass.job.ts). */
+  afterClassNotifiedAt?: Date
   viewerCount:    number          // updated by Mux Real-Time API
   startedAt?:     Date
   endedAt?:       Date
@@ -1594,6 +1599,26 @@ const GuestCohortSchema = new Schema<IGuestCohort>({
   seatsLeft:      { type: Number, required: true, min: 0 },
 }, { _id: false })
 
+/* One study material on a class: an uploaded file (a URL on our own storage) or a link. */
+export const CLASS_MATERIAL_KINDS = ['notes', 'slides', 'file', 'link'] as const
+export interface IClassMaterial {
+  _id?:       Types.ObjectId
+  title:      string
+  kind:       (typeof CLASS_MATERIAL_KINDS)[number]
+  url:        string
+  name?:      string
+  mimeType?:  string
+  sizeBytes?: number
+}
+const ClassMaterialSchema = new Schema<IClassMaterial>({
+  title:     { type: String, required: true, trim: true, maxlength: 200 },
+  kind:      { type: String, enum: CLASS_MATERIAL_KINDS, default: 'file' },
+  url:       { type: String, required: true, maxlength: 2048 },
+  name:      { type: String, maxlength: 255 },
+  mimeType:  { type: String, maxlength: 100 },
+  sizeBytes: { type: Number, min: 0 },
+})
+
 const LiveClassSchema = new Schema<ILiveClass>(
   {
     courseId:       { type: Schema.Types.ObjectId, ref: 'Course', required: true },
@@ -1646,6 +1671,8 @@ const LiveClassSchema = new Schema<ILiveClass>(
     muxAssetId:        { type: String },
     recordingUrl:      { type: String },
     mentorNotes:       { type: String, maxlength: 5000 },
+    materials:         { type: [ClassMaterialSchema], default: undefined },
+    afterClassNotifiedAt: { type: Date },
     viewerCount:       { type: Number, default: 0 },
     startedAt:         { type: Date },
     endedAt:           { type: Date },
@@ -3705,6 +3732,8 @@ export interface IClassBooking extends Document {
      not the student turned up, and collapsing the two would destroy the
      difference between "cancelled in advance" and "no-showed". */
   attendedAt?:      Date
+  /** A student who missed the class opened its recording: that unlocks the class's materials. */
+  recordingWatchedAt?: Date
   /* 'livekit': the CLT participant.joined webhook — a real, in-the-moment
      presence signal. 'click': the gated hand-off in POST /live-classes/:id/
      join for an external (Zoom/Meet) class — the student already cleared
@@ -3769,6 +3798,7 @@ const ClassBookingSchema = new Schema<IClassBooking>(
     status:      { type: String, enum: ['booked', 'attended', 'missed', 'cancelled'], default: 'booked' },
     bookedAt:    { type: Date, default: Date.now },
     attendedAt:       { type: Date },
+    recordingWatchedAt: { type: Date },
     attendanceSource: { type: String, enum: ['livekit', 'click'] },
     mentorNote:       { type: String, maxlength: 500 },
     reviewRequestedAt: { type: Date },

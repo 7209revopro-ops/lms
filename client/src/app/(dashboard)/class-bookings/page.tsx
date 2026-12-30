@@ -1,5 +1,6 @@
 'use client'
 
+import { noteRecordingOpened } from '@/lib/api/afterClass'
 import { useState, useMemo, useEffect, useRef } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import {
@@ -747,7 +748,7 @@ function SlotModal({group,bookingMap,onBook,onCancel,bookPending,cancelPending,o
                 )}
                 {selSt==='ended'&&(
                   sel.recordingUrl?(
-                    <a href={sel.recordingUrl} target="_blank" rel="noreferrer"
+                    <a href={sel.recordingUrl} target="_blank" rel="noreferrer" onClick={() => noteRecordingOpened(sel.id)}
                       className="flex w-full items-center justify-center gap-2 rounded-2xl py-2.5 text-sm font-medium"
                       style={{background: 'var(--color-bg-inset)',color: 'var(--color-text-secondary)',border: '1px solid var(--color-border)'}}>
                       <Video size={13}/>Watch Recording

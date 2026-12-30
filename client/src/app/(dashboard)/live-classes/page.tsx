@@ -1,5 +1,6 @@
 'use client'
 
+import { noteRecordingOpened } from '@/lib/api/afterClass'
 import { useMemo, useState } from 'react'
 import Link from 'next/link'
 import { motion, AnimatePresence } from 'framer-motion'
@@ -499,7 +500,7 @@ function SessionCard({ live, index, now }: { live: LiveClass; now: number; index
               )}
               {/* External ended — watch Google Drive recording in new tab */}
               {!isInt && rec && (
-                <a href={live.recordingUrl!} target="_blank" rel="noopener noreferrer">
+                <a href={live.recordingUrl!} target="_blank" rel="noopener noreferrer" onClick={() => noteRecordingOpened(live.id)}>
                   <motion.button whileHover={{ scale: 1.04 }} whileTap={{ scale: 0.97 }}
                     className="flex items-center gap-1 rounded-xl px-3 py-1.5 text-[10px] font-bold"
                     style={{ background: 'rgba(34,197,94,0.10)', color: 'var(--color-success)', border: '1px solid rgba(34,197,94,0.22)' }}>

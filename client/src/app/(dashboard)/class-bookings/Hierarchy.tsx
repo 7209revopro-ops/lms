@@ -24,6 +24,7 @@
      passed in — one place that knows what the API can refuse.
    ───────────────────────────────────────────────────────────────────────── */
 
+import { noteRecordingOpened } from '@/lib/api/afterClass'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import Link from 'next/link'
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
@@ -997,9 +998,9 @@ function JoinArea({ lc, now, held, live }: {
     offered and both flattened drafts dropped. Reachable here because an
     instructor who ends a class early leaves `status: 'ended'` on a session
     still inside its scheduled window — exactly when the recording is newest. */
-function RecordingLink({ url }: { url: string }) {
+function RecordingLink({ url, id }: { url: string; id: string }) {
   return (
-    <a href={url} target="_blank" rel="noreferrer"
+    <a href={url} target="_blank" rel="noreferrer" onClick={() => noteRecordingOpened(id)}
       className="cs-focus mt-1.5 flex w-full items-center justify-center gap-1.5 rounded-xl py-2 text-[11.5px] font-semibold outline-none transition-colors"
       style={{ background: 'var(--color-bg-inset)', border: '1px solid var(--color-border)', color: 'var(--color-text-secondary)' }}>
       <Video size={12} strokeWidth={2} />Watch recording
@@ -1254,7 +1255,7 @@ function SessionAction({
         <div>
           <ActionNote tint={SC.attended} icon={<CheckCircle2 size={12} strokeWidth={2.5} />}
             title="Attended" body="You were marked present for this session." />
-          {lc.recordingUrl && <RecordingLink url={lc.recordingUrl} />}
+          {lc.recordingUrl && <RecordingLink url={lc.recordingUrl} id={lc.id} />}
         </div>
       )
 
@@ -1263,7 +1264,7 @@ function SessionAction({
         <div>
           <ActionNote tint={SC.missed} icon={<AlertCircle size={12} strokeWidth={2} />}
             title="Missed" body="This session ran and you were not marked present." />
-          {lc.recordingUrl && <RecordingLink url={lc.recordingUrl} />}
+          {lc.recordingUrl && <RecordingLink url={lc.recordingUrl} id={lc.id} />}
         </div>
       )
 
@@ -1279,7 +1280,7 @@ function SessionAction({
             body={shown === 'cancelled'
               ? 'The academy cancelled this session.'
               : 'This one has finished.'} />
-          {shown !== 'cancelled' && lc.recordingUrl && <RecordingLink url={lc.recordingUrl} />}
+          {shown !== 'cancelled' && lc.recordingUrl && <RecordingLink url={lc.recordingUrl} id={lc.id} />}
         </div>
       )
   }

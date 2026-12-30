@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useRef, useMemo } from 'react'
+import { useState, useRef, useMemo, useEffect } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import {
   ClipboardList, Upload, X, FileText, Image as ImageIcon, CheckCircle2,
@@ -15,6 +15,7 @@ import { useToast } from '@/store/ui.store'
 import Spinner from '@/components/ui/Spinner'
 import { titleCase } from '@/lib/titleCase'
 import { useQueryState } from '@/lib/useQueryState'
+import { useAfterClass, dueWords, todo } from '@/lib/api/afterClass'
 
 /* ── Constants that mirror the API's own limits ──────────
    Keeping these in step with the backend is what makes the form refuse a
@@ -157,6 +158,17 @@ function SubmitCard() {
     [mine],
   )
   const available = (sessions ?? []).filter(s => !taken.has(s.id))
+  /* Arriving from "Start the assignment" (?class=…): that class is picked and the mentor's task names the work. */
+  const [asked] = useQueryState('class', '')
+  const { data: afterClass } = useAfterClass()
+  const askedReady = !!asked && available.some(s => s.id === asked)
+  useEffect(() => {
+    if (!askedReady) return
+    setClassId(asked)
+    const task = afterClass?.find(r => r.id === asked)?.tasks[0]
+    if (task) setTitle(t => t || task.title)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [asked, askedReady, afterClass])
   const picked    = available.find(s => s.id === classId)
 
   const reset = () => { setClassId(''); setTitle(''); setNote(''); setFiles([]) }
@@ -199,7 +211,7 @@ function SubmitCard() {
 
   return (
     <div className="rounded-2xl bg-[var(--color-bg-surface)] p-5" style={{ border: '1px solid var(--color-border)' }}>
-      <h2 className="mb-4 text-sm font-bold" style={{ color: 'var(--color-text-primary)' }}>Send new work</h2>
+      <h2 id="send-work" className="mb-4 scroll-mt-24 text-sm font-bold" style={{ color: 'var(--color-text-primary)' }}>Send new work</h2>
 
       {/* Class — the only thing to choose. Course, module and instructor
           follow from it, so there is no way to send work to the wrong person. */}
@@ -391,6 +403,39 @@ function AssignmentCard({ a }: { a: MyClassAssignment }) {
 }
 
 /* ── Page ────────────────────────────────────────────── */
+/* The work still to send: a class that ended, its mentor's task, and when it is due (2026-12-30). */
+function ToDo() {
+  const { data } = useAfterClass()
+  const [asked, setAsked] = useQueryState('class', '')
+  const rows = todo(data)
+  if (!rows.length) return null
+  return (
+    <section className="mb-5">
+      <h2 className="mb-2 text-sm font-bold" style={{ color: 'var(--color-text-primary)' }}>To do ({rows.length})</h2>
+      <div className="grid grid-cols-1 gap-2.5 md:grid-cols-2">
+        {rows.map(r => r.tasks.slice(0, 1).map(t => (
+          <div key={r.id} className="card-lip flex flex-col p-3.5" style={asked === r.id ? { borderColor: 'var(--color-primary)' } : undefined}>
+            <div className="flex items-start gap-3">
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[13px]" style={{ background: r.late ? '#FEE2E2' : '#E6F0FF', color: r.late ? '#DC2626' : 'var(--color-primary)' }}><ClipboardList size={19} /></span>
+              <div className="min-w-0 flex-1">
+                <p className="text-[15px] font-bold" style={{ color: 'var(--color-heading)' }}>{t.title}</p>
+                <p className="mt-0.5 text-[12.5px] font-medium" style={{ color: 'var(--color-text-muted)' }}>{r.title}{r.module ? ` · ${r.module.title}` : ''}</p>
+                {t.description && <p className="mt-1.5 whitespace-pre-wrap text-[13.5px]" style={{ color: 'var(--color-text-secondary)' }}>{t.description}</p>}
+                {r.taskCount > 1 && <p className="mt-1 text-[12.5px] font-medium" style={{ color: 'var(--color-text-muted)' }}>and {r.taskCount - 1} more task{r.taskCount === 2 ? '' : 's'} for this class</p>}
+              </div>
+            </div>
+            <div className="mt-auto flex items-center justify-between gap-3 pt-3">
+              <span className="rounded-full px-2.5 py-1 text-[11.5px] font-bold" style={{ background: r.late ? '#FEE2E2' : '#E6F0FF', color: r.late ? '#DC2626' : 'var(--color-primary)' }}>{dueWords(r.dueAt)}</span>
+              <button type="button" onClick={() => { setAsked(r.id); document.getElementById('send-work')?.scrollIntoView({ behavior: 'smooth', block: 'start' }) }}
+                className="btn-lip" style={{ minHeight: 40, padding: '0 16px', borderRadius: 14, fontSize: 13.5 }}>Start</button>
+            </div>
+          </div>
+        )))}
+      </div>
+    </section>
+  )
+}
+
 export default function AssignmentsPage() {
   const { data: mine, isLoading } = useMyClassAssignments()
   /* The status pill lives in the address bar (?status=pending): a reload keeps it. */
@@ -410,6 +455,8 @@ export default function AssignmentsPage() {
           Send your work to the instructor who ran the class, and see what they said.
         </p>
       </div>
+
+      <ToDo />
 
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
         <SubmitCard />

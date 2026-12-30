@@ -12,6 +12,7 @@ import { RightSidebar, RightSidebarToggle } from '@/components/layout/RightSideb
 import { VerifyEmailBanner } from '@/components/auth/VerifyEmailBanner'
 import { EnrollmentStatusBanner } from '@/components/auth/EnrollmentStatusBanner'
 import { SecondVerificationPopup } from '@/components/auth/SecondVerification'
+import { ClassCompleteSheet } from '@/components/after-class/AfterClass'
 import { RegistrationRequiredSheet } from '@/components/auth/RegistrationRequiredSheet'
 import { InstallPopup } from '@/components/pwa/InstallPopup'
 import { ChatAlerts } from '@/components/chat/ChatAlerts'
@@ -61,6 +62,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
       <MissedPopup />
       <RegistrationRequiredSheet />
       <SecondVerificationPopup />
+      <ClassCompleteSheet />
       <RightSidebar />
       <RightSidebarToggle />
       <InstallPopup />
