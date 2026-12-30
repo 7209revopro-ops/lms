@@ -1,7 +1,7 @@
-import { JourneyMap } from '@/components/journey/JourneyMap'
+import { redirect } from 'next/navigation'
 
-export const metadata = { title: 'Your journey' }
-
+/* Your Journey is hidden (the user, 2026-12-30): no link leads here any more, and an old bookmark lands on
+   the class schedule. The map itself (components/journey/JourneyMap.tsx) is kept, unused, so it can come back. */
 export default function JourneyPage() {
-  return <JourneyMap />
+  redirect('/class-bookings')
 }

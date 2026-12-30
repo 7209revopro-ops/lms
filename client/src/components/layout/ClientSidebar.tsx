@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
-import { Bell, Milestone,
+import { Bell,
   BookOpen, GraduationCap, Trophy,
   Settings, LogOut, Flame, Map, X, Video, CalendarDays, LifeBuoy, ClipboardList, FolderOpen,
   Ticket, Receipt, Sparkles, Sun, Moon, Monitor, Star, MessageCircle, Search, ShoppingCart, Download,
@@ -24,7 +24,6 @@ const navItems = [
   { label: 'Cart',           href: '/cart',           icon: ShoppingCart },
   { label: 'Class Schedule', href: '/class-bookings', icon: CalendarDays },
   { label: 'My Learning',    href: '/my-learning',    icon: GraduationCap },
-  { label: 'Your Journey',  href: '/journey',        icon: Milestone },
   { label: 'My Bookings',    href: '/my-bookings',    icon: Ticket },
   { label: 'Rate Classes',   href: '/reviews',        icon: Star },
   { label: 'Messages',       href: '/messages',       icon: MessageCircle },

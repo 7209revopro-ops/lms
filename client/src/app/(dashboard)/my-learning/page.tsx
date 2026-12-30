@@ -4,7 +4,7 @@ import { ModuleJourney } from '@/components/home/ModuleJourney'
 import { NextClassCard } from '@/components/home/NextClassCard'
 import { SecondVerificationBanner } from '@/components/auth/SecondVerification'
 import { AssignmentDueCard } from '@/components/after-class/AfterClass'
-import { HomeHeader, DailyQuests, BadgeShelf, ExploreTiles, JourneyEntry, ComingUp, SectionHeader, useUpcomingBookings } from '@/components/home/AppHome'
+import { HomeHeader, DailyQuests, BadgeShelf, ExploreTiles, ComingUp, SectionHeader, useUpcomingBookings } from '@/components/home/AppHome'
 import { useMyStreak } from '@/lib/api/streaks'
 import { useMyAchievements } from '@/lib/api/achievements'
 import { CourseCover } from '@/components/ui/CourseCover'
@@ -88,7 +88,6 @@ export default function MyLearningPage() {
             <NextClassCard />
           </section>
           <div className="order-4 empty:hidden"><ModuleJourney /></div>
-          <div className="order-5 empty:hidden"><JourneyEntry /></div>
           <div className="order-9 space-y-8">
       {/* ── Continue Learning ───────────────────────── */}
       {continuing.length > 0 && (

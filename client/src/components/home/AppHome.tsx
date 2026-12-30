@@ -9,7 +9,7 @@ import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { motion, useReducedMotion } from 'framer-motion'
 import {
-  Bell, ArrowRight, Zap, Flame, Award, BookOpen, Flag, Video, CheckCircle2, Map as MapIcon, Film, Library, Trophy,
+  Bell, ArrowRight, Zap, Flame, Award, BookOpen, Flag, Video, CheckCircle2, Film, Library, Trophy,
   Rocket, Star, Medal, Crown, Heart, GraduationCap, ChevronRight, CalendarDays, type LucideIcon,
 } from 'lucide-react'
 import { useCurrentUser } from '@/lib/api/user'
@@ -262,7 +262,6 @@ export function BadgeShelf({ items }: { items: Achievement[] }) {
 /** Chunky coloured tiles to the rest of the site. */
 export function ExploreTiles() {
   const tiles: { icon: LucideIcon; label: string; face: string; lip: string; href: string }[] = [
-    { icon: MapIcon, label: 'Your journey', face: '#0057B8', lip: '#003D80', href: '/journey' },
     { icon: Film, label: 'Recordings', face: '#0E7C8C', lip: '#095863', href: '/live-classes' },
     { icon: Library, label: 'Catalog', face: '#7C3AED', lip: '#5B21B6', href: '/courses' },
     { icon: Trophy, label: 'Badges', face: '#D97706', lip: '#92400E', href: '/achievements' },
@@ -270,7 +269,7 @@ export function ExploreTiles() {
   return (
     <section className="space-y-3">
       <SectionHeader title="Explore" />
-      <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4 lg:grid-cols-2">
+      <div className="grid grid-cols-3 gap-2.5 lg:grid-cols-3">
         {tiles.map(t => (
           <Link key={t.label} href={t.href} className="chunky relative flex flex-col items-center gap-2 overflow-hidden rounded-[20px] py-4 text-white"
             style={{ background: t.face, '--lip': t.lip } as React.CSSProperties}>
@@ -281,24 +280,6 @@ export function ExploreTiles() {
         ))}
       </div>
     </section>
-  )
-}
-
-/** The way in to the journey map. */
-export function JourneyEntry() {
-  return (
-    <Link href="/journey" className="chunky relative flex items-center gap-4 overflow-hidden rounded-[24px] p-4 text-white"
-      style={{ background: 'linear-gradient(180deg,#8FDD9F,#55C476)', '--lip': '#228B4A' } as React.CSSProperties}>
-      <span aria-hidden className="pointer-events-none absolute -bottom-16 left-1/3 h-36 w-[70%] rounded-full" style={{ background: 'rgba(255,255,255,0.22)' }} />
-      <span className="relative flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-white" style={{ borderBottom: '5px solid rgba(0,0,0,0.16)' }}>
-        <MapIcon size={26} color="#228B4A" />
-      </span>
-      <span className="relative min-w-0 flex-1">
-        <span className="block text-xl font-bold leading-6" style={{ fontFamily: 'var(--font-display)', color: '#0F3D22' }}>Your journey</span>
-        <span className="block text-sm font-semibold" style={{ color: 'rgba(15,61,34,0.78)' }}>Your levels on the map: what is open and what comes next.</span>
-      </span>
-      <ChevronRight size={22} color="#0F3D22" className="relative" />
-    </Link>
   )
 }
 

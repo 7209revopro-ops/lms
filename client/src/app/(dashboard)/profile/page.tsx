@@ -17,7 +17,6 @@ import { useThemeStore } from '@/store/theme.store'
 import { useSheets } from '@/store/sheets.store'
 import { useLevel } from '@/components/home/AppHome'
 import { AvatarImg } from '@/components/ui/AvatarImg'
-import { Dee } from '@/components/ui/Dee'
 
 /* Enrolment status, as a pill on the blue card: a light face, a dark ink. */
 const STATUS_LOOK = {
@@ -157,15 +156,6 @@ export default function ProfilePage() {
         <Stat icon={Trophy} tint="#0057B8" value={level ? String(level.level) : '–'} label="Level" />
         <Stat icon={Award} tint="#7C3AED" value={achievements ? `${achievements.earnedCount ?? 0}/${achievements.total ?? 0}` : '–'} label="Badges" />
       </div>
-
-      <Link href="/journey" className="chunky flex items-center gap-1.5 overflow-hidden rounded-[22px] pr-4" style={{ background: '#0057B8', '--lip': '#003D80' } as React.CSSProperties}>
-        <span className="-mb-0.5 -mt-1.5 shrink-0"><Dee size={86} /></span>
-        <span className="min-w-0 flex-1">
-          <span className="block text-[19px] text-white" style={{ fontFamily: 'var(--font-display)', fontWeight: 700 }}>Your journey</span>
-          <span className="block text-[13.5px]" style={{ color: 'rgba(255,255,255,0.85)' }}>See your levels on the map with Dee.</span>
-        </span>
-        <ChevronRight size={22} color="#fff" />
-      </Link>
 
       <Heading text="Shortcuts" />
       <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
