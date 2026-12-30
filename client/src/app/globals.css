@@ -554,7 +554,9 @@ main .hero-teal:is(.mb-5, .mb-6, .mb-8):has(h1) :is(button, a)[class*='rounded']
 
 /* A map that sits under other things on its page (a course's modules, below the
    schedule's search) keeps its place: no pull up to the top edge. */
-@media (max-width: 639px) { .journey-map.journey-map--inline { margin: 0 -16px; border-radius: 0; } }
+/* On a phone the course's module map is the whole screen (2026-12-30): the search and the layout toggle
+   above it are hidden there (class-bookings/page.tsx), so it runs from the top edge down past the tab bar. */
+@media (max-width: 639px) { .journey-map.journey-map--inline { margin: -24px -16px -8px; border-radius: 0; min-height: 100dvh; } }
 /* The day tiles and the class cards on a course's pages. */
 .day-tile { transition: transform .12s; }
 .day-tile:active { transform: translateY(3px); border-bottom-width: 1px !important; }
