@@ -31,11 +31,10 @@ import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
 import {
   BookOpen, ChevronRight, Globe, Layers, Lock, Users, Clock,
   Share2, Calendar, ArrowLeft, Radio, MapPin, Video, User,
-  CheckCircle2, AlertCircle, X, SlidersHorizontal, Trophy, Play, Hourglass, Sparkles,
+  CheckCircle2, AlertCircle, X, SlidersHorizontal, Trophy, Sparkles,
 } from 'lucide-react'
 import { courseAccent } from '@/lib/courseAccent'
-import { courseIcon, Land, THEMES, GLASS, type Stop } from '@/components/journey/JourneyMap'
-import { Dee } from '@/components/ui/Dee'
+import { courseIcon } from '@/components/journey/JourneyMap'
 import type { LiveClass } from '@/lib/api/liveClasses'
 import type { MyBooking } from '@/lib/api/bookings'
 import { titleCase } from '@/lib/titleCase'
@@ -471,8 +470,17 @@ const fmtTime = (iso: string) =>
    is a stop on the road, in course order with "General sessions" last, and
    tapping one opens its sessions. The schedule does not know which modules you
    have finished, so a stop only says open, nothing scheduled or locked. */
-function CourseMap({ course, modules, ordered, searching, onNavigate }: {
-  course: CourseNode; modules: ModuleNode[]; ordered: ModuleNode[]; searching: boolean
+/* ── The chart map (the user, 2026-12-30: "a chart map style", "with our theme") ──────────────────────
+   A trading academy's own picture of progress: the modules are points on a price line that climbs as the
+   course goes on, over a chart grid with a few candles, in the app's own colours and raised cards.
+   Wide screens read it left to right, like a chart. A phone turns it on its side, so it scrolls down:
+   the line swings left and right and each module's card sits beside its point.
+   The points are real buttons laid over the drawing, so the keyboard and a screen reader get a list. */
+const wob = (i: number, salt = 0) => { const x = Math.sin((i + 1) * 12.9898 + salt * 78.233) * 43758.5453; return (x - Math.floor(x)) * 2 - 1 }
+
+function ChartMap({ course, modules, ordered, here, hue, onNavigate }: {
+  course: CourseNode; modules: ModuleNode[]; ordered: ModuleNode[]; here?: ModuleNode
+  hue: { face: string; lip: string }
   onNavigate: (courseId: string | null, moduleId: string | null) => void
 }) {
   const ref = useRef<HTMLDivElement>(null)
@@ -485,51 +493,220 @@ function CourseMap({ course, modules, ordered, searching, onNavigate }: {
     const ro = new ResizeObserver(measure); ro.observe(el)
     return () => ro.disconnect()
   }, [])
-  /* Each course keeps its own land. */
-  const key = course.id || course.title
-  const theme = THEMES[[...key].reduce((n, c) => n + c.charCodeAt(0), 0) % THEMES.length]!
-  /* Where Dee stands: the first module you can go to classes in. */
-  const here = modules.find(m => !m.blocked && m.sessionCount > 0)
-  const stops = modules.map((m): Stop => {
-    const general = m.id === GENERAL, empty = m.sessionCount === 0
-    const sessions = empty ? 'Nothing scheduled' : plural(m.sessionCount, 'session')
-    return {
-      id: m.id || '_general', title: titleCase(m.title),
-      badge: general ? null : String(m.number ?? ordered.indexOf(m) + 1),
-      tone: m.blocked ? 'locked' : empty ? 'quiet' : m === here ? 'live' : 'open',
-      icon: m.blocked ? Lock : empty ? Hourglass : general ? Calendar : Play,
-      note: m.blocked ? 'Locked' : sessions,
-      flag: m === here ? 'Start here' : undefined,
-      label: `${m.title}, ${sessions}${m.blocked ? ', locked' : ''}`,
+
+  const n = modules.length
+  const wide = w >= 720
+  const STEP = 176, ROW = 132
+  /* The drawing's own size: a wide chart grows sideways past eight or so modules and scrolls. */
+  const W = wide ? Math.max(w, 120 + (n - 1) * STEP + 120) : w
+  const H = wide ? (n === 1 ? 300 : 500) : 56 + n * ROW + 24
+  const pts = modules.map((_, i) => wide
+    ? { x: n === 1 ? W / 2 : 96 + i * (W - 96 - 128) / (n - 1), y: (n === 1 ? H / 2 - 36 : H - 196 - i * (H - 196 - 76) / (n - 1)) + wob(i) * 16 }
+    : { x: (i % 2 ? w - 52 : 52) + wob(i) * 8, y: 56 + i * ROW + 36 })
+  /* Each programme gets its own drawing of the same idea (the user, 2026-12-30):
+       forex    a price chart: a jagged line with candles;
+       digital  an analytics graph: a smooth growth curve over traffic bars (Digital Academy);
+       cma      a ledger: ruled paper with a margin, the line climbing in steps like a running total.
+     Everything else about the map (points, cards, sizes) is shared. */
+  const kind: 'forex' | 'digital' | 'cma' = course.program === 'digital-marketing' ? 'digital' : course.program === 'cma' ? 'cma' : 'forex'
+  type P = { x: number; y: number }
+  const first = pts[0], last = pts[n - 1]
+  /* The points, with where the line comes in from and leaves to. */
+  const seq: P[] = first && last
+    ? [wide ? { x: 0, y: first.y + 34 } : { x: first.x + 30, y: 0 }, ...pts, wide ? { x: W, y: last.y - 26 } : { x: last.x, y: H }]
+    : []
+  const at = (p: P) => `${p.x.toFixed(1)} ${p.y.toFixed(1)}`
+  /* forex: straight runs between the points, with two small ticks on each run so it reads as a market
+     and not a ruler. */
+  const line: P[] = []
+  pts.forEach((p, i) => {
+    line.push(p)
+    const q = pts[i + 1]
+    if (!q) return
+    for (const t of [0.36, 0.68]) {
+      const k = wob(i * 2 + (t > 0.5 ? 1 : 0), 3) * (wide ? 20 : 14)
+      line.push(wide ? { x: p.x + (q.x - p.x) * t, y: p.y + (q.y - p.y) * t + k } : { x: p.x + (q.x - p.x) * t + k, y: p.y + (q.y - p.y) * t })
     }
   })
+  if (seq.length) { line.unshift(seq[0]!); line.push(seq[seq.length - 1]!) }
+  let d = ''
+  if (kind === 'forex') d = line.map((p, i) => `${i ? 'L' : 'M'}${at(p)}`).join(' ')
+  else seq.forEach((q, i) => {
+    const p = seq[i - 1]
+    if (!p) { d = `M${at(q)}`; return }
+    if (kind === 'digital') {
+      /* an easy S between two points, along the way the chart reads */
+      d += wide ? ` C${at({ x: (p.x + q.x) / 2, y: p.y })} ${at({ x: (p.x + q.x) / 2, y: q.y })} ${at(q)}`
+                : ` C${at({ x: p.x, y: (p.y + q.y) / 2 })} ${at({ x: q.x, y: (p.y + q.y) / 2 })} ${at(q)}`
+    } else {
+      /* a step, turning halfway, where no card sits */
+      d += wide ? ` L${at({ x: (p.x + q.x) / 2, y: p.y })} L${at({ x: (p.x + q.x) / 2, y: q.y })} L${at(q)}`
+                : ` L${at({ x: p.x, y: p.y + (q.y - p.y) * 0.6 })} L${at({ x: q.x, y: p.y + (q.y - p.y) * 0.6 })} L${at(q)}`
+    }
+  })
+  const area = wide && kind !== 'cma' ? `${d} L${W} ${H} L0 ${H} Z` : ''
+  const gid = `cm-${(course.id || 'c').slice(-6)}`
+  /* forex: candles ride the ticks, green when that stretch of the line rose, red when it fell. */
+  const candles = kind !== 'forex' ? [] : line.slice(1, -1).filter((_, i) => i % 3 !== 0).map((p, i) => {
+    const prev = line[line.indexOf(p) - 1]!
+    const up = wide ? p.y < prev.y : i % 3 !== 1
+    return { ...p, up, body: 14 + Math.abs(wob(i, 5)) * 16, wick: 10 + Math.abs(wob(i, 7)) * 12 }
+  })
+  /* digital: bars standing under the curve (lying beside it on a phone), a little uneven like real traffic. */
+  const across = (m: number): number => {
+    const k = wide ? 'x' : 'y', o = wide ? 'y' : 'x'
+    for (let i = 1; i < seq.length; i++) {
+      const a = seq[i - 1]!, b = seq[i]!
+      if (m <= b[k] || i === seq.length - 1) { const t = b[k] === a[k] ? 0 : Math.min(1, Math.max(0, (m - a[k]) / (b[k] - a[k]))); return a[o] + (b[o] - a[o]) * t }
+    }
+    return 0
+  }
+  const bars = kind !== 'digital' || !seq.length ? [] : Array.from({ length: Math.floor(((wide ? W : H) - 20) / 34) }, (_, i) => {
+    const m = 24 + i * 34, edge = across(m) + (wide ? 34 : -34) + wob(i, 11) * 12
+    return wide ? { x: m - 9, y: edge, w: 18, h: Math.max(0, H - edge) } : { x: 0, y: m - 8, w: Math.max(0, edge), h: 16 }
+  })
+  /* cma: the blocks of a running total under each step (wide only: on a phone the cards sit there). */
+  const blocks = kind !== 'cma' || !wide ? [] : seq.slice(0, -1).map((p, i) => {
+    const q = seq[i + 1]!, x0 = i === 0 ? 0 : (seq[i - 1]!.x + p.x) / 2, x1 = (p.x + q.x) / 2
+    return { x: x0, y: p.y, w: x1 - x0, h: H - p.y }
+  })
+  const grid = 'var(--color-border)'
+
   return (
-    <div ref={ref} className="journey-map journey-map--inline relative" style={{ background: theme.sky[0] }}>
-      <div className="pointer-events-none sticky z-10 flex h-0 items-start gap-2 px-3" style={{ top: 'calc(var(--app-header-h, 0px) + 10px)' }}>
-        <button type="button" onClick={() => onNavigate(null, null)} aria-label="All courses"
-          className="pointer-events-auto mt-2.5 flex h-11 w-11 shrink-0 items-center justify-center rounded-full" style={GLASS}><ArrowLeft size={22} color="#fff" /></button>
-        <span className="pointer-events-auto mt-2.5 flex h-11 min-w-0 items-center rounded-full px-4" style={GLASS}>
-          <h2 className="truncate text-lg" style={{ color: '#fff', fontFamily: 'var(--font-display)', fontWeight: 700 }}>{titleCase(course.title)}</h2>
-        </span>
-        <span className="flex-1" />
-        <span className="pointer-events-auto mt-2.5 flex h-11 shrink-0 items-center gap-1.5 rounded-full px-3.5 text-[13.5px] font-bold tabular-nums text-white" style={GLASS}
-          aria-label={`${plural(course.sessionCount, 'session')} ahead`}>
-          <Calendar size={15} color="#FCD34D" />{course.sessionCount}
-        </span>
-      </div>
-      {!w ? <div className="h-[60vh]" />
-        : stops.length === 0 ? (
-          <div className="flex flex-col items-center gap-2 px-6 pb-20 pt-28 text-center">
-            <Dee size={110} />
-            <p className="text-lg font-bold" style={{ color: '#0F3D22' }}>{searching ? 'No modules match' : 'No modules yet'}</p>
-            <p className="text-sm font-medium" style={{ color: 'rgba(15,61,34,0.8)' }}>{searching ? 'Try a different search term, or clear the search to see them all.' : 'This course has no upcoming sessions.'}</p>
+    <div ref={ref} className="overflow-hidden rounded-[22px] bg-[var(--color-bg-surface)]" style={{ border: '1px solid var(--color-border)', borderBottom: '5px solid var(--color-lip)' }}>
+      {!w ? <div className="h-[50vh]" /> : (
+        <div className={wide ? 'overflow-x-auto' : ''}>
+          <div className="relative" style={{ width: W, height: H }}>
+            <svg aria-hidden width={W} height={H} className="absolute inset-0">
+              <defs>
+                <linearGradient id={gid} x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0" stopColor={hue.face} stopOpacity="0.16" /><stop offset="1" stopColor={hue.face} stopOpacity="0" />
+                </linearGradient>
+              </defs>
+              {/* the paper: a dotted chart grid, or a ruled ledger with its margin and amount columns */}
+              {kind === 'cma' ? (
+                <>
+                  {Array.from({ length: Math.floor(H / 28) }, (_, i) => <line key={`h${i}`} x1="0" x2={W} y1={(i + 1) * 28} y2={(i + 1) * 28} stroke={grid} />)}
+                  {[wide ? 44 : 22, wide ? 49 : 26].map(x => <line key={x} y1="0" y2={H} x1={x} x2={x} stroke="#EF4444" strokeOpacity="0.35" />)}
+                  {wide && [W - 150, W - 76].map(x => <line key={x} y1="0" y2={H} x1={x} x2={x} stroke={grid} strokeWidth="1.5" />)}
+                  {blocks.map((b, i) => <rect key={i} x={b.x} y={b.y} width={b.w} height={b.h} fill={hue.face} opacity={0.05 + (i % 2) * 0.035} />)}
+                </>
+              ) : (
+                <>
+                  {Array.from({ length: Math.floor(H / 56) }, (_, i) => <line key={`h${i}`} x1="0" x2={W} y1={(i + 1) * 56} y2={(i + 1) * 56} stroke={grid} strokeDasharray="3 6" />)}
+                  {kind === 'forex' && Array.from({ length: Math.floor(W / (wide ? 88 : 69)) }, (_, i) => <line key={`v${i}`} y1="0" y2={H} x1={(i + 1) * (wide ? 88 : 69)} x2={(i + 1) * (wide ? 88 : 69)} stroke={grid} strokeDasharray="3 6" />)}
+                </>
+              )}
+              {bars.map((b, i) => <rect key={i} x={b.x} y={b.y} width={b.w} height={b.h} rx="5" fill={hue.face} opacity="0.13" />)}
+              {area && <path d={area} fill={`url(#${gid})`} />}
+              {candles.map((c, i) => (
+                <g key={i} opacity="0.5">
+                  <line x1={c.x} x2={c.x} y1={c.y - c.body / 2 - c.wick} y2={c.y + c.body / 2 + c.wick} stroke={c.up ? '#16A34A' : '#EF4444'} strokeWidth="1.5" />
+                  <rect x={c.x - 5} y={c.y - c.body / 2} width="10" height={c.body} rx="2" fill={c.up ? '#16A34A' : '#EF4444'} />
+                </g>
+              ))}
+              <path d={d} fill="none" stroke={hue.face} strokeWidth="3.5" strokeLinejoin="round" strokeLinecap="round" />
+            </svg>
+
+            <ol>
+              {modules.map((m, i) => {
+                const p = pts[i]!
+                const general = m.id === GENERAL, empty = m.sessionCount === 0
+                const number = general ? null : m.number ?? ordered.indexOf(m) + 1
+                let next: LiveClass | undefined
+                for (const g of m.groups) {
+                  const x = nextSlot(g.slots)
+                  if (x && (!next || new Date(x.scheduledStart) < new Date(next.scheduledStart))) next = x
+                }
+                const tone = m.blocked ? 'locked' : empty ? 'quiet' : m === here ? 'here' : 'open'
+                const dim = tone === 'locked' || tone === 'quiet'
+                const face = dim ? '#9CA3AF' : hue.face, lip = dim ? '#6B7280' : hue.lip
+                const right = !wide && i % 2 === 1
+                /* The card: under the point on a wide chart (the line climbs away to the right, so that
+                   space is free); beside it on a phone, on the side the point is not. */
+                const cardW = wide ? 156 : w - 124
+                const card = wide
+                  ? { left: Math.min(Math.max(p.x - cardW / 2, 8), W - cardW - 8), top: p.y + 38 }
+                  : { left: right ? 12 : 100, top: p.y - 36 }
+                return (
+                  <li key={m.id || '_general'}>
+                    <button type="button" onClick={() => onNavigate(course.id, m.id)}
+                      aria-label={`${m.title}, ${empty ? 'nothing scheduled' : plural(m.sessionCount, 'session')}${m.blocked ? ', locked' : ''}`}
+                      className="cs-focus group absolute block text-left outline-none" style={{ left: 0, top: 0, width: 0, height: 0 }}>
+                      {tone === 'here' && <span aria-hidden className="absolute animate-ping rounded-full" style={{ left: p.x - 28, top: p.y - 28, width: 56, height: 56, background: hue.face, opacity: 0.22, animationDuration: '2.2s' }} />}
+                      <span className="absolute flex items-center justify-center rounded-full text-white transition-transform group-hover:-translate-y-0.5 group-active:translate-y-0.5"
+                        style={{ left: p.x - 26, top: p.y - 26, width: 52, height: 52, background: face, border: '4px solid var(--color-bg-surface)', boxShadow: `0 4px 0 ${lip}` }}>
+                        {m.blocked ? <Lock size={19} strokeWidth={2.4} /> : number !== null
+                          ? <span className="text-[18px] leading-none tabular-nums" style={{ fontFamily: 'var(--font-display)', fontWeight: 700 }}>{pad2(number)}</span>
+                          : <Calendar size={20} strokeWidth={2.4} />}
+                      </span>
+                      <span className="absolute rounded-[16px] bg-[var(--color-bg-surface)] px-3 py-2 transition-transform group-hover:-translate-y-0.5"
+                        style={{ ...card, width: cardW, border: `1.5px solid ${tone === 'here' ? hue.face : 'var(--color-border)'}`, borderBottom: `4px solid ${tone === 'here' ? hue.lip : 'var(--color-lip)'}` }}>
+                        {tone === 'here' && <span className="mb-1 inline-block rounded-full px-2 py-0.5 text-[10px] font-bold uppercase text-white" style={{ background: hue.face, letterSpacing: 0.6 }}>Start here</span>}
+                        <span className="line-clamp-2 block text-[14px] font-bold leading-[18px]" style={{ color: dim ? 'var(--color-text-secondary)' : 'var(--color-text-primary)' }}>{titleCase(m.title)}</span>
+                        <span className="mt-0.5 block truncate text-[12px] font-semibold" style={{ color: 'var(--color-text-secondary)' }}>
+                          {m.blocked ? 'Locked' : empty ? 'Nothing scheduled' : plural(m.sessionCount, 'session')}
+                        </span>
+                        {next && !m.blocked && <span className="block truncate text-[11.5px] font-medium" style={{ color: 'var(--color-text-muted)' }}>Next {fmtMonthDay(next.scheduledStart)}, {fmtTime(next.scheduledStart)}</span>}
+                      </span>
+                    </button>
+                  </li>
+                )
+              })}
+            </ol>
           </div>
-        ) : (
-          <Land w={w} lead={w < 700 ? 62 : 0} stops={stops} hue={courseAccent(key)} th={theme}
-            label={course.program ? titleCase(course.program.replace('4x-trading', 'Forex').replace(/-/g, ' ')) : 'Modules'} count={String(stops.length)}
-            here={here ? (here.id || '_general') : undefined}
-            onPick={id => onNavigate(course.id, id === '_general' ? GENERAL : id)} />
-        )}
+        </div>
+      )}
+    </div>
+  )
+}
+
+/* A course's modules (the user, 2026-12-30: "more professional", then "a chart map style"): a header in the
+   course's colour, then the chart map above. It replaces the drawn landscape with its road, trees and mascot. */
+function CourseMap({ course, modules, ordered, searching, onNavigate }: {
+  course: CourseNode; modules: ModuleNode[]; ordered: ModuleNode[]; searching: boolean
+  onNavigate: (courseId: string | null, moduleId: string | null) => void
+}) {
+  const key = course.id || course.title
+  const hue = courseAccent(key)
+  const Icon = courseIcon(course.title)
+  /* The first module you can go to classes in. */
+  const here = modules.find(m => !m.blocked && m.sessionCount > 0)
+  const program = course.program ? titleCase(course.program.replace('4x-trading', 'Forex').replace(/-/g, ' ')) : null
+  const open = modules.filter(m => !m.blocked).length
+
+  return (
+    <div className="mx-auto w-full max-w-[1100px]">
+      {/* ── the course ── */}
+      <div className="mb-4 overflow-hidden rounded-[22px] bg-[var(--color-bg-surface)]" style={{ border: '1px solid var(--color-border)' }}>
+        <div className="flex items-center gap-3 px-3 py-3 sm:px-5 sm:py-4" style={{ background: hue.face }}>
+          <button type="button" onClick={() => onNavigate(null, null)} aria-label="All courses"
+            className="cs-focus flex h-10 w-10 shrink-0 items-center justify-center rounded-full outline-none" style={{ background: 'rgba(255,255,255,0.18)' }}>
+            <ArrowLeft size={20} color="#fff" />
+          </button>
+          <div className="min-w-0 flex-1">
+            {program && <p className="truncate text-[11px] font-bold uppercase" style={{ letterSpacing: 1, color: 'rgba(255,255,255,0.8)' }}>{program}</p>}
+            <h2 className="line-clamp-2 text-[19px] leading-6 sm:truncate sm:text-[22px] sm:leading-7" style={{ color: '#fff', fontFamily: 'var(--font-display)', fontWeight: 700 }}>{titleCase(course.title)}</h2>
+          </div>
+          <span aria-hidden className="hidden h-11 w-11 shrink-0 items-center justify-center rounded-full bg-white sm:flex"><Icon size={22} color={hue.face} strokeWidth={2.4} /></span>
+        </div>
+        <div className="grid grid-cols-3 divide-x" style={{ borderColor: 'var(--color-border)' }}>
+          {([[String(modules.length), modules.length === 1 ? 'Module' : 'Modules'], [String(open), 'Open to you'], [String(course.sessionCount), course.sessionCount === 1 ? 'Class ahead' : 'Classes ahead']] as const).map(([n, label]) => (
+            <div key={label} className="px-2 py-2.5 text-center" style={{ borderColor: 'var(--color-border)' }}>
+              <p className="text-[17px] leading-5 tabular-nums" style={{ fontFamily: 'var(--font-display)', fontWeight: 700, color: 'var(--color-heading)' }}>{n}</p>
+              <p className="truncate text-[11.5px] font-semibold" style={{ color: 'var(--color-text-secondary)' }}>{label}</p>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      {modules.length === 0 ? (
+        <Empty icon={<Calendar size={26} style={{ color: 'var(--color-primary)' }} />}
+          title={searching ? 'No modules match' : 'No modules yet'}
+          body={searching ? 'Try a different search term, or clear the search to see them all.' : 'This course has no upcoming sessions.'} />
+      ) : (
+        <ChartMap course={course} modules={modules} ordered={ordered} here={here} hue={hue} onNavigate={onNavigate} />
+      )}
     </div>
   )
 }
