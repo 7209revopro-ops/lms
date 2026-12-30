@@ -48,6 +48,7 @@ export type {
 ───────────────────────────────────────────────────── */
 import type { IUser } from './schema.ts'
 import { toAssetUrl } from '@/utils/assetUrl.ts'
+import { secondVerificationOf, type SecondVerification } from '@/utils/secondVerification.ts'
 
 const SAFE_USER_FIELDS = [
   'id', 'name', 'email', 'pendingEmail', 'avatarUrl', 'role',
@@ -71,7 +72,10 @@ const SAFE_USER_FIELDS = [
 
 type SafeUserField = typeof SAFE_USER_FIELDS[number]
 
-export type SafeUser = Pick<IUser, Extract<keyof IUser, SafeUserField>>
+export type SafeUser = Pick<IUser, Extract<keyof IUser, SafeUserField>> & {
+  /** Photo or ID still owed (utils/secondVerification.ts) — worked out, never stored. */
+  secondVerification?: SecondVerification
+}
 
 export function toSafeUser(user: IUser): SafeUser {
   const obj = user.toObject() as Record<string, unknown>
@@ -81,5 +85,6 @@ export function toSafeUser(user: IUser): SafeUser {
   }
   /* Route avatars through the asset proxy so they load from the private bucket. */
   if (typeof out['avatarUrl'] === 'string') out['avatarUrl'] = toAssetUrl(out['avatarUrl'] as string)
+  if (obj['role'] === 'student') out['secondVerification'] = secondVerificationOf(obj)
   return out as SafeUser
 }

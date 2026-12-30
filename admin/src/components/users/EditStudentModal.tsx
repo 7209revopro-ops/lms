@@ -740,6 +740,23 @@ export function EditStudentModal({ user, onClose, onSuccess }: Props) {
               </div>
             )}
 
+            {/* Second verification (backend utils/secondVerification.ts, 2026-12-30): an approved student
+                with no photo or ID on file is asked for them on the website and the app. Same rule here. */}
+            {(() => {
+              const u = user as { enrollmentStatus?: string; registrationDue?: boolean; enrollmentApplication?: { photoUrl?: string; idDocUrl?: string; passportUrl?: string } }
+              if (u.enrollmentStatus !== 'approved' || u.registrationDue) return null
+              const a = u.enrollmentApplication ?? {}
+              const missing = [!a.photoUrl && 'photo', !a.idDocUrl && !a.passportUrl && 'ID'].filter(Boolean) as string[]
+              return (
+                <div className="flex items-center gap-2 border-t border-k-line px-6 py-3 text-xs">
+                  <span className="font-bold uppercase tracking-widest" style={{ color: 'var(--k-mute)' }}>Second verification</span>
+                  {missing.length
+                    ? <span className="rounded-full px-2 py-0.5 font-semibold" style={{ background: 'rgba(217,119,6,0.12)', color: '#B45309' }}>Pending · {missing.join(' and ')} missing</span>
+                    : <span className="rounded-full px-2 py-0.5 font-semibold" style={{ background: 'rgba(22,163,74,0.12)', color: '#15803D' }}>Done</span>}
+                </div>
+              )
+            })()}
+
             {/* Course access section */}
             <div className="border-t border-k-line px-6 pb-4 pt-4">
               {/* Section header */}

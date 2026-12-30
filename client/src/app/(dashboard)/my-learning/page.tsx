@@ -2,6 +2,7 @@
 
 import { ModuleJourney } from '@/components/home/ModuleJourney'
 import { NextClassCard } from '@/components/home/NextClassCard'
+import { SecondVerificationBanner } from '@/components/auth/SecondVerification'
 import { HomeHeader, DailyQuests, BadgeShelf, ExploreTiles, JourneyEntry, ComingUp, SectionHeader, useUpcomingBookings } from '@/components/home/AppHome'
 import { useMyStreak } from '@/lib/api/streaks'
 import { useMyAchievements } from '@/lib/api/achievements'
@@ -75,17 +76,19 @@ export default function MyLearningPage() {
     <div className="space-y-8">
       {/* ── The app's home screen: header, quests, next class, journey, badges ── */}
       <HomeHeader />
-      <DailyQuests streak={streak} booked={upcoming.length > 0} />
-      <section className="space-y-3">
-        <SectionHeader title="Your next class" action={{ label: 'All bookings', href: '/my-bookings' }} />
-        <NextClassCard />
-      </section>
-      <ModuleJourney />
-        <JourneyEntry />
-      {!!achievements?.items.length && <BadgeShelf items={achievements.items} />}
-      <ComingUp rows={upcoming.slice(1)} />
-      <ExploreTiles />
-
+      {/* A phone reads this as one column, in the order of the numbers. A laptop (globals.css .home-cols)
+          gets two: what to do next on the left, and a rail on the right for the notice, the badges, the
+          later classes and the ways out. An empty slot takes no room. */}
+      <div className="home-cols">
+        <div className="home-main">
+          <div className="order-2 empty:hidden"><DailyQuests streak={streak} booked={upcoming.length > 0} /></div>
+          <section className="order-3 space-y-3">
+            <SectionHeader title="Your next class" action={{ label: 'All bookings', href: '/my-bookings' }} />
+            <NextClassCard />
+          </section>
+          <div className="order-4 empty:hidden"><ModuleJourney /></div>
+          <div className="order-5 empty:hidden"><JourneyEntry /></div>
+          <div className="order-9 space-y-8">
       {/* ── Continue Learning ───────────────────────── */}
       {continuing.length > 0 && (
         <motion.section variants={stagger} initial="hidden" animate="show">
@@ -180,6 +183,16 @@ export default function MyLearningPage() {
           )}
         </AnimatePresence>
       </section>
+          </div>
+        </div>
+        <aside className="home-rail">
+          {/* Under the hero on a phone, not above it: the hero runs to the top edge there. */}
+          <div className="order-1 empty:hidden"><SecondVerificationBanner /></div>
+          <div className="order-6 empty:hidden">{!!achievements?.items.length && <BadgeShelf items={achievements.items} />}</div>
+          <div className="order-7 empty:hidden"><ComingUp rows={upcoming.slice(1)} /></div>
+          <div className="order-8 empty:hidden"><ExploreTiles /></div>
+        </aside>
+      </div>
     </div>
   )
 }

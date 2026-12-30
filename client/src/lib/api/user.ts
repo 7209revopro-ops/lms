@@ -63,6 +63,8 @@ export interface CurrentUser {
   /** Account made by a guest checkout on /explore: paid and approved, the full registration form still to fill. */
   registrationDue?: boolean
   enrollmentApplication?:       EnrollmentApplication
+  /** Approved, but the photo or ID is still missing (backend utils/secondVerification.ts). Nothing is held back. */
+  secondVerification?: { due: boolean; missing: Array<'photo' | 'id'> }
   createdAt:      string
   updatedAt:      string
   impersonation?: ImpersonationState

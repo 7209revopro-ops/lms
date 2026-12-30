@@ -11,6 +11,7 @@ import { MissedPopup } from '@/components/notifications/MissedPopup'
 import { RightSidebar, RightSidebarToggle } from '@/components/layout/RightSidebar'
 import { VerifyEmailBanner } from '@/components/auth/VerifyEmailBanner'
 import { EnrollmentStatusBanner } from '@/components/auth/EnrollmentStatusBanner'
+import { SecondVerificationPopup } from '@/components/auth/SecondVerification'
 import { RegistrationRequiredSheet } from '@/components/auth/RegistrationRequiredSheet'
 import { InstallPopup } from '@/components/pwa/InstallPopup'
 import { ChatAlerts } from '@/components/chat/ChatAlerts'
@@ -59,6 +60,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
       <NotificationsSheet />
       <MissedPopup />
       <RegistrationRequiredSheet />
+      <SecondVerificationPopup />
       <RightSidebar />
       <RightSidebarToggle />
       <InstallPopup />

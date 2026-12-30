@@ -17,7 +17,9 @@ function hasWebGL() {
    profile banner: a friendly robot. It is a real 3D model (Robot3D) where the
    browser has WebGL; the SVG below is the same robot drawn flat, shown while
    the model loads and wherever 3D cannot run.
-   Decorative only: the words beside it carry the meaning. */
+   He wears a graduation cap and the Delta mark on his chest (2026-12-30), in both.
+   Decorative only: the words beside it carry the meaning — a tap or a drag on
+   the 3D one just makes him hop or turn. */
 export function Dee({ size = 96, className = '' }: { size?: number; className?: string }) {
   const u = useId().replace(/:/g, '')
   const g = (n: string) => `url(#${u}${n})`
@@ -45,10 +47,6 @@ export function Dee({ size = 96, className = '' }: { size?: number; className?: 
           </radialGradient>
         </defs>
         <ellipse cx="100" cy="190" rx="46" ry="6" fill="rgba(0,0,0,0.16)" />
-        {/* antenna */}
-        <rect x="97" y="14" width="6" height="18" rx="3" fill="#A9B6CB" />
-        <circle cx="100" cy="12" r="8" fill={g('gold')} />
-        <circle cx="97.5" cy="9.5" r="2.4" fill="#fff" opacity="0.9" />
         {/* arms */}
         <rect x="30" y="122" width="22" height="42" rx="11" fill={g('shell')} />
         <rect x="148" y="122" width="22" height="42" rx="11" fill={g('shell')} />
@@ -60,8 +58,9 @@ export function Dee({ size = 96, className = '' }: { size?: number; className?: 
         {/* body */}
         <rect x="52" y="112" width="96" height="66" rx="28" fill={g('shell')} />
         <path d="M56 152 C70 176 130 176 144 152 C144 168 132 178 120 178 H80 C68 178 56 168 56 152 Z" fill="rgba(60,80,120,0.16)" />
-        <rect x="76" y="130" width="48" height="26" rx="13" fill={g('blue')} />
-        <path d="M90 143 L97 150 L111 136" fill="none" stroke="#fff" strokeWidth="5" strokeLinecap="round" strokeLinejoin="round" />
+        <rect x="68" y="128" width="64" height="32" rx="12" fill={g('blue')} />
+        {/* the Delta logo itself */}
+        <image href="/logo-badge.png" x="74" y="132.5" width="52" height="23.5" preserveAspectRatio="xMidYMid meet" />
         {/* neck */}
         <rect x="86" y="104" width="28" height="12" rx="5" fill="#8E9CB3" />
         {/* ears */}
@@ -78,8 +77,15 @@ export function Dee({ size = 96, className = '' }: { size?: number; className?: 
         <circle cx="82" cy="63" r="3" fill="#fff" />
         <circle cx="124" cy="63" r="3" fill="#fff" />
         <path d="M90 84 Q100 91 110 84" fill="none" stroke="#5EEAD4" strokeWidth="3.5" strokeLinecap="round" />
-        {/* shine on the head */}
-        <ellipse cx="70" cy="38" rx="22" ry="6" fill="#fff" opacity="0.75" />
+        {/* graduation cap, its tassel, and the antenna up through it */}
+        <rect x="62" y="26" width="76" height="14" rx="6" fill="#0E1D3D" />
+        <path d="M100 11 L170 25 L100 39 L30 25 Z" fill="#13264D" />
+        <path d="M100 11 L170 25 L100 39 L30 25 Z" fill="none" stroke="rgba(255,255,255,0.14)" strokeWidth="1" />
+        <path d="M100 25 L146 30 V52" fill="none" stroke="#F8B400" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
+        <path d="M142 52 H150 L148.5 64 H143.5 Z" fill={g('gold')} />
+        <rect x="97.5" y="10" width="5" height="14" rx="2.5" fill="#A9B6CB" />
+        <circle cx="100" cy="8" r="6.5" fill={g('gold')} />
+        <circle cx="98" cy="6" r="2" fill="#fff" opacity="0.9" />
       </svg>
       {mode !== 'flat' && <Robot3D onReady={() => setMode('3d')} onFail={() => setMode('flat')} />}
     </span>

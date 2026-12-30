@@ -63,6 +63,14 @@ export default function Home() {
         {user.isVerified === false && !verifyBannerHidden && (
           <VerifyBanner email={user.email} onHide={() => { verifyBannerHidden = true; rerender(n => n + 1) }} />
         )}
+        {user.secondVerification?.due && (
+          <Card onPress={() => router.push('/profile/verify')} accessibilityLabel={t('secondVerification.title')}
+            style={{ flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: colors.primaryLight, borderColor: colors.primary }}>
+            <Glyph name="shield-checkmark-outline" size={22} color={colors.primary} />
+            <Text style={{ flex: 1, fontFamily: fonts.semibold, fontSize: 14, color: colors.primary }}>{t('secondVerification.title')}</Text>
+            <Glyph name="chevron-forward" size={18} color={colors.primary} />
+          </Card>
+        )}
         {needsFullRegistration(user) && (
           <Card onPress={() => router.push('/profile/complete')} accessibilityLabel={t('account.completeRegistration')}
             style={{ flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: colors.primaryLight, borderColor: colors.primary }}>

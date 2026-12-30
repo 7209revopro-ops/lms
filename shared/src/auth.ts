@@ -27,6 +27,9 @@ export interface CurrentUser {
   /** Bought on the website's /explore and not yet registered: booking, joining and lessons
    *  wait for the full registration (backend utils/registrationGate.ts). */
   registrationDue?:  boolean
+  /** Approved, but the photo or ID is still missing (backend utils/secondVerification.ts): asked for
+   *  by a notice and a pop-up each time the app opens. Nothing is held back. */
+  secondVerification?: { due: boolean; missing: Array<'photo' | 'id'> }
   rejectionReason?:  string | null
   enrollmentCancellationReason?: string | null
 }

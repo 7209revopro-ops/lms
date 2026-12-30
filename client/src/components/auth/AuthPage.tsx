@@ -6,6 +6,7 @@ import { ChevronRight, UserPlus } from 'lucide-react'
 import { WelcomeHero } from './WelcomeHero'
 import { LoginForm } from './LoginForm'
 import { SignupQuestions } from './SignupQuestions'
+import { SIGNUP_OPEN } from '@/lib/signup'
 
 type AuthMode = 'login' | 'register'
 
@@ -21,7 +22,8 @@ interface AuthPageProps {
    it is a split screen: the welcome card fills the left half, top to bottom,
    and the form sits in the middle of the right half. */
 export function AuthPage({ initialMode, lockFull = false }: AuthPageProps) {
-  const [mode, setMode] = useState<AuthMode>(initialMode)
+  /* Sign-up closed (lib/signup.ts): only Sign in is offered. */
+  const [mode, setMode] = useState<AuthMode>(SIGNUP_OPEN ? initialMode : 'login')
   const login = mode === 'login'
 
   const switchMode = (next: AuthMode) => {
@@ -57,9 +59,9 @@ export function AuthPage({ initialMode, lockFull = false }: AuthPageProps) {
                   <h2 className="text-[32px] leading-10">Sign in</h2>
                   <p className="mt-1.5 text-base font-medium text-[var(--color-text-secondary)]">Enter your email and we will send you a code.</p>
                 </div>
-                <LoginForm onSwitch={() => switchMode('register')} />
+                <LoginForm onSwitch={SIGNUP_OPEN ? () => switchMode('register') : undefined} />
                 <div className="flex-1 lg:hidden" />
-                <NewHere onClick={() => switchMode('register')} />
+                {SIGNUP_OPEN && <NewHere onClick={() => switchMode('register')} />}
                 <p className="pb-5 text-center text-xs text-[var(--color-text-muted)] lg:pb-0">
                   © {new Date().getFullYear()} Delta Institutions ·{' '}
                   <Link href="/privacy" className="hover:underline">Privacy</Link> · <Link href="/terms" className="hover:underline">Terms</Link>
