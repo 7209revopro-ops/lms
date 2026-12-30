@@ -14,11 +14,33 @@
    Reduced motion: one still pose, no loop, no touch. */
 import { Component, useEffect, useMemo, useRef, useState, type MutableRefObject, type PointerEvent as RPointerEvent, type ReactNode } from 'react'
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
-import { SRGBColorSpace, TextureLoader, type Group, type Mesh, type Texture } from 'three'
+import { PMREMGenerator, SRGBColorSpace, TextureLoader, type Group, type Mesh, type Texture } from 'three'
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 
 const WHITE = '#F4F7FC', BLUE = '#0A63CC', NAVY = '#0B1730', TEAL = '#5EEAD4', GOLD = '#F8B400', GREY = '#8E9CB3'
 const CAP = '#13264D', PAGE = '#FFFDF6'
+
+/* Clearcoat paint (the user, 2026-12-30): the white and blue shell is painted like a car body, a slightly
+   soft colour coat under a hard glossy lacquer. The cap, the book and the gold stay as they were (cloth,
+   paper, metal). A lacquer only shows when it has something to mirror, so the scene gets a small studio
+   room to reflect (Studio, below): built once in the browser, no file to download. */
+function Paint({ color }: { color: string }) {
+  return <meshPhysicalMaterial color={color} roughness={0.42} metalness={0.08} clearcoat={1} clearcoatRoughness={0.06} envMapIntensity={0.55} />
+}
+
+function Studio() {
+  const { gl, scene } = useThree()
+  useEffect(() => {
+    const pmrem = new PMREMGenerator(gl)
+    const room = new RoomEnvironment()
+    const env = pmrem.fromScene(room, 0.04)
+    scene.environment = env.texture
+    scene.environmentIntensity = 0.5
+    return () => { scene.environment = null; env.dispose(); pmrem.dispose(); room.dispose?.() }
+  }, [gl, scene])
+  return null
+}
 /* The whole of him, cap and antenna included, inside the camera's view. */
 const SIZE = 0.86, REST_Y = -0.21
 /* public/logo-badge.png is 640 × 289; seven thin layers give it its raised edge. */
@@ -148,8 +170,8 @@ function Model({ still, control }: { still: boolean; control: MutableRefObject<C
       <group ref={root} position={[0, REST_Y, 0]} scale={SIZE} rotation={[0.06, still ? -0.25 : 0, 0]}>
         {/* head */}
         <group ref={head} position={[0, 0.56, 0]}>
-          <mesh geometry={headG}><meshStandardMaterial color={WHITE} roughness={0.3} /></mesh>
-          <mesh geometry={visorG} position={[0, 0, 0.42]}><meshStandardMaterial color={NAVY} roughness={0.1} metalness={0.35} /></mesh>
+          <mesh geometry={headG}><Paint color={WHITE} /></mesh>
+          <mesh geometry={visorG} position={[0, 0, 0.42]}><meshPhysicalMaterial color={NAVY} roughness={0.08} metalness={0.35} clearcoat={1} clearcoatRoughness={0.03} /></mesh>
           {eye(eyeL, -0.25)}
           {eye(eyeR, 0.25)}
           <mesh position={[0, -0.12, 0.545]} rotation={[0, 0, Math.PI]}>
@@ -157,7 +179,7 @@ function Model({ still, control }: { still: boolean; control: MutableRefObject<C
           </mesh>
           {[-1, 1].map(side => (
             <mesh key={side} position={[side * 0.79, 0, 0]} rotation={[0, 0, Math.PI / 2]}>
-              <cylinderGeometry args={[0.2, 0.2, 0.14, 32]} /><meshStandardMaterial color={BLUE} roughness={0.3} />
+              <cylinderGeometry args={[0.2, 0.2, 0.14, 32]} /><Paint color={BLUE} />
             </mesh>
           ))}
 
@@ -184,12 +206,12 @@ function Model({ still, control }: { still: boolean; control: MutableRefObject<C
 
         {/* neck, body */}
         <mesh position={[0, -0.02, 0]}><cylinderGeometry args={[0.17, 0.2, 0.16, 24]} /><meshStandardMaterial color={GREY} metalness={0.5} roughness={0.35} /></mesh>
-        <mesh geometry={bodyG} position={[0, -0.56, 0]}><meshStandardMaterial color={WHITE} roughness={0.3} /></mesh>
+        <mesh geometry={bodyG} position={[0, -0.56, 0]}><Paint color={WHITE} /></mesh>
 
         {/* the Delta logo on his chest — the real one (public/logo-badge.png), raised off the badge:
             the same picture stacked in thin layers, shaded underneath, so it has an edge and catches the light */}
         <group position={[0, -0.5, 0.37]}>
-          <mesh geometry={badgeG}><meshStandardMaterial color={BLUE} roughness={0.22} metalness={0.15} /></mesh>
+          <mesh geometry={badgeG}><Paint color={BLUE} /></mesh>
           {logo && LAYERS.map(i => (
             <mesh key={i} position={[0, 0, 0.062 + i * 0.0045]} renderOrder={i}>
               <planeGeometry args={[0.6, 0.6 * LOGO_RATIO]} />
@@ -200,8 +222,8 @@ function Model({ still, control }: { still: boolean; control: MutableRefObject<C
 
         {/* arms: the left one carries his book, the right one waves from the shoulder and bends at the elbow */}
         <group position={[-0.62, -0.34, 0]} rotation={[0.25, 0, -0.16]}>
-          <mesh position={[0, -0.22, 0]}><capsuleGeometry args={[0.115, 0.26, 6, 16]} /><meshStandardMaterial color={WHITE} roughness={0.3} /></mesh>
-          <mesh position={[0, -0.47, 0]}><sphereGeometry args={[0.135, 24, 16]} /><meshStandardMaterial color={BLUE} roughness={0.3} /></mesh>
+          <mesh position={[0, -0.22, 0]}><capsuleGeometry args={[0.115, 0.26, 6, 16]} /><Paint color={WHITE} /></mesh>
+          <mesh position={[0, -0.47, 0]}><sphereGeometry args={[0.135, 24, 16]} /><Paint color={BLUE} /></mesh>
           <group position={[0.07, -0.5, 0.17]} rotation={[-0.2, 0.5, 0.12]}>
             <mesh geometry={coverG}><meshStandardMaterial color="#0FA3A3" roughness={0.45} /></mesh>
             {/* pages showing on three sides, and a gold band on the cover */}
@@ -211,17 +233,17 @@ function Model({ still, control }: { still: boolean; control: MutableRefObject<C
           </group>
         </group>
         <group ref={arm} position={[0.62, -0.34, 0]} rotation={[0, 0, still ? 2.05 : 0.12]}>
-          <mesh position={[0, -0.12, 0]}><capsuleGeometry args={[0.115, 0.1, 6, 16]} /><meshStandardMaterial color={WHITE} roughness={0.3} /></mesh>
+          <mesh position={[0, -0.12, 0]}><capsuleGeometry args={[0.115, 0.1, 6, 16]} /><Paint color={WHITE} /></mesh>
           <group ref={forearm} position={[0, -0.24, 0]} rotation={[0, 0, still ? 0.55 : 0.05]}>
-            <mesh position={[0, -0.1, 0]}><capsuleGeometry args={[0.108, 0.1, 6, 16]} /><meshStandardMaterial color={WHITE} roughness={0.3} /></mesh>
-            <mesh position={[0, -0.25, 0]}><sphereGeometry args={[0.135, 24, 16]} /><meshStandardMaterial color={BLUE} roughness={0.3} /></mesh>
+            <mesh position={[0, -0.1, 0]}><capsuleGeometry args={[0.108, 0.1, 6, 16]} /><Paint color={WHITE} /></mesh>
+            <mesh position={[0, -0.25, 0]}><sphereGeometry args={[0.135, 24, 16]} /><Paint color={BLUE} /></mesh>
           </group>
         </group>
 
         {/* feet */}
         {[-1, 1].map(side => (
           <mesh key={side} position={[side * 0.24, -1.06, 0.04]} scale={[1, 0.7, 1.25]}>
-            <sphereGeometry args={[0.19, 24, 16]} /><meshStandardMaterial color={BLUE} roughness={0.3} />
+            <sphereGeometry args={[0.19, 24, 16]} /><Paint color={BLUE} />
           </mesh>
         ))}
       </group>
@@ -285,11 +307,12 @@ export default function Robot3D({ onReady, onFail }: { onReady: () => void; onFa
         <Canvas flat dpr={[1, 2]} frameloop={seen && !still ? 'always' : 'demand'}
           camera={{ position: [0, 0.05, 5.8], fov: 27 }} gl={{ antialias: true, alpha: true, powerPreference: 'low-power' }}
           style={{ pointerEvents: 'none' }} onCreated={() => onReady()}>
-          <hemisphereLight args={['#ffffff', '#9FB4D6', 1.2]} />
+          <hemisphereLight args={['#ffffff', '#9FB4D6', 0.95]} />
           <directionalLight position={[2.5, 4, 5]} intensity={2.1} />
           <directionalLight position={[-4, 1, -2]} intensity={0.8} color="#7DB5FF" />
           {/* a low warm fill, so the cap and the book are not lost in their own shade */}
           <directionalLight position={[0, -2, 4]} intensity={0.45} color="#FFE9C2" />
+          <Studio />
           <Model still={still} control={control} />
         </Canvas>
       </Guard>
