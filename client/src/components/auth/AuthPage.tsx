@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import { ChevronRight, UserPlus } from 'lucide-react'
 import { WelcomeHero } from './WelcomeHero'
@@ -43,8 +43,30 @@ export function AuthPage({ initialMode, lockFull = false }: AuthPageProps) {
     window.history.replaceState(null, '', (next === 'login' ? '/login' : '/register') + (q.toString() ? `?${q}` : ''))
   }
 
+  /* The phone keyboard covers the lower half of the screen, and this page is exactly one screen tall, so a
+     field under the keyboard had nowhere to go (the code boxes, 2026-12-30). While the keyboard is up, the
+     page gets that much room at the bottom and the field being typed in is brought to the middle of what
+     is left. */
+  const scroller = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const vv = window.visualViewport, box = scroller.current
+    if (!vv || !box) return
+    const settle = () => {
+      const hidden = Math.max(0, window.innerHeight - vv.height - vv.offsetTop)
+      box.style.paddingBottom = hidden > 80 ? `${hidden}px` : ''
+      const at = document.activeElement
+      if (hidden > 80 && at instanceof HTMLElement && box.contains(at) && /^(INPUT|TEXTAREA|SELECT)$/.test(at.tagName)) {
+        (at.closest('label') ?? at).scrollIntoView({ block: 'center', behavior: 'smooth' })
+      }
+    }
+    const onFocus = () => setTimeout(settle, 250)
+    vv.addEventListener('resize', settle)
+    box.addEventListener('focusin', onFocus)
+    return () => { vv.removeEventListener('resize', settle); box.removeEventListener('focusin', onFocus) }
+  }, [mode])
+
   return (
-    <div className="h-dvh w-full overflow-y-auto" key={mode}>
+    <div ref={scroller} className="h-dvh w-full overflow-y-auto" key={mode}>
       <div className="mx-auto flex min-h-full w-full max-w-[1120px] flex-col gap-5 px-5 pt-[calc(20px+env(safe-area-inset-top,0px))] sm:px-8 lg:grid lg:max-w-[1760px] lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] lg:gap-0 lg:p-4">
         <WelcomeHero
           className={`lg:sticky lg:top-4 lg:block lg:h-[calc(100dvh-32px)] lg:max-w-none lg:self-start ${login ? 'mx-auto w-full max-w-[480px]' : 'hidden'}`}

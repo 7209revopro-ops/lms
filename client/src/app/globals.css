@@ -249,11 +249,14 @@ body {
    exactly what happened to the settings Bio field on the first attempt;
    `textarea:not([hidden])` is (0,1,1) and wins. Checkboxes, radios and
    ranges are excluded - they have no text and iOS does not zoom for them. */
-@media (max-width: 639.98px) {
+@media (max-width: 1023.98px) {
   input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='color']),
   textarea:not([hidden]),
   select:not([hidden]) {
-    font-size: 16px;
+    /* !important since 2026-12-30: an arbitrary size such as text-[15px] (the sign-in and sign-up fields)
+       was still winning on the phone, and the page zoomed on every tap. Up to 1023px, so a phone held
+       sideways and a small tablet are covered too. */
+    font-size: 16px !important;
   }
 }
 

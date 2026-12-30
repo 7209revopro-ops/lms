@@ -1242,6 +1242,9 @@ export default function ClassBookingsPage() {
   const view: 'courses'|'sessions' = viewParam==='sessions'?'sessions':'courses'
   const hCourse = courseParam || null
   const hModule = moduleParam===NO_MODULE ? null : moduleParam===GENERAL_IN_URL ? '' : moduleParam
+  /* A module is open (2026-12-30): on a phone its page is the sessions, so the search ribbon and the
+     layout toggle are hidden there; the back link on the page leads out. */
+  const inModule = hModule !== null
   const moduleToUrl = (m:string|null) => m===null ? null : m==='' ? GENERAL_IN_URL : m
 
   const [openKey,    setOpenKey]    = useState<GroupKey|null>(null)
@@ -1778,7 +1781,7 @@ export default function ClassBookingsPage() {
         </motion.div>}
 
         {/* ─── FILTER BAR ───────────────────────────────────────── */}
-        <div className="mb-4 relative" ref={panelRef}>
+        <div className={`mb-4 relative ${inModule ? 'max-sm:hidden' : ''}`} ref={panelRef}>
           <motion.div initial={{opacity:0,y:6}} animate={{opacity:1,y:0}} transition={{delay:0.08}}
             /* Wraps instead of squeezing. On one line the search is `flex-1`,
                which at 375px left it 62px wide — narrower than its own
@@ -1961,7 +1964,7 @@ export default function ClassBookingsPage() {
         {/* Both views read the same sessions; they differ only in how they are
             arranged. The flat list stays reachable because "what is on this
             week" is a real question the tree answers badly. */}
-        <div className="mb-4 inline-flex items-center gap-1 rounded-full p-1"
+        <div className={`mb-4 inline-flex items-center gap-1 rounded-full p-1 ${inModule ? 'max-sm:hidden' : ''}`}
           role="tablist" aria-label="Schedule layout"
           style={{background: 'var(--color-bg-inset)',border: '1px solid var(--color-border)'}}>
           {([['courses','Courses',<LayoutGrid key="g" size={12} strokeWidth={2.25}/>],

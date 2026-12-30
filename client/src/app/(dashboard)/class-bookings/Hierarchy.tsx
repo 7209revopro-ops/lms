@@ -98,7 +98,7 @@ function Pill({ icon, children, rgb = '0,87,184', solid }: {
 
 function Crumbs({ trail }: { trail: { label: string; onClick?: () => void }[] }) {
   return (
-    <nav aria-label="Breadcrumb" className="mb-4 flex flex-wrap items-center gap-1 text-[11px]">
+    <nav aria-label="Breadcrumb" className="mb-4 flex flex-wrap items-center gap-1 text-[11px] max-sm:hidden">
       {trail.map((c, i) => (
         <span key={i} className="flex items-center gap-1">
           {i > 0 && <ChevronRight size={11} strokeWidth={2} style={{ color: 'var(--color-text-muted)' }} />}
@@ -583,19 +583,22 @@ const ink = (c: string) =>
 
 /* ── The header ─────────────────────────────────────────────────────────── */
 
-function StatTile({ icon, value, label }: {
+function StatTile({ icon, value, label, short }: {
   icon: React.ReactNode; value: string; label: string; accent?: boolean
+  /** A shorter label for the phone, where four tiles share one row. */
+  short?: string
 }) {
   return (
-    <div className="flex min-w-0 items-center gap-2.5 rounded-2xl p-3"
+    <div className="flex min-w-0 flex-col items-center gap-0 rounded-2xl px-1 py-2 text-center sm:flex-row sm:gap-2.5 sm:p-3 sm:text-left"
       style={{ background: 'var(--color-bg-inset)', borderBottom: '3px solid var(--color-lip)' }}>
-      <span className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-xl"
+      <span className="hidden h-9 w-9 flex-shrink-0 items-center justify-center rounded-xl sm:flex"
         style={{ background: 'color-mix(in srgb, var(--color-primary) 12%, transparent)', color: 'var(--color-primary)' }}>
         {icon}
       </span>
-      <span className="min-w-0">
-        <span className="block truncate text-lg leading-6" style={{ fontFamily: 'var(--font-display)', fontWeight: 700, color: 'var(--color-heading)' }}>{value}</span>
-        <span className="block truncate text-[11px] font-semibold" style={{ color: 'var(--color-text-secondary)' }}>{label}</span>
+      <span className="min-w-0 max-w-full">
+        <span className="block truncate text-[15px] leading-5 sm:text-lg sm:leading-6" style={{ fontFamily: 'var(--font-display)', fontWeight: 700, color: 'var(--color-heading)' }}>{value}</span>
+        <span className="block truncate text-[10.5px] font-semibold sm:hidden" style={{ color: 'var(--color-text-secondary)' }}>{short ?? label}</span>
+        <span className="hidden truncate text-[11px] font-semibold sm:block" style={{ color: 'var(--color-text-secondary)' }}>{label}</span>
       </span>
     </div>
   )
@@ -622,12 +625,12 @@ function ModuleHero({ node, position, course }: {
   const Icon = courseIcon(course.title)
 
   return (
-    <div className="mb-6 overflow-hidden rounded-[28px] bg-[var(--color-bg-surface)]" style={{ borderBottom: '6px solid var(--color-lip)' }}>
+    <div className="mb-4 overflow-hidden rounded-[24px] bg-[var(--color-bg-surface)] sm:mb-6 sm:rounded-[28px]" style={{ borderBottom: '6px solid var(--color-lip)' }}>
 
       {/* ── the band: the course's colour, its emblem, the module's medal ── */}
-      <div className="relative flex min-h-[150px] flex-col justify-end overflow-hidden p-[18px] sm:min-h-[170px] sm:p-6"
+      <div className="relative flex min-h-[92px] flex-col justify-end overflow-hidden p-3.5 sm:min-h-[170px] sm:p-6"
         style={{ background: hue.face, borderBottom: `5px solid ${hue.lip}` }}>
-        <span aria-hidden className="absolute -right-5 -top-4 flex h-[150px] w-[150px] items-center justify-center rounded-full" style={{ background: 'rgba(255,255,255,0.1)' }}>
+        <span aria-hidden className="absolute -right-5 -top-4 flex h-[150px] w-[150px] origin-top-right items-center justify-center rounded-full max-sm:scale-[0.62]" style={{ background: 'rgba(255,255,255,0.1)' }}>
           <span className="flex h-28 w-28 items-center justify-center rounded-full" style={{ background: 'rgba(255,255,255,0.14)' }}>
             <span className="flex h-[76px] w-[76px] -rotate-[8deg] items-center justify-center rounded-full bg-white" style={{ borderBottom: '5px solid rgba(0,0,0,0.14)' }}>
               <Icon size={36} color={hue.face} strokeWidth={2.4} />
@@ -643,18 +646,18 @@ function ModuleHero({ node, position, course }: {
           </span>
         )}
 
-        <div className="relative flex items-center gap-3.5 pr-[100px]">
-          <span className="flex h-[66px] w-[66px] flex-shrink-0 flex-col items-center justify-center rounded-full bg-white" style={{ borderBottom: '5px solid rgba(0,0,0,0.16)' }}>
+        <div className="relative flex items-center gap-3 pr-[64px] sm:gap-3.5 sm:pr-[100px]">
+          <span className="flex h-[54px] w-[54px] flex-shrink-0 flex-col items-center justify-center rounded-full bg-white sm:h-[66px] sm:w-[66px]" style={{ borderBottom: '5px solid rgba(0,0,0,0.16)' }}>
             {position !== null ? (
               <>
                 <span className="text-[9px] font-bold uppercase leading-3" style={{ letterSpacing: 1, color: hue.face }}>Module</span>
-                <span className="text-[26px] leading-7 tabular-nums" style={{ fontFamily: 'var(--font-display)', fontWeight: 700, color: hue.face }}>{pad2(position)}</span>
+                <span className="text-[21px] leading-6 tabular-nums sm:text-[26px] sm:leading-7" style={{ fontFamily: 'var(--font-display)', fontWeight: 700, color: hue.face }}>{pad2(position)}</span>
               </>
             ) : <Calendar size={28} color={hue.face} />}
           </span>
           <span className="min-w-0 flex-1">
             <span className="block truncate text-xs font-bold uppercase" style={{ letterSpacing: 1, color: 'rgba(255,255,255,0.8)' }}>{course.title}</span>
-            <h2 className="line-clamp-2 text-[22px] leading-[26px] sm:text-[26px] sm:leading-8" style={{ color: '#fff', fontFamily: 'var(--font-display)', fontWeight: 700 }}>
+            <h2 className="line-clamp-2 text-[19px] leading-[23px] sm:text-[26px] sm:leading-8" style={{ color: '#fff', fontFamily: 'var(--font-display)', fontWeight: 700 }}>
               {titleCase(node.title)}
             </h2>
           </span>
@@ -662,7 +665,7 @@ function ModuleHero({ node, position, course }: {
       </div>
 
       {/* ── the shelf ── */}
-      <div className="p-4 sm:p-5">
+      <div className="p-3 sm:p-5">
         {course.shared && (
           <span className="mb-2.5 inline-flex">
             <Pill icon={<Share2 size={9} strokeWidth={2.5} />} rgb={SHARED_RGB}>
@@ -672,13 +675,13 @@ function ModuleHero({ node, position, course }: {
         )}
 
         {node.description && (
-          <p className="max-w-[72ch] text-xs leading-relaxed sm:text-[13px]"
+          <p className="line-clamp-2 max-w-[72ch] text-[13px] leading-snug sm:line-clamp-none sm:leading-relaxed"
             style={{ color: 'var(--color-text-secondary)' }}>
             {node.description}
           </p>
         )}
 
-        <div className={`grid grid-cols-2 gap-2 sm:grid-cols-4 ${node.description ? 'mt-4' : ''}`}>
+        <div className={`grid grid-cols-4 gap-1.5 sm:gap-2 ${node.description ? 'mt-3 sm:mt-4' : ''}`}>
           <StatTile accent icon={<Calendar size={18} strokeWidth={2} />}
             value={String(node.sessionCount)} label={node.sessionCount === 1 ? 'Session' : 'Sessions'} />
           <StatTile icon={<Globe size={18} strokeWidth={2} />}
@@ -688,13 +691,14 @@ function ModuleHero({ node, position, course }: {
               it says how many recurring cohorts this module runs. */}
           <StatTile icon={<Layers size={18} strokeWidth={2} />}
             value={String(node.groups.length)}
-            label={node.groups.length === 1 ? 'Weekly slot' : 'Weekly slots'} />
+            label={node.groups.length === 1 ? 'Weekly slot' : 'Weekly slots'} short="Weekly" />
           {/* "Mar 14", not "Tue, Mar 14": at 375px this tile is ~130px wide and
               the longer string truncated to "Tue, Mar…", which is the one form
               of the date that helps nobody. The weekday is on every card below. */}
           <StatTile icon={<Clock size={18} strokeWidth={2} />}
             value={soonest ? fmtMonthDay(soonest.scheduledStart) : '—'}
-            label={soonest ? `Next · ${fmtTime(soonest.scheduledStart)}` : 'Nothing ahead'} />
+            label={soonest ? `Next · ${fmtTime(soonest.scheduledStart)}` : 'Nothing ahead'}
+            short={soonest ? fmtTime(soonest.scheduledStart) : 'Next'} />
         </div>
 
         {node.blocked && (
@@ -1378,16 +1382,16 @@ function SessionCard({
       }}
       style={{ borderBottom: `5px solid ${shown === 'live' && !startingSoon ? 'var(--color-danger)' : 'color-mix(in srgb, var(--color-primary) 25%, transparent)'}` }}
       className="dm relative flex h-full min-w-0 flex-col overflow-hidden rounded-[22px] bg-[var(--color-bg-surface)]">
-      <div className="flex flex-1 flex-col gap-2.5 p-3.5 sm:p-4">
+      <div className="flex flex-1 flex-col gap-2 p-2.5 sm:gap-2.5 sm:p-4">
 
         {/* ── the clock, and what state it is in ── */}
-        <div className="flex items-start justify-between gap-2">
+        <div className="flex items-start justify-between gap-2 max-sm:flex-col-reverse max-sm:gap-1.5">
           {/* The day, then the time — the two things a student decides on —
               then how long and where, in one quiet line. */}
           <div className="min-w-0">
             <p className="truncate text-[11px] font-semibold" style={{ color: 'var(--color-text-muted)' }}>{dayLabel}</p>
             <p className="mt-0.5 truncate leading-none" style={{ color: 'var(--color-text-primary)', fontFamily: 'var(--font-display)', fontWeight: 700 }}>
-              <span className="text-[26px]">{time.split(' ')[0]}</span>
+              <span className="text-[22px] sm:text-[26px]">{time.split(' ')[0]}</span>
               {time.split(' ')[1] && <span className="ml-1 text-sm">{time.split(' ')[1]}</span>}
             </p>
           </div>
@@ -1409,7 +1413,7 @@ function SessionCard({
         </p>
 
         {/* ── which class this is ── */}
-        <p className="line-clamp-2 text-[15px] font-bold leading-5"
+        <p className="line-clamp-2 text-[13.5px] font-bold leading-[18px] sm:text-[15px] sm:leading-5"
           style={{ color: 'var(--color-text-primary)' }}>
           {titleCase(lc.title)}
         </p>
@@ -1844,13 +1848,13 @@ export function ModuleSheet({
             ? 'Try a different filter, or clear them to see every date.'
             : 'This module has no upcoming sessions. Check back soon.'} />
       ) : (
-        <div className="flex flex-col gap-7">
+        <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-col sm:gap-7">
           {shownBuckets.map(bucket => {
             const headingId = `day-${node.id || 'general'}-${bucket.key}`
             return (
-              <section key={bucket.key} aria-labelledby={headingId}>
-                <DayHead bucket={bucket} headingId={headingId} reduce={reduce} />
-                <div className={`grid gap-2.5 sm:gap-3.5 ${cols}`}>
+              <section key={bucket.key} aria-labelledby={headingId} className="max-sm:contents">
+                <div className="max-sm:sr-only"><DayHead bucket={bucket} headingId={headingId} reduce={reduce} /></div>
+                <div className={`grid gap-2.5 max-sm:contents sm:gap-3.5 ${cols}`}>
                   {bucket.items.map(lc => {
                     const s = rows.get(lc.id)
                     if (!s) return null
