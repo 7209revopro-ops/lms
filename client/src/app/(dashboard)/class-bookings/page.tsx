@@ -318,113 +318,97 @@ function ClassCard({group,bookingMap,onClick}: {
   const nextSlot   = bookedSlot??slots.find(s=>s.status==='live')
     ??slots.find(s=>getSlotStatus(s,bookingMap.get(s.id),false)==='bookable')
 
-  type S='live'|'booked'|'ended'|'open'
-  const state: S = hasLive?'live':bookedSlot?'booked':allEnded?'ended':'open'
-  const accentMap: Record<S,string> = { live:'#EF4444', booked:'#059669', ended:'var(--color-text-muted)', open:'#0057b8' }
-  const accent = accentMap[state]
+  type S='live'|'booked'|'ended'|'open'|'full'
+  const state: S = hasLive?'live':bookedSlot?'booked':allEnded?'ended':bookable>0?'open':'full'
+  /* One colour and one plain word per state: the stripe, the pill and the
+     button all say the same thing. `lip` is the darker edge the card and its
+     button stand on, as the app's cards do. */
+  const look: Record<S,{accent:string; lip:string; soft:string; word:string; cta:string}> = {
+    live:   { accent:'#DC2626', lip:'#991B1B', soft:'rgba(220,38,38,0.10)',  word:'Live now',                 cta:'Join' },
+    booked: { accent:'#059669', lip:'#047857', soft:'rgba(5,150,105,0.10)',  word:'You are booked',           cta:'View' },
+    open:   { accent:'#0057B8', lip:'#003D80', soft:'rgba(0,87,184,0.09)',   word:'Open to book',             cta:'Book' },
+    full:   { accent:'#B45309', lip:'#92400E', soft:'rgba(217,119,6,0.11)',  word:'Booking closed',           cta:'View' },
+    ended:  { accent:'#64748B', lip:'#475569', soft:'rgba(100,116,139,0.10)',word:'Ended',                    cta:'View' },
+  }
+  const {accent,lip,soft,word,cta} = look[state]
+  const delivery = isOffline?'In person':(first as any)?.location?'Online + in person':'Online'
+  /* How many start times this class offers, said in full: "2s" was a guess. */
+  const times = slots.length===1?null:`${slots.length} times to choose from`
+  const initials = (instructor?.name??'').split(/\s+/).filter(Boolean).slice(0,2).map(w=>w[0]!.toUpperCase()).join('')
 
   return(
     <motion.button type="button" onClick={onClick}
-      whileHover={{y:-2,boxShadow:'0 14px 36px rgba(15,23,42,0.10)'}}
-      whileTap={{scale:0.985}}
-      className="dm flex h-full w-full flex-col rounded-2xl text-left overflow-hidden"
+      aria-label={`${titleCase(group.title)}. ${word}.${nextSlot?` ${fmtShortSlot(nextSlot.scheduledStart)}.`:''}`}
+      whileHover={{y:-3}} whileTap={{y:2}}
+      className="dm group flex h-full w-full flex-col overflow-hidden rounded-[22px] text-left"
       style={{
-        background: 'var(--color-bg-surface)', border: '1px solid var(--color-border)',
-        borderTop:`3px solid ${accent}`,
-        boxShadow:'0 2px 8px rgba(15,23,42,0.05)',
-        opacity:allEnded?0.65:1,
+        background:'var(--color-bg-surface)',
+        border:'1.5px solid var(--color-border)',
+        borderBottom:`5px solid ${state==='ended'?'var(--color-border)':accent}`,
+        boxShadow:'0 2px 10px rgba(15,23,42,0.05)',
+        opacity:allEnded?0.72:1,
       }}>
 
-      {/* Status strip */}
-      <div className="flex items-center justify-between px-3.5 pt-3 pb-2">
-        <div className="flex items-center gap-1.5">
-          {hasLive&&(
-            <>
-              <motion.span animate={{scale:[1,1.5,1],opacity:[0.8,0,0.8]}}
-                transition={{duration:1.8,repeat:Infinity}}
-                className="h-2 w-2 rounded-full flex-shrink-0" style={{background: 'var(--color-danger)'}}/>
-              <span className="text-[9px] font-bold tracking-widest uppercase" style={{color: 'var(--color-danger)'}}>Live Now</span>
-            </>
-          )}
-          {!hasLive&&bookedSlot&&(
-            <div className="flex items-center gap-1">
-              <CheckCircle2 size={9} style={{color: 'var(--color-success)'}} strokeWidth={3}/>
-              <span className="text-[9px] font-bold uppercase tracking-wider" style={{color: 'var(--color-success)'}}>Reserved</span>
-            </div>
-          )}
-          {!hasLive&&!bookedSlot&&bookable>0&&(
-            <span className="text-[9px] font-bold uppercase tracking-wider" style={{color: 'var(--color-primary)'}}>{bookable} open</span>
-          )}
-          {allEnded&&<span className="text-[9px] font-bold uppercase tracking-wider" style={{color: 'var(--color-text-muted)'}}>Ended</span>}
-        </div>
-        {isOffline?(
-          <span className="flex items-center gap-0.5 rounded-full px-1.5 py-0.5 text-[8px] font-bold"
-            style={{background:'rgba(5,150,105,0.08)',color: 'var(--color-success)',border:'1px solid rgba(5,150,105,0.18)'}}>
-            <Building2 size={7}/>In-Person
-          </span>
-        ):(
-          <span className="flex items-center gap-0.5 rounded-full px-1.5 py-0.5 text-[8px] font-bold"
-            style={{background:'rgba(99,102,241,0.08)',color: '#6366F1',border:'1px solid rgba(99,102,241,0.16)'}}>
-            <Wifi size={7}/>{(first as any)?.location?'Online + Offline':'Online'}
-          </span>
-        )}
+      {/* State and how it is taught */}
+      <div className="flex flex-wrap items-center justify-between gap-2 px-4 pt-4">
+        <span className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11.5px] font-bold"
+          style={{background:soft,color:accent}}>
+          {hasLive
+            ? <motion.span animate={{opacity:[1,0.25,1]}} transition={{duration:1.2,repeat:Infinity}} className="h-2 w-2 rounded-full" style={{background:accent}}/>
+            : state==='booked' ? <CheckCircle2 size={13} strokeWidth={2.6}/>
+            : state==='open' ? <span className="h-2 w-2 rounded-full" style={{background:accent}}/>
+            : <Lock size={12} strokeWidth={2.4}/>}
+          {word}
+        </span>
+        <span className="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11.5px] font-semibold"
+          style={{background:'var(--color-bg-muted)',color:'var(--color-text-secondary)'}}>
+          {isOffline?<Building2 size={12}/>:<Wifi size={12}/>}{delivery}
+        </span>
       </div>
 
-      {/* Title */}
-      <div className="px-3.5 pb-2">
-        <h3 className="syne line-clamp-2 text-[13px] font-700 leading-snug" style={{color:allEnded?'var(--color-text-muted)':'var(--color-text-primary)'}}>
+      {/* What the class is */}
+      <div className="px-4 pt-3">
+        <h3 className="syne line-clamp-2 text-[16.5px] font-700 leading-snug" style={{color:'var(--color-text-primary)'}}>
           {titleCase(group.title)}
         </h3>
-      </div>
-
-      {/* Meta */}
-      <div className="flex flex-col gap-1 px-3.5 pb-2">
-        {courseTitle&&(
-          <div className="flex items-center gap-1.5">
-            <BookOpen size={9} style={{color: 'var(--color-text-muted)'}} className="flex-shrink-0"/>
-            <span className="truncate text-[11px] sm:text-[10px]" style={{color: 'var(--color-text-muted)'}}>{titleCase(courseTitle)}</span>
+        {(courseTitle||moduleTitle)&&(
+          <p className="mt-1 flex items-center gap-1.5 text-[12.5px]" style={{color:'var(--color-text-secondary)'}}>
             {isEnrolled
-              ?<CheckCircle2 size={9} style={{color: 'var(--color-success)'}} className="ml-auto flex-shrink-0" strokeWidth={3}/>
-              :<Lock size={9} style={{color: 'var(--color-text-muted)'}} className="ml-auto flex-shrink-0"/>}
-          </div>
+              ? <BookOpen size={13} className="flex-shrink-0" style={{color:'var(--color-text-muted)'}}/>
+              : <Lock size={13} className="flex-shrink-0" style={{color:'var(--color-text-muted)'}}/>}
+            <span className="truncate">{[courseTitle&&titleCase(courseTitle),moduleTitle].filter(Boolean).join(' · ')}</span>
+          </p>
         )}
-        {instructor&&(
-          <div className="flex items-center gap-1.5">
-            <User size={9} style={{color: 'var(--color-text-muted)'}} className="flex-shrink-0"/>
-            <span className="truncate text-[11px] sm:text-[10px]" style={{color: 'var(--color-text-muted)'}}>{instructor.name}</span>
-          </div>
-        )}
-        {isOffline&&(
-          <div className="flex items-center gap-1.5">
-            <MapPin size={9} style={{color: '#34D399'}} className="flex-shrink-0"/>
-            <span className="truncate text-[11px] sm:text-[10px]" style={{color: 'var(--color-success)'}}>
-              Offline
-            </span>
-          </div>
-        )}
-        {moduleTitle&&(
-          <div className="flex items-center gap-1.5">
-            <span className="h-1 w-1 rounded-full flex-shrink-0" style={{background: 'var(--color-primary)'}}/>
-            <span className="truncate text-[11px] sm:text-[10px] font-medium" style={{color: 'var(--color-primary)'}}>{moduleTitle}</span>
-          </div>
-        )}
+        {!isEnrolled&&<p className="mt-1 text-[12px] font-semibold" style={{color:'#B45309'}}>Not on your courses yet</p>}
       </div>
 
-      {/* Footer */}
-      <div className="mt-auto flex items-center justify-between px-3.5 py-2.5"
-        style={{borderTop: '1px solid var(--color-border)'}}>
-        {nextSlot?(
-          <div className="flex items-center gap-1">
-            <Clock size={9} style={{color:bookedSlot?'#059669':'var(--color-text-muted)'}}/>
-            <span className="text-[11px] sm:text-[10px] font-semibold" style={{color:bookedSlot?'#059669':'var(--color-text-secondary)'}}>
-              {fmtShortSlot(nextSlot.scheduledStart)}
-            </span>
-          </div>
-        ):<div/>}
-        <div className="flex items-center gap-1">
-          <CalendarDays size={9} style={{color: 'var(--color-text-muted)'}}/>
-          <span className="text-[9px]" style={{color: 'var(--color-text-muted)'}}>{slots.length}s</span>
+      {/* When, and who teaches it */}
+      <div className="mx-4 mt-3 flex items-center gap-3 rounded-2xl px-3 py-2.5" style={{background:'var(--color-bg-muted)'}}>
+        <div className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-xl" style={{background:'var(--color-bg-surface)',color:accent}}>
+          <Clock size={18} strokeWidth={2.2}/>
         </div>
+        <div className="min-w-0">
+          <p className="syne truncate text-[15px] font-700 leading-tight" style={{color:'var(--color-text-primary)'}}>
+            {/* The day is the heading the card sits under, so only the time is said here. */}
+            {fmtTime((nextSlot??first!).scheduledStart)}
+          </p>
+          {times&&<p className="truncate text-[12px]" style={{color:'var(--color-text-muted)'}}>{times}</p>}
+        </div>
+      </div>
+
+      <div className="mt-auto flex items-center justify-between gap-3 px-4 pb-4 pt-3">
+        {instructor?(
+          <div className="flex min-w-0 items-center gap-2">
+            <span className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full text-[11.5px] font-bold"
+              style={{background:soft,color:accent}}>{initials||<User size={14}/>}</span>
+            <span className="truncate text-[13px] font-semibold" style={{color:'var(--color-text-secondary)'}}>{titleCase(instructor.name)}</span>
+          </div>
+        ):<span/>}
+        {/* The whole card opens the class; this says what you will do there. */}
+        <span className="inline-flex flex-shrink-0 items-center gap-1 rounded-full px-4 py-2 text-[13px] font-bold text-white transition-transform group-hover:translate-x-0.5"
+          style={{background:accent,borderBottom:`3px solid ${lip}`}}>
+          {cta}<ChevronRight size={15} strokeWidth={2.6}/>
+        </span>
       </div>
     </motion.button>
   )
@@ -1574,10 +1558,17 @@ export default function ClassBookingsPage() {
 
   /* ── Stats ── */
   const stats = useMemo(()=>{
-    let liveNow=0,open=0,myBooked=0
-    allClasses.forEach(lc=>{const st=getSlotStatus(lc,bookingMap.get(lc.id),false);if(st==='live')liveNow++;if(st==='bookable')open++})
+    /* `ahead` is what is still to come. The tile used to count every class
+       ever held, so it read 3223 over a page listing four. */
+    let liveNow=0,open=0,myBooked=0,ahead=0
+    allClasses.forEach(lc=>{
+      const st=getSlotStatus(lc,bookingMap.get(lc.id),false)
+      if(st==='live')liveNow++
+      if(st==='bookable')open++
+      if(!(lc.status==='ended'||lc.status==='cancelled'||isPastEnd(lc)))ahead++
+    })
     bookingMap.forEach(b=>{if(b.status==='booked')myBooked++})
-    return{liveNow,open,myBooked,total:allClasses.length}
+    return{liveNow,open,myBooked,ahead}
   },[allClasses,bookingMap])
 
   /* ── Mutations ── */
@@ -1723,10 +1714,10 @@ export default function ClassBookingsPage() {
         {/* ─── STATS ────────────────────────────────────────────── */}
         {!isTree&&!isLoading&&filterDelivery!=='offline'&&(
           <div className="mb-5 grid grid-cols-2 gap-2 sm:grid-cols-4">
-            <MetricTile index={0} icon={<CalendarDays size={18} strokeWidth={1.75}/>} label="Total Classes"   value={stats.total}    accent="var(--color-text-secondary)" />
-            <MetricTile index={1} icon={<Flame size={18} strokeWidth={1.75}/>}        label="Live Now"        value={stats.liveNow}  accent="#EF4444" pulse={stats.liveNow>0} />
-            <MetricTile index={2} icon={<CheckCircle2 size={18} strokeWidth={1.75}/>} label="My Reservations" value={stats.myBooked} accent="#059669" />
-            <MetricTile index={3} icon={<TrendingUp size={18} strokeWidth={1.75}/>}   label="Open Slots"      value={stats.open}     accent="#0057b8" />
+            <MetricTile index={0} icon={<CalendarDays size={18} strokeWidth={1.75}/>} label="Classes ahead"   value={stats.ahead}    accent="#0E7C8C" />
+            <MetricTile index={1} icon={<Flame size={18} strokeWidth={1.75}/>}        label="Live now"        value={stats.liveNow}  accent="#EF4444" pulse={stats.liveNow>0} />
+            <MetricTile index={2} icon={<CheckCircle2 size={18} strokeWidth={1.75}/>} label="My bookings"     value={stats.myBooked} accent="#059669" />
+            <MetricTile index={3} icon={<TrendingUp size={18} strokeWidth={1.75}/>}   label="Open to book"    value={stats.open}     accent="#0057b8" />
           </div>
         )}
 
@@ -1759,7 +1750,7 @@ export default function ClassBookingsPage() {
             All
             <span className="rounded-full px-1.5 text-[11px] sm:text-[10px] font-bold"
               style={{background:filterStatus==='all'?'rgba(255,255,255,0.15)':'var(--color-bg-muted)',color:filterStatus==='all'?'white':'var(--color-text-muted)'}}>
-              {allClasses.length}
+              {statusCounts.live+statusCounts.upcoming+(isOfflineMode?statusCounts.today:0)}
             </span>
           </button>
           {STATUS_TABS.map(tab=>(
@@ -2084,31 +2075,28 @@ export default function ClassBookingsPage() {
                     <motion.div key={sec.dateKey} initial={{opacity:0,y:12}} animate={{opacity:1,y:0}} transition={{delay:si*0.05}}>
                       {/* Date header */}
                       <div className="mb-4 flex items-center gap-3">
-                        <div className="flex items-center gap-2 rounded-2xl px-3.5 py-2"
+                        <div className="flex items-center gap-2.5 rounded-2xl px-4 py-2.5"
                           style={{
-                            background:sec.isToday?'rgba(0,87,184,0.08)':'var(--color-bg-surface)',
-                            border:`1px solid ${sec.isToday?'rgba(0,87,184,0.22)':'var(--color-border)'}`,
-                            boxShadow:sec.isToday?'0 3px 10px rgba(0,87,184,0.10)':'0 1px 3px rgba(15,23,42,0.04)',
+                            background:sec.isToday?'#0057B8':'var(--color-bg-surface)',
+                            border:sec.isToday?'1.5px solid #0057B8':'1.5px solid var(--color-border)',
+                            borderBottom:`4px solid ${sec.isToday?'#003D80':'var(--color-border)'}`,
                           }}>
-                          {sec.isToday&&(
-                            <motion.span animate={{opacity:[1,0.4,1]}} transition={{duration:2,repeat:Infinity}}
-                              className="h-1.5 w-1.5 rounded-full flex-shrink-0" style={{background: 'var(--color-primary)'}}/>
-                          )}
-                          <span className="syne text-[12px] font-700" style={{color:sec.isToday?'#0057b8':'#475569'}}>
+                          <CalendarDays size={16} style={{color:sec.isToday?'#fff':'var(--color-text-muted)'}}/>
+                          <span className="syne text-[15px] font-700" style={{color:sec.isToday?'#fff':'var(--color-text-primary)'}}>
                             {sec.dateLabel}
                           </span>
                           {sec.isToday&&(
-                            <span className="dm rounded-full px-2 py-0.5 text-[9px] font-bold uppercase tracking-wider"
-                              style={{background:'rgba(0,87,184,0.14)',color: 'var(--color-primary)'}}>Today</span>
+                            <span className="dm rounded-full px-2 py-0.5 text-[11px] font-bold uppercase tracking-wider"
+                              style={{background:'rgba(255,255,255,0.22)',color:'#fff'}}>Today</span>
                           )}
                         </div>
                         <div className="h-px flex-1" style={{background: 'var(--color-border)'}}/>
-                        <span className="dm text-[11px] sm:text-[10px]" style={{color: 'var(--color-text-muted)'}}>
+                        <span className="dm text-[13px] font-semibold" style={{color: 'var(--color-text-secondary)'}}>
                           {sec.groups.length} class{sec.groups.length!==1?'es':''}
                         </span>
                       </div>
                       {/* Cards */}
-                      <div className="grid grid-cols-2 gap-3 md:grid-cols-3">
+                      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
                         {sec.groups.map((group,i)=>(
                           <motion.div key={group.id} initial={{opacity:0,y:8}} animate={{opacity:1,y:0}}
                             transition={{delay:si*0.04+i*0.03}} className="flex">
